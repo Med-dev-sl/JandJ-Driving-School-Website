@@ -1,0 +1,149 @@
+.brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-6);
+  text-align: center;
+}
+.brand .brand-logo {
+  width: 160px;
+  height: 160px;
+  border-radius: var(--radius-md);
+  object-fit: contain;
+  border: 2px solid var(--outline-variant);
+}
+.brand .brand-info h1 {
+  color: var(--primary-bright);
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 48px;
+  font-weight: 700;
+  margin-bottom: var(--space-2);
+  line-height: 1;
+}
+.brand .brand-info .brand-subtitle {
+  color: var(--inverse-on-surface);
+  font-family: Inter, sans-serif;
+  font-size: 18px;
+  text-align: center;
+  max-width: 320px;
+  line-height: 1.5;
+  font-weight: 500;
+}
+.brand .brand-info .brand-writeup {
+  color: var(--inverse-on-surface);
+  font-family: Inter, sans-serif;
+  font-size: 15px;
+  text-align: center;
+  max-width: 320px;
+  line-height: 1.6;
+  opacity: 0.85;
+}
+.top-logo {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-md);
+  object-fit: contain;
+  z-index: 10;
+}
+.top-logo-wrapper {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  z-index: 10;
+}
+.top-logo-wrapper .top-logo {
+  position: static;
+  width: 48px;
+  height: 48px;
+  top: auto;
+  left: auto;
+}
+.top-logo-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1;
+}
+.top-logo-name {
+  color: var(--on-surface);
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+}
+.top-logo-subtitle {
+  color: var(--on-surface-variant);
+  font-family: Inter, sans-serif;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+@media (max-width: 1024px) {
+  .top-logo {
+    width: 36px;
+    height: 36px;
+    top: var(--space-1);
+    left: var(--space-1);
+  }
+  .top-logo-wrapper {
+    top: var(--space-1);
+    left: var(--space-1);
+  }
+  .top-logo-wrapper .top-logo {
+    width: 36px;
+    height: 36px;
+  }
+  .top-logo-name {
+    font-size: 14px;
+  }
+  .top-logo-subtitle {
+    font-size: 9px;
+  }
+  .brand .brand-logo {
+    width: 120px;
+    height: 120px;
+  }
+  .brand .brand-info h1 {
+    font-size: 36px;
+  }
+}
+@media (max-width: 640px) {
+  .top-logo {
+    width: 32px;
+    height: 32px;
+    top: var(--space-1);
+    left: var(--space-1);
+  }
+  .top-logo-wrapper {
+    top: var(--space-1);
+    left: var(--space-1);
+  }
+  .top-logo-wrapper .top-logo {
+    width: 32px;
+    height: 32px;
+  }
+  .top-logo-name {
+    font-size: 12px;
+  }
+  .top-logo-subtitle {
+    font-size: 8px;
+  }
+  .brand .brand-logo {
+    width: 100px;
+    height: 100px;
+  }
+  .brand .brand-info h1 {
+    font-size: 32px;
+  }
+  .brand .brand-info .brand-subtitle {
+    font-size: 15px;
+  }
+  .brand .brand-info .brand-writeup {
+    font-size: 13px;
+  }
+}

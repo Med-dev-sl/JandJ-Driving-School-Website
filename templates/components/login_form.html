@@ -1,0 +1,32 @@
+{% load form_filters %}
+<form method="post" id="login-form" class="login-form">
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ next }}">
+  <h2 class="form-heading">System Login</h2>
+  <div class="form-group">
+    <label for="id_username">Username</label>
+    <div class="input-with-icon">
+      <span class="input-icon material-icons">person</span>
+      {{ form.username|addclass_attr:"form-input,placeholder:Enter your username" }}
+    </div>
+  </div>
+  <div class="form-group">
+    <label for="id_password">Password</label>
+    <div class="input-with-icon">
+      <span class="input-icon material-icons">lock</span>
+      {{ form.password|addclass_attr:"form-input,placeholder:Enter your password" }}
+    </div>
+  </div>
+  <div class="form-options">
+    <label class="checkbox-wrapper">
+      {{ form.remember_me }}
+      <span class="checkmark"></span>
+      <span class="checkbox-label">Remember me</span>
+    </label>
+    <a href="{% url 'password_reset' %}" class="forgot-password">Forgot password?</a>
+  </div>
+  {% if form.non_field_errors %}
+    <div class="error-message">{{ form.non_field_errors }}</div>
+  {% endif %}
+  <button type="submit" class="btn-login">Sign In</button>
+</form>

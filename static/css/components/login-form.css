@@ -1,0 +1,312 @@
+.form-group { margin-bottom: 16px; }
+.form-group label {
+  display: block; margin-bottom: 8px;
+  color: var(--on-surface-variant);
+  font-size: 14px; font-weight: 500; font-family: Inter, sans-serif;
+}
+.form-group input {
+  width: 100%; padding: 18px 16px;
+  background: var(--surface-container-lowest);
+  border: 2px solid var(--outline);
+  border-radius: var(--radius);
+  color: var(--on-surface);
+  font-size: 16px; font-family: Inter, sans-serif;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.form-group input:hover { border-color: var(--secondary); }
+.form-group input:focus {
+  outline: none; border-color: var(--primary-bright);
+  box-shadow: 0 0 0 4px var(--primary-fixed);
+}
+
+.input-with-icon {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.input-with-icon .input-icon {
+  position: absolute;
+  left: 14px;
+  color: var(--on-surface-variant);
+  font-size: 20px;
+  pointer-events: none;
+  transition: color 0.2s ease;
+}
+.input-with-icon .form-input {
+  padding-left: 48px;
+}
+.input-with-icon:focus-within .input-icon {
+  color: var(--primary-bright);
+}
+.btn-login {
+  width: 100%; padding: 14px 24px;
+  background: var(--primary-bright); color: var(--on-primary);
+  border: 2px solid var(--secondary);
+  border-radius: var(--radius);
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 16px; font-weight: 700;
+  cursor: pointer; margin-top: 16px;
+  box-shadow: 4px 4px 0 var(--secondary);
+  transition: background 0.2s, transform 0.1s, box-shadow 0.2s;
+}
+.btn-login:hover { background: var(--primary); transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--secondary); }
+.btn-login:active { transform: translate(0, 0); box-shadow: 2px 2px 0 var(--secondary); }
+.btn-login:focus-visible {
+  outline: 2px solid var(--primary-bright);
+  outline-offset: 2px;
+}
+.error-message {
+  background: var(--error-container); color: var(--error);
+  padding: 10px 12px; border-radius: var(--radius-sm);
+  margin: 12px 0; font-size: 13px; text-align: center;
+  border: 2px solid var(--error);
+}
+.success-message {
+  background: #d1e7dd; color: #0f5132;
+  padding: 10px 12px; border-radius: var(--radius-sm);
+  margin: 12px 0; font-size: 13px; text-align: center;
+  border: 2px solid #badbcc;
+}
+.link-text { margin-top: 16px; text-align: center; font-size: 13px; color: var(--on-surface-variant); }
+.link-text a { font-weight: 600; }
+
+.login-tabs {
+  display: flex;
+  gap: 4px;
+  background: var(--surface-container);
+  border-radius: 0;
+  padding: 4px;
+  margin-bottom: var(--space-4);
+  position: relative;
+  width: 100%;
+  max-width: 720px;
+}
+.login-tabs::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  bottom: 4px;
+  width: 50%;
+  background: var(--primary-bright);
+  border-radius: 0;
+  box-shadow: 2px 2px 0 var(--secondary);
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  z-index: 0;
+}
+.login-tabs[data-active="student"]::before {
+  transform: translateX(100%);
+}
+.login-tab {
+  flex: 1 1 50%;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-4);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  color: var(--on-surface-variant);
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.2s ease, z-index 0s;
+  white-space: nowrap;
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.login-tab:hover {
+  color: var(--on-surface);
+}
+.login-tab.active {
+  color: var(--on-primary);
+}
+.login-tab:focus-visible {
+  outline: 2px solid var(--primary-bright);
+  outline-offset: 2px;
+}
+.login-tab .tab-icon {
+  font-size: 18px;
+  transition: transform 0.2s ease;
+}
+.login-tab:hover .tab-icon {
+  transform: scale(1.1);
+}
+.login-tab-panel {
+  display: none;
+}
+.login-tab-panel.active {
+  display: block;
+  animation: fadeIn 0.2s ease;
+}
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (max-width: 640px) {
+  .login-tabs {
+    flex-direction: column;
+    gap: 4px;
+    padding: 4px;
+  }
+  .login-tabs::before {
+    width: 100%;
+    height: 50%;
+    top: 4px;
+    left: 4px;
+    right: 4px;
+    bottom: auto;
+  }
+  .login-tabs[data-active="student"]::before {
+    transform: translateY(100%);
+  }
+  .login-tab {
+    padding: var(--space-2);
+  }
+}
+
+.welcome-section {
+  text-align: left;
+  margin-bottom: var(--space-6);
+  max-width: 520px;
+  width: 100%;
+}
+.welcome-section h2 {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--on-surface);
+  margin-bottom: var(--space-2);
+}
+.welcome-section .welcome-desc {
+  font-family: Inter, sans-serif;
+  font-size: 14px;
+  color: var(--on-surface-variant);
+  line-height: 1.6;
+}
+
+.login-tabs {
+  display: flex;
+  gap: 4px;
+  background: var(--surface-container);
+  border-radius: 0;
+  padding: 4px;
+  margin-bottom: var(--space-4);
+  position: relative;
+  max-width: 720px;
+}
+
+.panel-welcome {
+  background: var(--surface-container);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  margin-bottom: var(--space-4);
+  text-align: left;
+}
+.panel-welcome h3 {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--on-surface);
+  margin-bottom: var(--space-1);
+}
+.panel-welcome p {
+  font-family: Inter, sans-serif;
+  font-size: 13px;
+  color: var(--on-surface-variant);
+  line-height: 1.5;
+}
+
+.form-heading {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--on-surface);
+  margin-bottom: var(--space-4);
+  text-align: left;
+}
+
+.form-options {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: var(--space-2) 0 var(--space-4);
+}
+.checkbox-wrapper {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  cursor: pointer;
+  font-family: Inter, sans-serif;
+  font-size: 14px;
+  color: var(--on-surface-variant);
+  position: relative;
+}
+.checkbox-wrapper input[type="checkbox"] {
+  display: none;
+}
+.checkbox-wrapper .checkmark {
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--outline);
+  border-radius: var(--radius-sm);
+  background: var(--surface-container-lowest);
+  position: relative;
+  transition: all 0.2s ease;
+}
+.checkbox-wrapper input[type="checkbox"]:checked + .checkmark {
+  background: var(--primary-bright);
+  border-color: var(--primary-bright);
+}
+.checkbox-wrapper .checkmark::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 2px;
+  width: 5px;
+  height: 10px;
+  border: solid var(--on-primary);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.checkbox-wrapper input[type="checkbox"]:checked + .checkmark::after {
+  opacity: 1;
+}
+.checkbox-wrapper:hover .checkmark {
+  border-color: var(--primary-bright);
+}
+.checkbox-label {
+  user-select: none;
+}
+.forgot-password {
+  font-family: Inter, sans-serif;
+  font-size: 14px;
+  color: var(--primary-bright);
+  text-decoration: none;
+  font-weight: 500;
+  transition: color 0.2s ease;
+}
+.forgot-password:hover {
+  color: var(--primary);
+  text-decoration: underline;
+}
+@media (max-width: 640px) {
+  .form-options {
+    flex-direction: column;
+    gap: var(--space-2);
+    align-items: flex-start;
+  }
+}
+
+.login-form {
+  width: 100%;
+  max-width: 520px;
+}

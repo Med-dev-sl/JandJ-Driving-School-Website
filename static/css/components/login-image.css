@@ -1,0 +1,11 @@
+.login-image {
+  width: 240px;
+  height: auto;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--outline);
+  object-fit: contain;
+  flex-shrink: 0;
+}
+@media (max-width: 1024px) {
+  .login-image { display: none; }
+}

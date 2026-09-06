@@ -1,0 +1,25 @@
+<div class="login-tabs" role="tablist" aria-label="Login type">
+  <button class="login-tab active" role="tab" aria-selected="true" aria-controls="admin-login-panel" id="admin-login-tab" data-tab="admin" aria-label="System Admin Login">
+    <span class="tab-icon material-icons">admin_panel_settings</span>
+  </button>
+  <button class="login-tab" role="tab" aria-selected="false" aria-controls="student-login-panel" id="student-login-tab" data-tab="student" aria-label="Student Login">
+    <span class="tab-icon material-icons">school</span>
+  </button>
+</div>
+
+<div class="login-tab-panels">
+  <div class="login-tab-panel active" role="tabpanel" id="admin-login-panel" aria-labelledby="admin-login-tab">
+    {% if form.errors %}
+      <div id="error-message" class="error-message" style="display:none"></div>
+    {% else %}
+      <div id="error-message" class="error-message" style="display:none"></div>
+    {% endif %}
+    {% include "components/login_form.html" %}
+    <div id="success-message" class="success-message" style="display:none"></div>
+  </div>
+  <div class="login-tab-panel" role="tabpanel" id="student-login-panel" aria-labelledby="student-login-tab" hidden>
+    <div id="student-error-message" class="error-message" style="display:none"></div>
+    {% include "components/student_login_form.html" %}
+    <div id="student-success-message" class="success-message" style="display:none"></div>
+  </div>
+</div>

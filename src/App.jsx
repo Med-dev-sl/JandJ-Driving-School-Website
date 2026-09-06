@@ -1,6 +1,6 @@
-import { useState, useEffect, useLocation } from 'react'
-import LoginPage from './LoginPage'
-import './App.css'
+import { useState } from 'react'
+import { useLocation } from 'react-router-dom'
+import LoginPage from './pages/admin/LoginPage'
 
 function App() {
   const [count, setCount] = useState(0)

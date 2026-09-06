@@ -1,0 +1,37 @@
+{% extends "base/base.html" %}
+{% load static %}
+
+{% block title %}Admin Login — J & J Driving School{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/login-form.css' %}">
+<link rel="stylesheet" href="{% static 'css/components/version-badge.css' %}">
+<link rel="stylesheet" href="{% static 'css/components/brand.css' %}">
+<link rel="stylesheet" href="{% static 'css/pages/login.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="login-page">
+  <div class="left-panel">
+    {% include "components/top_logo.html" %}
+    {% if form.errors %}
+      <div id="error-message" class="error-message" style="display:none"></div>
+    {% else %}
+      <div id="error-message" class="error-message" style="display:none"></div>
+    {% endif %}
+    {% include "components/login_form.html" %}
+    <div id="success-message" class="success-message" style="display:none"></div>
+  </div>
+  <div class="right-panel">
+    <span class="version-badge">
+      <span class="version-number">v{{ version }}</span>
+      <span class="version-label">{{ version_label }}</span>
+    </span>
+    {% include "components/brand.html" %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script type="module" src="{% static 'js/pages/login.js' %}"></script>
+{% endblock %}

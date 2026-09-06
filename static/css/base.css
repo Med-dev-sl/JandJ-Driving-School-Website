@@ -1,0 +1,6 @@
+@import url('./variables.css');
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-family: Inter, system-ui, sans-serif; }
+body { color: var(--on-background); min-height: 100vh; }
+a { color: var(--primary-bright); text-decoration: none; }
+a:hover { text-decoration: underline; }
