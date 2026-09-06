@@ -1,0 +1,50 @@
+{% comment %} Reusable data table: headers=[{label, sortable}], rows, searchable, paginated {% endcomment %}
+<div class="data-table-wrapper">
+  {% if searchable %}
+  <div class="table-toolbar">
+    <label class="table-search" aria-label="Search table">
+      <span class="material-icons">search</span>
+      <input type="search" placeholder="Search {{ title|default:'records' }}..." aria-label="Search" />
+    </label>
+    <div class="table-actions">
+      <button class="btn btn-secondary btn-sm"><span class="material-icons">filter_list</span> Filter</button>
+      <button class="btn btn-primary btn-sm"><span class="material-icons">download</span> Export</button>
+    </div>
+  </div>
+  {% endif %}
+  <div class="bulk-bar" id="bulk-bar"><span id="bulk-count">0 selected</span><button class="btn btn-secondary btn-sm">Bulk action</button></div>
+  <table class="data-table" role="table">
+    <thead>
+      <tr>
+        {% if selectable %}<th style="width:36px"><input type="checkbox" id="select-all" aria-label="Select all" /></th>{% endif %}
+        {% for h in headers %}<th class="{% if h.sortable %}sortable{% endif %}">{{ h.label }}</th>{% endfor %}
+        <th style="width:120px">Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        {% if selectable %}<td><input type="checkbox" class="row-check" /></td>{% endif %}
+        {% for cell in row %}<td {% if forloop.first %}class="cell-primary"{% endif %}>{{ cell }}</td>{% endfor %}
+        <td><div class="row-actions">
+          <a class="row-action" title="View"><span class="material-icons">visibility</span></a>
+          <a class="row-action" title="Edit"><span class="material-icons">edit</span></a>
+          <a class="row-action danger" title="Delete"><span class="material-icons">delete</span></a>
+        </div></td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="99"><div class="empty-table"><span class="material-icons">inbox</span><p>No records found</p></div></td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <footer class="table-footer">
+    <span>Showing {{ rows|length }} entries</span>
+    <nav class="pagination" aria-label="Pagination">
+      <button class="page-btn" disabled><span class="material-icons">chevron_left</span></button>
+      <button class="page-btn active">1</button>
+      <button class="page-btn">2</button>
+      <button class="page-btn">3</button>
+      <button class="page-btn"><span class="material-icons">chevron_right</span></button>
+    </nav>
+  </footer>
+</div>

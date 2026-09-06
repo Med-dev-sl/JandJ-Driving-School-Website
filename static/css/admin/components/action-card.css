@@ -1,0 +1,31 @@
+.actions-section{ margin-bottom: var(--space-8); }
+.actions-grid{ display:grid; grid-template-columns: repeat(auto-fit, minmax(240px,1fr)); gap: var(--space-4); }
+.action-card{
+  display:flex; align-items:center; gap: var(--space-3);
+  padding: var(--space-4); border-radius: var(--radius-lg); border:2px solid var(--secondary);
+  text-decoration:none; position:relative; overflow:hidden; transition: all 0.22s cubic-bezier(0.4,0,0.2,1);
+}
+.action-card::before{
+  content:''; position:absolute; inset:0; opacity:0; transition: opacity 0.22s ease; z-index:0;
+}
+.action-card.primary{ background: var(--primary-bright); color: var(--on-primary); box-shadow: 4px 4px 0 var(--secondary); }
+.action-card.primary::before{ background: linear-gradient(135deg, transparent, rgba(0,0,0,0.08)); }
+.action-card.secondary{ background: var(--surface-container-lowest); color: var(--on-surface); }
+.action-card.tertiary{ background: var(--secondary); color: var(--inverse-on-surface); }
+.action-card.quaternary{ background: var(--surface-container); color: var(--on-surface); }
+.action-card:hover{ transform: translateY(-3px) translateX(-1px); box-shadow: 6px 6px 0 var(--secondary); }
+.action-card:hover::before{ opacity:1; }
+.action-icon{
+  width:48px; height:48px; border-radius: var(--radius-md);
+  background: rgba(255,255,255,0.22); border:1px solid rgba(255,255,255,0.2);
+  display:flex; align-items:center; justify-content:center; flex-shrink:0; backdrop-filter: blur(2px);
+}
+.action-card.secondary .action-icon{ background: var(--primary-fixed); color: var(--primary-bright); border-color: var(--outline-variant); }
+.action-card.tertiary .action-icon{ background: rgba(255,255,255,0.1); }
+.action-card.quaternary .action-icon{ background: var(--surface-container-lowest); border-color: var(--outline-variant); color: var(--primary-bright); }
+.action-icon .material-icons{ font-size:22px; }
+.action-content{ flex:1; min-width:0; z-index:1; }
+.action-content h3{ font-family:'Plus Jakarta Sans',sans-serif; font-size:14px; font-weight:700; margin-bottom:2px; }
+.action-content p{ font-family:Inter,sans-serif; font-size:12px; opacity:0.85; line-height:1.4; }
+.action-arrow{ z-index:1; opacity:0.7; transition: transform 0.2s ease; }
+.action-card:hover .action-arrow{ transform: translateX(4px); opacity:1; }

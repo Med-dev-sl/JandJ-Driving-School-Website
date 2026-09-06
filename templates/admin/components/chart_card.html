@@ -1,0 +1,12 @@
+{% comment %} Props: id, title, icon, live=True, span (4/6/8/12), footer {% endcomment %}
+<article class="chart-card span-{{ span|default:'6' }}">
+  <header class="chart-header">
+    <h3 class="chart-title"><span class="material-icons">{{ icon|default:'show_chart' }}</span> {{ title }}</h3>
+    <div style="display:flex;gap:8px;align-items:center">
+      {% if live != False %}<span class="chart-live"><span class="live-dot"></span> Live</span>{% endif %}
+      <span class="chart-meta">{{ meta|default:'' }}</span>
+    </div>
+  </header>
+  <div class="chart-body"><canvas id="{{ id }}" aria-label="{{ title }} chart" role="img"></canvas></div>
+  {% if footer %}<footer class="chart-footer">{{ footer }}</footer>{% endif %}
+</article>

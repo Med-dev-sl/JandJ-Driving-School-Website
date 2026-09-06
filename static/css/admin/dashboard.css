@@ -1,0 +1,23 @@
+@import url('../variables.css');
+@import url('./components/stat-card.css');
+@import url('./components/action-card.css');
+@import url('./components/module-card.css');
+@import url('./components/data-table.css');
+@import url('./components/activity.css');
+@import url('./components/charts.css');
+
+.dashboard-root{ display:flex; flex-direction:column; gap: var(--space-8); }
+.dashboard-root .section-header{ margin-bottom: var(--space-4); }
+
+/* entrance animation */
+.stat-card, .action-card, .module-card, .activity-item{
+  animation: reveal 0.4s ease both;
+}
+.stat-card:nth-child(1){ animation-delay:0.04s } .stat-card:nth-child(2){ animation-delay:0.08s }
+.stat-card:nth-child(3){ animation-delay:0.12s } .stat-card:nth-child(4){ animation-delay:0.16s }
+.action-card:nth-child(1){ animation-delay:0.06s } .action-card:nth-child(2){ animation-delay:0.10s }
+.action-card:nth-child(3){ animation-delay:0.14s } .action-card:nth-child(4){ animation-delay:0.18s }
+@keyframes reveal{ from{ opacity:0; transform: translateY(10px);} to{ opacity:1; transform:none; } }
+
+/* table preview inside dashboard */
+.preview-table-section .data-table-wrapper{ box-shadow:none; border-width:1px; }

@@ -1,0 +1,143 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}{{ title }} | J & J Driving School Admin{% endblock %}</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'css/base.css' %}">
+  <link rel="stylesheet" href="{% static 'css/admin/base.css' %}">
+  {% block extra_css %}{% endblock %}
+  {% block responsive_css %}
+    <link rel="stylesheet" href="{% static 'css/admin/responsive.css' %}">
+  {% endblock %}
+</head>
+<body class="{% block bodyclass %}{% endblock %}">
+  {% block navbar %}
+  <nav class="admin-navbar" role="navigation" aria-label="Main navigation">
+    <div class="navbar-brand">
+      <a href="{% url 'admin:index' %}" class="brand-link">
+        <img src="{% static 'images/logo.jpeg' %}" alt="J & J Driving School" class="brand-logo-sm">
+        <span class="brand-text">J & J Driving School</span>
+      </a>
+    </div>
+    <div class="navbar-tools">
+      {% if user.is_superuser %}
+      <a href="{% url 'admin:index' %}" class="nav-tool" title="Dashboard">
+        <span class="material-icons">dashboard</span>
+      </a>
+      {% endif %}
+      <div class="user-menu">
+        <button class="user-menu-trigger" aria-expanded="false" aria-haspopup="true">
+          {% if user.profile.photo %}<img src="{{ user.profile.photo.url }}" alt="" class="user-avatar" style="object-fit:cover; padding:0;">{% else %}<span class="user-avatar">{{ user.username|first|upper }}</span>{% endif %}
+          <span class="user-name">{{ user.get_full_name|default:user.username }}</span>
+          <span class="material-icons">arrow_drop_down</span>
+        </button>
+        <div class="user-menu-dropdown">
+          <div class="user-menu-header">
+            {% if user.profile.photo %}<img src="{{ user.profile.photo.url }}" alt="" class="user-avatar-lg" style="object-fit:cover;">{% else %}<span class="user-avatar-lg">{{ user.username|first|upper }}</span>{% endif %}
+            <div>
+              <strong>{{ user.get_full_name|default:user.username }}</strong>
+              <small>{{ user.email }}</small>
+            </div>
+          </div>
+          <hr>
+          <a href="{% url 'profile' %}" class="dropdown-item">
+            <span class="material-icons">account_circle</span> My Profile
+          </a>
+          <a href="{% url 'admin:password_change' %}" class="dropdown-item">
+            <span class="material-icons">lock</span> Change Password
+          </a>
+          <a href="{% url 'admin:logout' %}" class="dropdown-item">
+            <span class="material-icons">logout</span> Log Out
+          </a>
+        </div>
+      </div>
+    </div>
+  </nav>
+  {% endblock %}
+
+  <div class="admin-wrapper">
+    {% block sidebar %}
+    <aside class="admin-sidebar" role="navigation" aria-label="Admin menu">
+      <nav class="sidebar-nav">
+        {% block nav-global %}
+        <div class="nav-section">
+          <h3 class="nav-section-title">Dashboard</h3>
+          <ul>
+            <li><a href="{% url 'admin:index' %}" class="{% if request.path == '/admin/' %}active{% endif %}">
+              <span class="material-icons">dashboard</span> Home
+            </a></li>
+          </ul>
+        </div>
+        {% endblock %}
+
+        {% block nav-content %}
+        {% for app in app_list %}
+        <div class="nav-section">
+          <h3 class="nav-section-title">{{ app.name }}</h3>
+          <ul>
+            {% for model in app.models %}
+            {% if model.admin_url %}
+            <li>
+              <a href="{{ model.admin_url }}" class="{% if request.path == model.admin_url %}active{% endif %}">
+                <span class="material-icons">{{ model.icon|default:'table_view' }}</span> {{ model.name }}
+              </a>
+            </li>
+            {% endif %}
+            {% endfor %}
+          </ul>
+        </div>
+        {% endfor %}
+        {% endblock %}
+
+        {% block nav-custom %}{% endblock %}
+      </nav>
+    </aside>
+    {% endblock %}
+
+    <main class="admin-main" role="main">
+      {% block messages %}
+      {% if messages %}
+      <div class="messages-container">
+        {% for message in messages %}
+        <div class="alert alert-{{ message.tags }}">{{ message }}</div>
+        {% endfor %}
+      </div>
+      {% endif %}
+      {% endblock %}
+
+      {% block content_title %}
+      <header class="content-header">
+        <h1 class="page-title">{% block content_title_text %}{{ title }}{% endblock %}</h1>
+        {% block content_header_actions %}{% endblock %}
+      </header>
+      {% endblock %}
+
+      {% block breadcrumbs %}
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <ol>
+          <li><a href="{% url 'admin:index' %}"><span class="material-icons">home</span> Home</a></li>
+          {% block breadcrumb_items %}{% endblock %}
+        </ol>
+      </nav>
+      {% endblock %}
+
+      <div class="content-wrapper">
+        {% block content %}{% endblock %}
+      </div>
+    </main>
+  </div>
+
+  {% block footer %}
+  <footer class="admin-footer">
+    <p>J & J Driving School Admin &copy; 2026 v{{ version }}</p>
+  </footer>
+  {% endblock %}
+
+  <script src="{% static 'js/admin/base.js' %}"></script>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

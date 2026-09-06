@@ -1,0 +1,46 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+{% block title %}My Profile | J & J Driving School Admin{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/admin/profile.css' %}">{% endblock %}
+{% block content_title_text %}My Profile{% endblock %}
+{% block breadcrumbs %}<nav class="breadcrumbs"><ol><li><a href="{% url 'admin:index' %}"><span class="material-icons">home</span> Home</a></li><li>Profile</li></ol></nav>{% endblock %}
+{% block content %}
+<div class="profile-page">
+  <div class="profile-card">
+    <div class="profile-photo-section">
+      <div class="photo-wrapper" id="photo-preview-wrapper">
+        {% if profile.photo %}
+          <img src="{{ profile.photo.url }}" alt="Profile photo" class="profile-photo" id="photo-preview" />
+        {% else %}
+          <div class="profile-photo placeholder" id="photo-preview">{{ user.username|first|upper }}</div>
+        {% endif %}
+        <label for="id_photo" class="photo-edit-btn" title="Change photo"><span class="material-icons">photo_camera</span></label>
+      </div>
+      <h2 class="profile-name">{{ user.get_full_name|default:user.username }}</h2>
+      <p class="profile-email">{{ user.email|default:"No email" }}</p>
+      <span class="profile-role">{% if user.is_superuser %}Super Admin{% elif user.is_staff %}Staff{% else %}User{% endif %}</span>
+    </div>
+    <form method="post" enctype="multipart/form-data" class="profile-form" id="profile-form">
+      {% csrf_token %}
+      <div class="form-group" style="display:none">{{ form.photo }}</div>
+      <div class="form-hint"><span class="material-icons">info</span> JPG, PNG or WEBP. Max 5MB. Square image works best.</div>
+      {% if form.photo.errors %}<div class="error-message">{{ form.photo.errors }}</div>{% endif %}
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary"><span class="material-icons">save</span> Save Photo</button>
+        {% if profile.photo %}<a href="{% url 'profile' %}" onclick="document.getElementById('id_photo').value=''; return false;" class="btn btn-secondary" id="remove-photo">Remove</a>{% endif %}
+        <a href="{% url 'admin:index' %}" class="btn btn-secondary">Back to Dashboard</a>
+      </div>
+    </form>
+  </div>
+  <div class="profile-details">
+    <h3>Account Details</h3>
+    <dl>
+      <dt>Username</dt><dd>{{ user.username }}</dd>
+      <dt>Joined</dt><dd>{{ user.date_joined|date:"M d, Y" }}</dd>
+      <dt>Last login</dt><dd>{{ user.last_login|date:"M d, Y H:i"|default:"—" }}</dd>
+      <dt>Status</dt><dd><span class="status-badge {% if user.is_active %}status-active{% else %}status-inactive{% endif %}">{% if user.is_active %}Active{% else %}Inactive{% endif %}</span></dd>
+    </dl>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/admin/profile.js' %}"></script>{% endblock %}

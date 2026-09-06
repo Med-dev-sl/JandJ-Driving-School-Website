@@ -1,0 +1,18 @@
+{% comment %} Props: icon, label, value, color, trend{dir,value,icon}, href {% endcomment %}
+<article class="stat-card" role="listitem">
+  <div class="stat-icon" style="--stat-color: {{ color|default:'#F99652' }}">
+    <span class="material-icons">{{ icon|default:'analytics' }}</span>
+  </div>
+  <div class="stat-content">
+    <p class="stat-label">{{ label }}</p>
+    <div class="stat-value-wrapper">
+      <span class="stat-value" data-count="{{ value }}">{{ value }}</span>
+      {% if trend %}
+      <span class="stat-trend {{ trend.dir }}">
+        <span class="material-icons">{{ trend.icon }}</span><span>{{ trend.value }}%</span>
+      </span>
+      {% endif %}
+    </div>
+  </div>
+  {% if href %}<a href="{{ href }}" class="stat-link" aria-label="View {{ label }}"><span class="material-icons">arrow_forward</span></a>{% endif %}
+</article>

@@ -1,0 +1,22 @@
+{% comment %} Props: app_name, app_label, models, color, icon {% endcomment %}
+<article class="module-card" data-app="{{ app_label }}">
+  <header class="module-header">
+    <div class="module-icon" style="--module-color: {{ color|default:'#F99652' }}">
+      <span class="material-icons">{{ icon|default:'folder' }}</span>
+    </div>
+    <div class="module-meta">
+      <h3 class="module-title">{{ app_name }}</h3>
+      <p class="module-count">{{ models|length }} model{{ models|length|pluralize }}</p>
+    </div>
+  </header>
+  <div class="module-models">
+    {% for m in models %}
+    <a href="{{ m.admin_url }}" class="model-item">
+      <span class="model-icon"><span class="material-icons">{{ m.icon|default:'table_view' }}</span></span>
+      <div class="model-info"><span class="model-name">{{ m.name }}</span><span class="model-count">{{ m.count|default:0 }} records</span></div>
+      {% if m.add_url %}<span class="model-action"><span class="material-icons">add</span></span>{% endif %}
+    </a>
+    {% endfor %}
+  </div>
+  <footer class="module-footer"><a href="#" class="module-link">Manage {{ app_name }} <span class="material-icons">arrow_forward</span></a></footer>
+</article>

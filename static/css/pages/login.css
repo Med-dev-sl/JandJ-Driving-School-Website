@@ -96,38 +96,11 @@
     border-bottom: 2px solid var(--secondary);
   }
   .login-page .right-panel {
-    min-height: auto;
-    padding: var(--margin-mobile);
-  }
-  .brand .brand-logo {
-    width: 100px;
-    height: 100px;
-  }
-  .brand .brand-info h1 {
-    font-size: 32px;
-  }
-  .brand .brand-info .brand-subtitle {
-    font-size: 15px;
-  }
-  .brand .brand-info .brand-writeup {
-    font-size: 13px;
-  }
-  .version-badge {
-    top: var(--margin-mobile);
-    right: var(--margin-mobile);
-    font-size: 11px;
-    padding: 3px 10px;
-  }
-  .version-badge .version-number {
-    font-size: 10px;
-    padding: 1px 6px;
+    display: none;
   }
 }
 @media (max-width: 480px) {
   .login-page .left-panel {
-    padding: calc(var(--margin-mobile) * 0.75);
-  }
-  .login-page .right-panel {
     padding: calc(var(--margin-mobile) * 0.75);
   }
   .form-heading {

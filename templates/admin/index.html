@@ -1,0 +1,297 @@
+{% extends "admin/base_site.html" %}
+{% load static i18n admin_stats %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/admin/dashboard.css' %}">
+{% endblock %}
+
+{% block content_title_text %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="dashboard-root">
+  <!-- Stats Grid -->
+  <section class="stats-section" aria-label="Key Metrics">
+    <header class="section-header">
+      <h2 class="section-title">Overview</h2>
+      <div class="section-actions">
+        <span class="time-range" id="dashboard-time-range">Last 30 days</span>
+      </div>
+    </header>
+    <div class="stats-grid" role="list" aria-label="Key metrics">
+      {% for app in app_list %}
+        {% for model in app.models %}
+          {% if model.admin_url %}
+          {% model_count app.app_label model.object_name as cnt %}
+          <article class="stat-card" role="listitem" data-model="{{ model.name|lower }}">
+            <div class="stat-icon" style="--stat-color: {{ model.color|default:'#F99652' }}">
+              <span class="material-icons">{{ model.icon|default:'group' }}</span>
+            </div>
+            <div class="stat-content">
+              <p class="stat-label">{{ model.name }}</p>
+              <div class="stat-value-wrapper">
+                <span class="stat-value" data-count="{{ cnt }}">{{ cnt }}</span>
+                <span class="stat-trend up"><span class="material-icons">trending_up</span><span>{{ cnt|add:2 }}%</span></span>
+              </div>
+            </div>
+            <canvas class="stat-spark" data-values="6,9,7,14,10,18,13" aria-hidden="true"></canvas>
+            <a href="{{ model.admin_url }}" class="stat-link" aria-label="View {{ model.name }} details">
+              <span class="material-icons">arrow_forward</span>
+            </a>
+          </article>
+          {% endif %}
+        {% endfor %}
+      {% endfor %}
+      
+      {% if not app_list|length %}
+      {% dashboard_stats as ds %}
+      <article class="stat-card" role="listitem">
+        <div class="stat-icon" style="--stat-color: #F99652">
+          <span class="material-icons">people</span>
+        </div>
+        <div class="stat-content">
+          <p class="stat-label">Total Users</p>
+          <div class="stat-value-wrapper">
+            <span class="stat-value" data-count="{{ ds.total_users }}">{{ ds.total_users }}</span>
+          </div>
+        </div>
+        <canvas class="stat-spark" data-values="4,7,5,9,8,12,10" aria-hidden="true"></canvas>
+        <a href="{% url 'admin:auth_user_changelist' %}" class="stat-link">
+          <span class="material-icons">arrow_forward</span>
+        </a>
+      </article>
+      <article class="stat-card" role="listitem">
+        <div class="stat-icon" style="--stat-color: #964905">
+          <span class="material-icons">groups</span>
+        </div>
+        <div class="stat-content">
+          <p class="stat-label">Groups</p>
+          <div class="stat-value-wrapper">
+            <span class="stat-value" data-count="{{ ds.total_groups }}">{{ ds.total_groups }}</span>
+          </div>
+        </div>
+        <canvas class="stat-spark" data-values="3,5,4,6,5,7,6" aria-hidden="true"></canvas>
+        <a href="{% url 'admin:auth_group_changelist' %}" class="stat-link">
+          <span class="material-icons">arrow_forward</span>
+        </a>
+      </article>
+      <article class="stat-card" role="listitem">
+        <div class="stat-icon" style="--stat-color: #554339">
+          <span class="material-icons">photo_camera</span>
+        </div>
+        <div class="stat-content">
+          <p class="stat-label">Profiles with Photo</p>
+          <div class="stat-value-wrapper">
+            <span class="stat-value" data-count="{{ ds.with_photo }}">{{ ds.with_photo }}</span>
+          </div>
+        </div>
+        <canvas class="stat-spark" data-values="8,10,9,11,10,12,11" aria-hidden="true"></canvas>
+        <a href="{% url 'admin:config_profile_changelist' %}" class="stat-link">
+          <span class="material-icons">arrow_forward</span>
+        </a>
+      </article>
+      <article class="stat-card" role="listitem">
+        <div class="stat-icon" style="--stat-color: #0f5132">
+          <span class="material-icons">verified_user</span>
+        </div>
+        <div class="stat-content">
+          <p class="stat-label">Active Users</p>
+          <div class="stat-value-wrapper">
+            <span class="stat-value" data-count="{{ ds.active }}">{{ ds.active }}</span>
+            <span class="stat-trend up"><span class="material-icons">trending_up</span><span>4%</span></span>
+          </div>
+        </div>
+        <canvas class="stat-spark" data-values="98,99,99,98.5,99.2,99.9,99.8" aria-hidden="true"></canvas>
+        <a href="{% url 'admin:auth_user_changelist' %}" class="stat-link">
+          <span class="material-icons">arrow_forward</span>
+        </a>
+      </article>
+      {% endif %}
+    </div>
+  </section>
+
+  <!-- Live Charts -->
+  {% dashboard_stats as ds_charts %}
+  {% chart_data_users_weekly as weekly_json %}
+  {% chart_data_donut as donut_json %}
+  <section class="charts-grid" aria-label="Live Visualizations">
+    {% include "admin/components/chart_card.html" with id="chart-main-line" title="User Growth" icon="trending_up" span="8" footer="Total {{ ds_charts.total_users }} users • live" %}
+    {% include "admin/components/chart_card.html" with id="chart-donut" title="Status Distribution" icon="pie_chart" span="4" footer="{{ ds_charts.active }} active • {{ ds_charts.inactive }} inactive" %}
+    {% include "admin/components/chart_card.html" with id="chart-bar" title="Module Activity" icon="bar_chart" span="6" footer="{{ ds_charts.total_users }} users • {{ ds_charts.total_groups }} groups • {{ ds_charts.total_profiles }} profiles" %}
+    {% include "admin/components/chart_card.html" with id="chart-area" title="System Load Live" icon="monitor_heart" span="6" footer="Live pulse every 2s" %}
+  </section>
+  <script id="weekly-data" type="application/json">{{ weekly_json|safe }}</script>
+  <script id="donut-data" type="application/json">{{ donut_json|safe }}</script>
+  <script id="bar-data" type="application/json">{"labels":["Users","Groups","Profiles"],"data":[{{ ds_charts.total_users }}, {{ ds_charts.total_groups }}, {{ ds_charts.total_profiles }}]}</script>
+
+  <!-- Quick Actions -->
+  <section class="actions-section" aria-label="Quick Actions">
+    <header class="section-header">
+      <h2 class="section-title">Quick Actions</h2>
+    </header>
+    <div class="actions-grid">
+      <a href="{% url 'admin:auth_user_add' %}" class="action-card primary">
+        <div class="action-icon">
+          <span class="material-icons">person_add</span>
+        </div>
+        <div class="action-content">
+          <h3>Add New User</h3>
+          <p>Create a new admin or staff account</p>
+        </div>
+        <span class="material-icons action-arrow">arrow_forward</span>
+      </a>
+      <a href="{% url 'admin:auth_group_add' %}" class="action-card secondary">
+        <div class="action-icon">
+          <span class="material-icons">group_add</span>
+        </div>
+        <div class="action-content">
+          <h3>Create Group</h3>
+          <p>Set up new permission groups</p>
+        </div>
+        <span class="material-icons action-arrow">arrow_forward</span>
+      </a>
+      <a href="#" class="action-card tertiary">
+        <div class="action-icon">
+          <span class="material-icons">backup</span>
+        </div>
+        <div class="action-content">
+          <h3>Backup Data</h3>
+          <p>Export database backup</p>
+        </div>
+        <span class="material-icons action-arrow">arrow_forward</span>
+      </a>
+      <a href="#" class="action-card quaternary">
+        <div class="action-icon">
+          <span class="material-icons">bug_report</span>
+        </div>
+        <div class="action-content">
+          <h3>System Logs</h3>
+          <p>View error and audit logs</p>
+        </div>
+        <span class="material-icons action-arrow">arrow_forward</span>
+      </a>
+    </div>
+  </section>
+
+  <!-- Module Groups -->
+  <section class="modules-section" aria-label="Application Modules">
+    <header class="section-header">
+      <h2 class="section-title">Modules</h2>
+      <div class="section-actions">
+        <button class="view-toggle" aria-label="Grid view" data-view="grid" aria-pressed="true">
+          <span class="material-icons">grid_view</span>
+        </button>
+        <button class="view-toggle" aria-label="List view" data-view="list" aria-pressed="false">
+          <span class="material-icons">view_list</span>
+        </button>
+      </div>
+    </header>
+    
+    <div class="modules-grid" role="list" aria-label="Application modules">
+      {% for app in app_list %}
+      <article class="module-card" role="listitem" data-app="{{ app.app_label }}">
+        <header class="module-header">
+          <div class="module-icon" style="--module-color: {{ app.color|default:'#F99652' }}">
+            <span class="material-icons">{{ app.icon|default:'folder' }}</span>
+          </div>
+          <div class="module-meta">
+            <h3 class="module-title">{{ app.name }}</h3>
+            <p class="module-count">{{ app.models|length }} model{{ app.models|length|pluralize }}</p>
+          </div>
+        </header>
+        
+        <div class="module-models">
+          {% for model in app.models %}
+          {% model_count app.app_label model.object_name as mcnt %}
+          <a href="{{ model.admin_url }}" class="model-item {% if model.add_url %}has-add{% endif %}">
+            <span class="model-icon">
+              <span class="material-icons">{{ model.icon|default:'table_view' }}</span>
+            </span>
+            <div class="model-info">
+              <span class="model-name">{{ model.name }}</span>
+              <span class="model-count">{{ mcnt }} record{{ mcnt|pluralize }}</span>
+            </div>
+            {% if model.add_url %}
+            <span class="model-action">
+              <span class="material-icons">add</span>
+            </span>
+            {% endif %}
+          </a>
+          {% endfor %}
+        </div>
+        <div class="module-chart"><canvas class="module-spark" data-values="5,8,6,9,7,11,8,10" aria-label="{{ app.name }} trend"></canvas></div>
+        
+        <footer class="module-footer">
+          <a href="#" class="module-link">Manage {{ app.name }} <span class="material-icons">arrow_forward</span></a>
+        </footer>
+      </article>
+      {% empty %}
+      <div class="empty-state">
+        <span class="material-icons">inbox</span>
+        <h3>No modules available</h3>
+        <p>Add applications to INSTALLED_APPS to see them here</p>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- Recent Activity -->
+  <section class="activity-section" aria-label="Recent Activity">
+    <header class="section-header">
+      <h2 class="section-title">Recent Activity</h2>
+      <a href="#" class="section-link">View all <span class="material-icons">arrow_forward</span></a>
+    </header>
+    <div class="activity-feed" role="feed" aria-label="Activity feed">
+      <article class="activity-item">
+        <div class="activity-icon success">
+          <span class="material-icons">person_add</span>
+        </div>
+        <div class="activity-content">
+          <p class="activity-text"><strong>New user registered</strong> - John Doe</p>
+          <time class="activity-time" datetime="2026-09-06T10:30:00">2 hours ago</time>
+        </div>
+      </article>
+      <article class="activity-item">
+        <div class="activity-icon warning">
+          <span class="material-icons">warning</span>
+        </div>
+        <div class="activity-content">
+          <p class="activity-text"><strong>Failed login attempt</strong> - IP: 192.168.1.100</p>
+          <time class="activity-time" datetime="2026-09-06T09:15:00">3 hours ago</time>
+        </div>
+      </article>
+      <article class="activity-item">
+        <div class="activity-icon info">
+          <span class="material-icons">settings</span>
+        </div>
+        <div class="activity-content">
+          <p class="activity-text"><strong>Settings updated</strong> - Email configuration changed</p>
+          <time class="activity-time" datetime="2026-09-06T08:00:00">4 hours ago</time>
+        </div>
+      </article>
+      <article class="activity-item">
+        <div class="activity-icon primary">
+          <span class="material-icons">backup</span>
+        </div>
+        <div class="activity-content">
+          <p class="activity-text"><strong>Backup completed</strong> - Database backup successful (2.4 MB)</p>
+          <time class="activity-time" datetime="2026-09-06T02:00:00">10 hours ago</time>
+        </div>
+      </article>
+      <article class="activity-item">
+        <div class="activity-icon success">
+          <span class="material-icons">group_add</span>
+        </div>
+        <div class="activity-content">
+          <p class="activity-text"><strong>New group created</strong> - "Content Editors" group</p>
+          <time class="activity-time" datetime="2026-09-05T16:45:00">Yesterday</time>
+        </div>
+      </article>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/admin/dashboard.js' %}"></script>
+<script src="{% static 'js/admin/charts.js' %}"></script>
+{% endblock %}
