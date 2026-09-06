@@ -2,16 +2,16 @@
 .profile-card, .profile-details{ background: var(--surface-container-lowest); border:2px solid var(--secondary); border-radius: var(--radius-lg); padding: var(--space-6); box-shadow: 4px 4px 0 var(--secondary); }
 .profile-photo-section{ text-align:center; margin-bottom: var(--space-6); padding-bottom: var(--space-6); border-bottom:1px solid var(--outline-variant); }
 .photo-wrapper{ position:relative; width:140px; height:140px; margin:0 auto var(--space-4); }
-.profile-photo{ width:140px; height:140px; border-radius: var(--radius-full); object-fit:cover; border:3px solid var(--secondary); display:flex; align-items:center; justify-content:center; background: var(--primary-bright); color:white; font-family:'Plus Jakarta Sans',sans-serif; font-size:48px; font-weight:700; overflow:hidden; }
+.profile-photo{ width:140px; height:140px; border-radius: var(--radius-full); object-fit:cover; border:3px solid var(--secondary); display:flex; align-items:center; justify-content:center; background: var(--primary-bright); color:white; font-family:'Outfit',sans-serif; font-size:48px; font-weight:700; overflow:hidden; }
 .photo-edit-btn{ position:absolute; bottom:4px; right:4px; width:36px; height:36px; border-radius:var(--radius-full); background: var(--secondary); color:white; border:2px solid white; display:flex; align-items:center; justify-content:center; cursor:pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.2); transition: transform 0.15s; }
 .photo-edit-btn:hover{ transform: scale(1.08); }
 .photo-edit-btn .material-icons{ font-size:18px; }
-.profile-name{ font-family:'Plus Jakarta Sans',sans-serif; font-size:20px; font-weight:700; color:var(--on-surface); }
+.profile-name{ font-family:'Outfit',sans-serif; font-size:20px; font-weight:700; color:var(--on-surface); }
 .profile-email{ font-family:Inter,sans-serif; font-size:13px; color:var(--on-surface-variant); margin-top:2px; }
 .profile-role{ display:inline-flex; margin-top:8px; padding:4px 10px; border-radius:var(--radius-full); background: var(--primary-fixed); color: var(--on-primary-fixed-variant); font-family:Inter,sans-serif; font-size:11px; font-weight:700; letter-spacing:0.4px; }
 .form-hint{ display:flex; align-items:center; gap:6px; font-family:Inter,sans-serif; font-size:12px; color:var(--on-surface-variant); background: var(--surface-container); border:1px solid var(--outline-variant); border-radius:var(--radius-md); padding:10px 12px; margin-bottom: var(--space-4); }
 .form-actions{ display:flex; gap:12px; flex-wrap:wrap; }
-.profile-details h3{ font-family:'Plus Jakarta Sans',sans-serif; font-size:16px; font-weight:700; margin-bottom: var(--space-4); }
+.profile-details h3{ font-family:'Outfit',sans-serif; font-size:16px; font-weight:700; margin-bottom: var(--space-4); }
 .profile-details dl{ display:grid; grid-template-columns: 120px 1fr; gap:12px 16px; font-family:Inter,sans-serif; font-size:13px; }
 .profile-details dt{ color:var(--on-surface-variant); font-weight:600; }
 .profile-details dd{ color:var(--on-surface); }

@@ -5,9 +5,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}{{ title }} | J & J Driving School Admin{% endblock %}</title>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'css/base.css' %}">
+  <link rel="stylesheet" href="{% static 'css/pattern.css' %}">
   <link rel="stylesheet" href="{% static 'css/admin/base.css' %}">
   {% block extra_css %}{% endblock %}
   {% block responsive_css %}
@@ -76,6 +77,7 @@
 
         {% block nav-content %}
         {% for app in app_list %}
+        {% if app.app_label != 'cms' %}
         <div class="nav-section">
           <h3 class="nav-section-title">{{ app.name }}</h3>
           <ul>
@@ -90,10 +92,55 @@
             {% endfor %}
           </ul>
         </div>
+        {% endif %}
         {% endfor %}
         {% endblock %}
 
-        {% block nav-custom %}{% endblock %}
+        {% block nav-custom %}
+        <!-- Custom Portal Sections — modern -->
+        <div class="nav-section">
+          <h3 class="nav-section-title">Portal</h3>
+          <ul>
+            <li><a href="{% url 'admin:index' %}"><span class="material-icons">school</span> Student Registrations</a></li>
+            <li><a href="{% url 'admin:index' %}"><span class="material-icons">co_present</span> Instructors</a></li>
+            <li><a href="{% url 'admin:index' %}"><span class="material-icons">mail</span> Inquiries</a></li>
+          </ul>
+        </div>
+
+        <div class="nav-section collapsible" id="cms-section" aria-expanded="false">
+          <button type="button" class="nav-section-toggle" aria-controls="cms-menu" aria-expanded="false">
+            <span class="nav-section-title" style="margin:0; padding:0;"><span class="material-icons" style="font-size:14px; vertical-align:middle; margin-right:4px;">web</span> Website CMS</span>
+            <span class="material-icons chevron">expand_more</span>
+          </button>
+          <ul id="cms-menu" class="nav-submenu">
+            <li><a href="/admin/cms/homebanner/"><span class="material-icons">campaign</span> HomePage Banner / Announcement</a></li>
+            <li><a href="/admin/cms/aboutcontent/"><span class="material-icons">info</span> About Content</a></li>
+            <li><a href="/admin/cms/course/"><span class="material-icons">menu_book</span> Course Catalog and Pricing</a></li>
+            <li><a href="/admin/cms/contactinfo/"><span class="material-icons">contact_mail</span> Contact Information</a></li>
+            <li><a href="/admin/cms/instructor/"><span class="material-icons">photo_library</span> Instructor Profile / Gallery</a></li>
+          </ul>
+        </div>
+
+        <div class="nav-section collapsible" id="gov-section" aria-expanded="false">
+          <button type="button" class="nav-section-toggle" aria-controls="gov-menu" aria-expanded="false">
+            <span class="nav-section-title" style="margin:0; padding:0;"><span class="material-icons" style="font-size:14px; vertical-align:middle; margin-right:4px;">policy</span> Governance</span>
+            <span class="material-icons chevron">expand_more</span>
+          </button>
+          <ul id="gov-menu" class="nav-submenu">
+            <li><a href="{% url 'admin:auth_user_add' %}"><span class="material-icons">person_add</span> Add Users</a></li>
+            <li><a href="{% url 'admin:auth_user_changelist' %}" class="{% if request.path == '/admin/auth/user/' %}active{% endif %}"><span class="material-icons">manage_accounts</span> Manage Users</a></li>
+            <li><a href="{% url 'admin:auth_group_changelist' %}"><span class="material-icons">admin_panel_settings</span> Give Permissions</a></li>
+            <li><a href="/admin/admin/logentry/"><span class="material-icons">history_edu</span> Audit Logs</a></li>
+          </ul>
+        </div>
+
+        <div class="nav-section">
+          <h3 class="nav-section-title">System</h3>
+          <ul>
+            <li><a href="{% url 'admin:index' %}"><span class="material-icons">settings</span> Settings</a></li>
+          </ul>
+        </div>
+        {% endblock %}
       </nav>
     </aside>
     {% endblock %}

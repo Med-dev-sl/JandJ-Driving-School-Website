@@ -15,7 +15,7 @@
   padding: var(--space-3) var(--space-4); border-bottom:1px solid var(--outline-variant);
   background: linear-gradient(135deg, var(--surface-container-lowest) 60%, color-mix(in srgb, var(--primary-fixed) 22%, white));
 }
-.chart-title{ font-family:'Plus Jakarta Sans',sans-serif; font-size:13px; font-weight:700; color:var(--on-surface); display:flex; align-items:center; gap:8px; }
+.chart-title{ font-family:'Outfit',sans-serif; font-size:13px; font-weight:700; color:var(--on-surface); display:flex; align-items:center; gap:8px; }
 .chart-title .material-icons{ font-size:18px; color: var(--primary-bright); }
 .chart-live{ display:flex; align-items:center; gap:6px; font-family:Inter,sans-serif; font-size:11px; font-weight:700; letter-spacing:0.6px; text-transform:uppercase; color: #0f5132; background:#d1e7dd; border:1px solid #badbcc; padding:4px 8px; border-radius: var(--radius-full); }
 .live-dot{ width:8px; height:8px; background:#0f5132; border-radius:50%; position:relative; }

@@ -27,7 +27,7 @@
   border: 2px solid var(--outline-variant);
 }
 .brand-text {
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: 'Outfit', sans-serif;
   font-size: 18px;
   font-weight: 700;
   color: var(--on-surface);
@@ -66,7 +66,7 @@
   background: var(--surface-container);
   border: 1px solid var(--outline-variant);
   color: var(--on-surface);
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: 'Outfit', sans-serif;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
@@ -84,7 +84,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: 'Outfit', sans-serif;
   font-size: 14px;
   font-weight: 700;
 }
@@ -124,7 +124,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: 'Outfit', sans-serif;
   font-size: 20px;
   font-weight: 700;
 }
@@ -133,7 +133,7 @@
   object-fit:cover; border:1.5px solid var(--secondary);
   display:inline-flex; align-items:center; justify-content:center;
   background: var(--primary-bright); color:white;
-  font-family:'Plus Jakarta Sans',sans-serif; font-size:10px; font-weight:700;
+  font-family:'Outfit',sans-serif; font-size:10px; font-weight:700;
   flex-shrink:0; vertical-align:middle;
 }
 .avatar-thumb.placeholder{ background: var(--primary-fixed); color: var(--on-primary-fixed-variant); border-color: var(--outline-variant); }
@@ -158,7 +158,7 @@ td.field-profile_photo_preview{ vertical-align:middle; }
   padding: var(--space-3) var(--space-4);
   color: var(--on-surface);
   text-decoration: none;
-  font-family: Inter, sans-serif;
+  font-family: Outfit, sans-serif;
   font-size: 14px;
   transition: all 0.2s ease;
 }
@@ -172,63 +172,107 @@ td.field-profile_photo_preview{ vertical-align:middle; }
   min-height: calc(100vh - 64px);
 }
 .admin-sidebar {
-  width: 260px;
+  width: 280px;
   flex-shrink: 0;
-  background: var(--surface-container-lowest);
+  background: linear-gradient(180deg, #ffffff 0%, #f9f9fa 100%);
   border-right: 2px solid var(--secondary);
   padding: var(--space-4);
   overflow-y: auto;
   height: calc(100vh - 64px);
   position: sticky;
   top: 64px;
+  box-shadow: 4px 0 16px rgba(0,0,0,0.04);
 }
+.sidebar-nav{ display:flex; flex-direction:column; gap: var(--space-4); }
 .sidebar-nav .nav-section {
-  margin-bottom: var(--space-6);
+  margin-bottom: 0;
+  background: var(--surface-container-lowest);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-lg);
+  padding: var(--space-3);
+  box-shadow: 2px 2px 0 rgba(26,26,26,0.04);
+  transition: box-shadow 0.2s ease;
 }
+.sidebar-nav .nav-section:hover{ box-shadow: 3px 3px 0 rgba(26,26,26,0.06); }
 .nav-section-title {
-  font-family: 'Plus Jakarta Sans', sans-serif;
-  font-size: 11px;
+  font-family: 'Outfit', sans-serif;
+  font-size: 10px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 1px;
+  letter-spacing: 0.8px;
   color: var(--on-surface-variant);
   margin-bottom: var(--space-2);
-  padding: 0 var(--space-2);
+  padding: 0 var(--space-1);
+  opacity:0.9;
 }
 .sidebar-nav ul {
   list-style: none;
   padding: 0;
   margin: 0;
+  display:flex; flex-direction:column; gap:2px;
 }
 .sidebar-nav li {
-  margin-bottom: var(--space-1);
+  margin-bottom: 0;
 }
 .sidebar-nav a {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
+  gap: 10px;
+  padding: 9px 10px;
   border-radius: var(--radius-md);
   color: var(--on-surface-variant);
   text-decoration: none;
-  font-family: Inter, sans-serif;
-  font-size: 14px;
+  font-family: Outfit, sans-serif;
+  font-size: 13.5px;
   font-weight: 500;
-  transition: all 0.2s ease;
+  transition: all 0.18s ease;
+  position:relative;
+  border: 1px solid transparent;
 }
 .sidebar-nav a:hover {
-  color: var(--primary-bright);
+  color: var(--on-surface);
   background: var(--surface-container);
+  border-color: var(--outline-variant);
+  transform: translateX(2px);
 }
 .sidebar-nav a.active {
   color: var(--primary-bright);
   background: var(--primary-fixed);
+  border-color: var(--primary-bright);
   font-weight: 600;
+  box-shadow: 2px 2px 0 var(--secondary);
+}
+.sidebar-nav a.active::before{
+  content:''; position:absolute; left:-9px; top:50%; transform:translateY(-50%);
+  width:4px; height:22px; background: var(--primary-bright); border-radius:2px;
 }
 .sidebar-nav .material-icons {
-  font-size: 20px;
+  font-size: 18px;
   flex-shrink: 0;
+  width:20px; text-align:center; opacity:0.9;
 }
+.sidebar-nav a:hover .material-icons, .sidebar-nav a.active .material-icons{ opacity:1; }
+/* collapsible governance */
+.nav-section.collapsible{ padding:0; overflow:hidden; }
+.nav-section-toggle{
+  width:100%; display:flex; align-items:center; justify-content:space-between;
+  background: transparent; border:none; cursor:pointer;
+  padding: 12px 12px 8px; font:inherit;
+}
+.nav-section-toggle .nav-section-title{ margin:0; }
+.nav-section-toggle .chevron{
+  font-size:20px; color: var(--on-surface-variant);
+  transition: transform 0.22s ease;
+}
+.nav-section.collapsible[aria-expanded="false"] .chevron{ transform: rotate(-90deg); }
+.nav-submenu{
+  padding: 0 8px 8px;
+  max-height: 500px; opacity:1;
+  overflow:hidden; transition: max-height 0.28s cubic-bezier(0.4,0,0.2,1), opacity 0.18s ease;
+}
+.nav-section.collapsible[aria-expanded="false"] .nav-submenu{ max-height:0; opacity:0; padding-bottom:0; }
+.nav-submenu a{ font-size:13px; padding: 8px 10px 8px 30px; }
+.nav-submenu a .material-icons{ font-size:16px; width:18px; }
 
 .admin-main {
   flex: 1;
@@ -247,7 +291,7 @@ td.field-profile_photo_preview{ vertical-align:middle; }
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md);
-  font-family: Inter, sans-serif;
+  font-family: Outfit, sans-serif;
   font-size: 14px;
   border: 2px solid;
 }
@@ -281,7 +325,7 @@ td.field-profile_photo_preview{ vertical-align:middle; }
   gap: var(--space-4);
 }
 .page-title {
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: 'Outfit', sans-serif;
   font-size: 28px;
   font-weight: 700;
   color: var(--on-surface);
@@ -299,7 +343,7 @@ td.field-profile_photo_preview{ vertical-align:middle; }
   list-style: none;
   padding: 0;
   margin: 0;
-  font-family: Inter, sans-serif;
+  font-family: Outfit, sans-serif;
   font-size: 13px;
   color: var(--on-surface-variant);
 }
@@ -340,7 +384,7 @@ td.field-profile_photo_preview{ vertical-align:middle; }
   background: var(--surface-container-lowest);
   border-top: 2px solid var(--secondary);
   text-align: center;
-  font-family: Inter, sans-serif;
+  font-family: Outfit, sans-serif;
   font-size: 13px;
   color: var(--on-surface-variant);
 }

@@ -33,6 +33,21 @@ function initSidebar() {
       }
     });
   });
+  // Collapsible dropdowns (Governance, CMS, etc.)
+  document.querySelectorAll('.nav-section.collapsible').forEach(sec => {
+    const btn = sec.querySelector('.nav-section-toggle');
+    if (!btn) return;
+    const isActive = !!sec.querySelector('a.active');
+    if (isActive) {
+      sec.setAttribute('aria-expanded', 'true');
+      btn.setAttribute('aria-expanded', 'true');
+    }
+    btn.addEventListener('click', () => {
+      const expanded = sec.getAttribute('aria-expanded') === 'true';
+      sec.setAttribute('aria-expanded', !expanded);
+      btn.setAttribute('aria-expanded', !expanded);
+    });
+  });
 }
 
 function initTables() {
