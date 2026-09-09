@@ -3,13 +3,15 @@ import logo from '../assets/logo.jpeg'
 import './Header.css'
 
 const navigationItems = [
-  { label: 'Home', href: '#home' },
-  { label: 'Lessons', href: '#lessons' },
-  { label: 'About us', href: '#about' },
+  { label: 'About', href: '#about' },
+  { label: 'Courses', href: '#courses' },
+  { label: 'Gallery', href: '#gallery' },
+  { label: 'Contact', href: '#contact' },
 ]
 
 function Header() {
   const [menuOpen, setMenuOpen] = useState(false)
+  const [active, setActive] = useState('#about')
 
   return (
     <header className="site-header">
@@ -23,34 +25,42 @@ function Header() {
           </span>
         </a>
 
-        <button
-          className="menu-toggle"
-          type="button"
-          aria-expanded={menuOpen}
-          aria-controls="main-navigation"
-          onClick={() => setMenuOpen((isOpen) => !isOpen)}
-        >
-          <span className="menu-toggle-label">Menu</span>
-          <span className="menu-icon" aria-hidden="true">
-            <span />
-            <span />
-          </span>
-        </button>
-
         <nav
           id="main-navigation"
           className={`main-navigation${menuOpen ? ' is-open' : ''}`}
           aria-label="Main navigation"
         >
           {navigationItems.map((item) => (
-            <a key={item.label} href={item.href} onClick={() => setMenuOpen(false)}>
+            <a
+              key={item.label}
+              href={item.href}
+              className={active === item.href ? 'active' : ''}
+              onClick={() => {
+                setActive(item.href)
+                setMenuOpen(false)
+              }}
+            >
               {item.label}
             </a>
           ))}
-          <a className="header-cta" href="#book-lesson" onClick={() => setMenuOpen(false)}>
-            Book a lesson <span aria-hidden="true">-&gt;</span>
-          </a>
+          <a className="header-login" href="/login/" onClick={() => setMenuOpen(false)}>Login</a>
         </nav>
+
+        <div className="header-actions">
+          <button
+            className="menu-toggle"
+            type="button"
+            aria-expanded={menuOpen}
+            aria-controls="main-navigation"
+            onClick={() => setMenuOpen((isOpen) => !isOpen)}
+          >
+            <span className="menu-toggle-label">Menu</span>
+            <span className="menu-icon" aria-hidden="true">
+              <span />
+              <span />
+            </span>
+          </button>
+        </div>
       </div>
     </header>
   )

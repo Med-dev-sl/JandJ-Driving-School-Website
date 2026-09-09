@@ -4,7 +4,7 @@
   margin-bottom: var(--space-4); flex-wrap: wrap; gap: var(--space-2);
 }
 .section-title {
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Public Sans', sans-serif;
   font-size: 18px; font-weight: 700; color: var(--on-surface);
   display:flex; align-items:center; gap:var(--space-2);
 }
@@ -13,7 +13,7 @@
   border-radius: 2px; display:inline-block;
 }
 .time-range {
-  font-family: Outfit, sans-serif; font-size:12px; font-weight:600;
+  font-family: Public Sans, sans-serif; font-size:12px; font-weight:600;
   color: var(--on-surface-variant); background: var(--surface-container);
   border:1px solid var(--outline-variant); padding:6px 12px; border-radius: var(--radius-full);
 }
@@ -51,16 +51,16 @@
 .stat-icon .material-icons { font-size:26px; color: var(--stat-color); }
 .stat-content { flex:1; min-width:0; }
 .stat-label {
-  font-family: Outfit, sans-serif; font-size:12px; font-weight:600;
+  font-family: Public Sans, sans-serif; font-size:12px; font-weight:600;
   text-transform:uppercase; letter-spacing:0.6px; color: var(--on-surface-variant); margin-bottom:4px;
 }
 .stat-value-wrapper { display:flex; align-items:baseline; gap: var(--space-2); }
 .stat-value {
-  font-family: 'Outfit', sans-serif; font-size:32px; font-weight:700;
+  font-family: 'Public Sans', sans-serif; font-size:32px; font-weight:700;
   color: var(--on-surface); line-height:1;
 }
 .stat-trend {
-  display:inline-flex; align-items:center; gap:2px; font-family: Outfit, sans-serif;
+  display:inline-flex; align-items:center; gap:2px; font-family: Public Sans, sans-serif;
   font-size:12px; font-weight:600; padding:2px 6px; border-radius: var(--radius-full);
 }
 .stat-trend.up { color:#0f5132; background:#d1e7dd; }

@@ -13,7 +13,7 @@
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
   margin: 0;
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Public Sans', sans-serif;
   font-size: 16px;
   font-weight: 700;
   color: var(--on-surface);
@@ -67,13 +67,13 @@
   font-size: 24px;
 }
 .dashboard-card-title {
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Public Sans', sans-serif;
   font-size: 16px;
   font-weight: 700;
   color: var(--on-surface);
 }
 .dashboard-card-value {
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Public Sans', sans-serif;
   font-size: 42px;
   font-weight: 700;
   color: var(--on-surface);
@@ -81,7 +81,7 @@
   margin-bottom: var(--space-1);
 }
 .dashboard-card-subtitle {
-  font-family: Outfit, sans-serif;
+  font-family: Public Sans, sans-serif;
   font-size: 13px;
   color: var(--on-surface-variant);
 }
@@ -92,7 +92,7 @@
   margin-top: var(--space-4);
   color: var(--primary-bright);
   text-decoration: none;
-  font-family: Outfit, sans-serif;
+  font-family: Public Sans, sans-serif;
   font-size: 13px;
   font-weight: 600;
   transition: color 0.2s ease;
@@ -104,7 +104,7 @@
 .results-table {
   width: 100%;
   border-collapse: collapse;
-  font-family: Outfit, sans-serif;
+  font-family: Public Sans, sans-serif;
   font-size: 14px;
 }
 .results-table th,
@@ -114,7 +114,7 @@
   border-bottom: 1px solid var(--outline-variant);
 }
 .results-table th {
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Public Sans', sans-serif;
   font-size: 12px;
   font-weight: 700;
   text-transform: uppercase;
@@ -147,7 +147,7 @@
   align-items: center;
   gap: var(--space-1);
   padding: var(--space-1) var(--space-2);
-  font-family: Outfit, sans-serif;
+  font-family: Public Sans, sans-serif;
   font-size: 12px;
   font-weight: 500;
   color: var(--on-surface-variant);
@@ -177,7 +177,7 @@
   min-width: 36px;
   height: 36px;
   padding: 0 var(--space-3);
-  font-family: Outfit, sans-serif;
+  font-family: Public Sans, sans-serif;
   font-size: 13px;
   font-weight: 500;
   color: var(--on-surface);
@@ -211,7 +211,7 @@
   flex: 1;
   max-width: 300px;
   padding: var(--space-2) var(--space-3);
-  font-family: Outfit, sans-serif;
+  font-family: Public Sans, sans-serif;
   font-size: 14px;
   color: var(--on-surface);
   background: var(--surface-container-lowest);
@@ -226,7 +226,7 @@
 }
 .search-form button {
   padding: var(--space-2) var(--space-4);
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Public Sans', sans-serif;
   font-size: 14px;
   font-weight: 600;
   color: var(--on-primary);
@@ -254,7 +254,7 @@
 .inline-group h3 {
   padding: var(--space-3) var(--space-4);
   margin: 0;
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Public Sans', sans-serif;
   font-size: 14px;
   font-weight: 700;
   color: var(--on-surface);
@@ -276,7 +276,7 @@
 .field-box label {
   display: block;
   margin-bottom: var(--space-1);
-  font-family: Outfit, sans-serif;
+  font-family: Public Sans, sans-serif;
   font-size: 13px;
   font-weight: 500;
   color: var(--on-surface-variant);
@@ -286,7 +286,7 @@
 .field-box textarea {
   width: 100%;
   padding: var(--space-2) var(--space-3);
-  font-family: Outfit, sans-serif;
+  font-family: Public Sans, sans-serif;
   font-size: 14px;
   color: var(--on-surface);
   background: var(--surface-container-lowest);
@@ -304,7 +304,7 @@
 .field-box .help-text {
   display: block;
   margin-top: var(--space-1);
-  font-family: Outfit, sans-serif;
+  font-family: Public Sans, sans-serif;
   font-size: 12px;
   color: var(--on-surface-variant);
 }
@@ -322,7 +322,7 @@
   justify-content: center;
   gap: var(--space-1);
   padding: var(--space-2) var(--space-4);
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Public Sans', sans-serif;
   font-size: 14px;
   font-weight: 700;
   border-radius: var(--radius);
@@ -392,7 +392,7 @@
   align-items: center;
   gap: var(--space-1);
   padding: var(--space-2) var(--space-3);
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Public Sans', sans-serif;
   font-size: 13px;
   font-weight: 600;
   color: var(--on-primary);
@@ -445,3 +445,7 @@
     min-width: 100%;
   }
 }
+/* Extra small iPhone SE / Android */
+@media (max-width: 428px){ .results-table{ font-size:12px; } .pagination a{ min-width:32px; height:32px; } }
+@media (max-width: 375px){ .filter-form .field-box{ min-width:100%; } .btn{ font-size:13px; } }
+@media (max-width: 320px){ .module-card{ padding:12px; } .dashboard-card{ padding:14px; } }

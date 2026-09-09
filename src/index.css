@@ -11,8 +11,8 @@
   --shadow:
     rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
 
-  --sans: 'Outfit', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --heading: 'Outfit', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --sans: 'Public Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --heading: 'Fraunces', Georgia, serif;
   --mono: ui-monospace, Consolas, monospace;
 
   font: 18px/145% var(--sans);
@@ -116,4 +116,35 @@ code {
   line-height: 135%;
   padding: 4px 8px;
   background: var(--code-bg);
+}
+
+/* — Fully responsive for all Android & iPhone devices — */
+html{
+  -webkit-text-size-adjust:100%;
+  -webkit-tap-highlight-color:transparent;
+  scrollbar-width:thin;
+}
+body{
+  overflow-x:hidden;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+  text-rendering: optimizeLegibility;
+}
+#root{
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+img, video{ max-width:100%; height:auto; }
+input, select, textarea, button{ font-size:16px; } /* prevent iOS zoom */
+a, button{ min-height:44px; min-width:44px; } /* 44px tap target for Android/iOS */
+@media (max-width: 428px){ :root{ font-size:15px; } h1{ font-size:32px; letter-spacing:-1px; } }
+@media (max-width: 414px){ :root{ font-size:15px; } }
+@media (max-width: 390px){ :root{ font-size:14px; } h1{ font-size:28px; } h2{ font-size:19px; } }
+@media (max-width: 375px){ :root{ font-size:14px; } h1{ font-size:26px; } }
+@media (max-width: 360px){ h1{ font-size:24px; } code{ font-size:13px; } }
+@media (max-width: 320px){ :root{ font-size:13px; } h1{ font-size:22px; letter-spacing:-0.5px; } h2{ font-size:18px; } }
+@media (max-width: 768px) and (orientation: landscape){
+  body{ padding-top: env(safe-area-inset-top); }
 }

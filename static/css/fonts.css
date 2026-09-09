@@ -1,0 +1,40 @@
+@font-face{
+  font-family:'Fraunces';
+  src:url('../fonts/Fraunces/Fraunces-VariableFont_SOFT,WONK,opsz,wght.ttf') format('truetype');
+  font-weight:100 900;
+  font-style:normal;
+  font-display:swap;
+}
+@font-face{
+  font-family:'Fraunces';
+  src:url('../fonts/Fraunces/Fraunces-Italic-VariableFont_SOFT,WONK,opsz,wght.ttf') format('truetype');
+  font-weight:100 900;
+  font-style:italic;
+  font-display:swap;
+}
+@font-face{
+  font-family:'Public Sans';
+  src:url('../fonts/Public_Sans/PublicSans-VariableFont_wght.ttf') format('truetype');
+  font-weight:100 900;
+  font-style:normal;
+  font-display:swap;
+}
+@font-face{
+  font-family:'Public Sans';
+  src:url('../fonts/Public_Sans/PublicSans-Italic-VariableFont_wght.ttf') format('truetype');
+  font-weight:100 900;
+  font-style:italic;
+  font-display:swap;
+}
+@font-face{
+  font-family:'Caveat';
+  src:url('../fonts/Caveat/Caveat-VariableFont_wght.ttf') format('truetype');
+  font-weight:400 700;
+  font-style:normal;
+  font-display:swap;
+}
+:root{
+  --font-display:'Fraunces', Georgia, serif;
+  --font-body:'Public Sans', system-ui, -apple-system, sans-serif;
+  --font-accent:'Caveat', cursive;
+}

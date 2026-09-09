@@ -137,3 +137,24 @@
     height: 18px;
   }
 }
+/* All Android & iPhone devices */
+@media (max-width: 428px){
+  .login-page .left-panel{ padding:12px; }
+  .login-page .right-panel{ display:none; }
+  .form-heading{ font-size:20px; }
+}
+@media (max-width: 390px){
+  .form-group input{ font-size:16px; }
+  .btn-login{ font-size:14px; min-height:44px; }
+}
+@media (max-width: 375px){
+  .login-page .left-panel{ padding:10px; }
+  .top-logo-wrapper{ top:8px; left:8px; }
+}
+@media (max-width: 360px){
+  .form-heading{ font-size:19px; }
+}
+@media (max-width: 320px){
+  .login-page .left-panel{ padding:8px; }
+  .form-group input{ padding:12px 10px; }
+}

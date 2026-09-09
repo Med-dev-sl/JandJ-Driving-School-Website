@@ -62,15 +62,15 @@
   --radius-md: 0.375rem;
   --radius-lg: 0.5rem;
   --radius-full: 9999px;
-  --font-headline-lg: 36px/44px 'Outfit', sans-serif;
-  --font-headline-lg-mobile: 28px/36px 'Outfit', sans-serif;
-  --font-headline-md: 24px/32px 'Outfit', sans-serif;
-  --font-headline-sm: 18px/24px 'Outfit', sans-serif;
-  --font-body-lg: 16px/24px 'Outfit', sans-serif;
-  --font-body-md: 14px/20px 'Outfit', sans-serif;
-  --font-body-sm: 12px/16px 'Outfit', sans-serif;
-  --font-label-md: 14px/20px 'Outfit', sans-serif;
-  --font-label-sm: 12px/16px 'Outfit', sans-serif;
+  --font-headline-lg: 36px/44px 'Fraunces', Georgia, serif;
+  --font-headline-lg-mobile: 28px/36px 'Fraunces', Georgia, serif;
+  --font-headline-md: 24px/32px 'Fraunces', Georgia, serif;
+  --font-headline-sm: 18px/24px 'Fraunces', Georgia, serif;
+  --font-body-lg: 16px/24px 'Public Sans', sans-serif;
+  --font-body-md: 14px/20px 'Public Sans', sans-serif;
+  --font-body-sm: 12px/16px 'Public Sans', sans-serif;
+  --font-label-md: 14px/20px 'Public Sans', sans-serif;
+  --font-label-sm: 12px/16px 'Public Sans', sans-serif;
   --font-weight-bold: 700;
   --font-weight-normal: 400;
   --font-weight-semibold: 600;
@@ -85,7 +85,7 @@
 }
 
 html {
-  font-family: 'Outfit', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Public Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   line-height: 1.5;
   -webkit-text-size-adjust: 100%;
   touch-action: manipulation;
@@ -95,7 +95,7 @@ body {
   background: var(--background);
   color: var(--on-background);
   min-height: 100vh;
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Public Sans', system-ui, sans-serif;
   background-image:
     radial-gradient(circle at 1px 1px, rgba(249,150,82,0.09) 1.1px, transparent 0),
     linear-gradient(rgba(249,150,82,0.04) 1px, transparent 1px),
@@ -183,7 +183,7 @@ body {
   color: var(--on-surface);
   text-align: center;
   margin-bottom: var(--space-6);
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Fraunces', Georgia, serif;
   font-weight: var(--font-weight-bold);
   font-size: var(--font-headline-lg);
   line-height: var(--font-headline-lg--lineHeight);
@@ -221,7 +221,7 @@ body {
   display: block;
   color: var(--on-surface-variant);
   margin-bottom: var(--space-2);
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Public Sans', sans-serif;
   font-size: var(--font-label-sm);
   font-weight: var(--font-weight-semibold);
 }
@@ -233,7 +233,7 @@ body {
   border: 2px solid var(--outline);
   border-radius: var(--radius-sm);
   color: var(--on-surface);
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Public Sans', sans-serif;
   font-size: var(--font-body-sm);
   font-weight: var(--font-weight-normal);
   transition: border-color 0.2s, box-shadow 0.2s;
@@ -256,7 +256,7 @@ body {
   color: var(--on-primary);
   border: none;
   border-radius: var-radius-default;
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Fraunces', Georgia, serif;
   font-size: 16px;
   font-weight: var(--font-weight-bold);
   cursor: pointer;
@@ -281,7 +281,7 @@ body {
 .link-text {
   margin-top: var(--space-8);
   text-align: center;
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Public Sans', sans-serif;
   font-size: var(--font-label-sm);
   color: var(--on-surface-variant);
 
@@ -297,7 +297,7 @@ body {
   }
 }
 
-/* Mobile adjustments */
+/* Mobile adjustments — all Android & iPhone */
 @media (max-width: 640px) {
   .login-container {
     padding: var(--margin-mobile);
@@ -317,4 +317,30 @@ body {
   .btn-login {
     padding: var(--space-3) var(--space-6);
   }
+}
+/* Full device coverage: Android 320-412, iPhone SE-XR-ProMax */
+@media (max-width: 428px){
+  .login-container{ padding: 12px; }
+  .login-box{ margin:0 8px; padding: 20px 14px; max-width:none; }
+  .form-group input{ font-size:16px; padding:14px 12px; }
+  .btn-login{ font-size:15px; padding:12px 16px; min-height:44px; }
+}
+@media (max-width: 390px){
+  .login-box h2{ font-size:22px; }
+  .form-group label{ font-size:12px; }
+}
+@media (max-width: 375px){
+  .login-container{ padding: 10px; }
+  .login-box{ padding:18px 12px; }
+}
+@media (max-width: 360px){
+  .login-box{ margin:0 6px; }
+}
+@media (max-width: 320px){
+  .login-box{ padding:16px 10px; }
+  .login-box h2{ font-size:20px; }
+  .form-group input{ padding:12px 10px; }
+}
+@media (max-width: 768px) and (orientation:landscape){
+  .login-container{ flex-direction:column; }
 }
