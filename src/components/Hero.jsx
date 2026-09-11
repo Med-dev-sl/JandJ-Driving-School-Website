@@ -13,7 +13,7 @@ export default function Hero(){
       .finally(()=> setLoading(false))
   },[])
 
-  if(loading) return <section className="hero"><div className="hero-inner"><p>Loading…</p></div></section>
+  if(loading) return <section className="hero hero--loading" aria-busy="true" aria-label="Loading"><div className="hero-inner"><div className="hero-loader" role="status" aria-label="Loading"><span className="loader-spinner" aria-hidden="true"></span><span className="loader-text">Loading</span></div></div></section>
 
   return (
     <section className={`hero ${banner?.image ? 'hero--bg' : ''}`} style={banner?.image ? {backgroundImage: `url(${banner.image})`} : undefined}>

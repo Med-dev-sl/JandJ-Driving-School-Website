@@ -27,6 +27,21 @@
 .hero--bg .hero-inner{ position:relative; z-index:1; flex:1; align-items:center; min-height: 520px; }
 .hero--bg .hero-title{ color:#1a1c1d; text-shadow: 0 1px 0 rgba(255,255,255,0.6); }
 .hero--bg .hero-subtitle{ color:#2f3132; }
+.hero--loading{ min-height: 420px; display:flex; align-items:center; }
+.hero--loading .hero-inner{ justify-content:center; }
+.hero-loader{
+  display:flex; flex-direction:column; align-items:center; gap:14px;
+  margin:0 auto; text-align:center;
+}
+.loader-spinner{
+  width:44px; height:44px; border:3px solid #e2e2e3; border-top-color:#F99652;
+  border-radius:50%; animation: spin 0.85s linear infinite;
+  box-shadow: 0 0 0 2px rgba(249,150,82,0.12);
+}
+.loader-text{
+  font: 600 12px/1 'Public Sans', sans-serif; color:#554339; letter-spacing:0.06em; text-transform:uppercase;
+}
+@keyframes spin{ to{ transform: rotate(360deg); } }
 .hero-announcement{
   display:flex; align-items:center; justify-content:center; gap:8px;
   background:#F99652; color:#1A1A1A; padding:8px 16px;
@@ -110,6 +125,7 @@
   .hero-cta, .hero-cta--secondary{ width:100%; justify-content:center; min-height:44px; }
   .hero-announcement{ font-size:12px; padding:6px 12px; }
   .hero--bg{ min-height:380px; background-position: center top; }
+  .loader-spinner{ width:36px; height:36px; border-width:3px; }
 }
 @media (max-width: 414px){
   .hero--bg{ min-height:360px; }
