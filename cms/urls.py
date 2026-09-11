@@ -1,6 +1,7 @@
 from django.urls import path
-from .views import home_banner_api
+from .views import home_banner_api, statistics_api
 
 urlpatterns = [
-    path('', home_banner_api, name='home-banner'),
+    path('banner/', home_banner_api, name='home-banner'),
+    path('statistics/', statistics_api, name='statistics'),
 ]

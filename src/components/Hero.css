@@ -27,8 +27,8 @@
 .hero--bg .hero-inner{ position:relative; z-index:1; flex:1; align-items:center; min-height: 520px; }
 .hero--bg .hero-title{ color:#1a1c1d; text-shadow: 0 1px 0 rgba(255,255,255,0.6); }
 .hero--bg .hero-subtitle{ color:#2f3132; }
-.hero--loading{ min-height: 420px; display:flex; align-items:center; }
-.hero--loading .hero-inner{ justify-content:center; }
+.hero--loading{ min-height: 420px; display:flex; align-items:center; justify-content:center; }
+.hero--loading .hero-inner{ display:flex; justify-content:center; align-items:center; width:100%; min-height:420px; }
 .hero-loader{
   display:flex; flex-direction:column; align-items:center; gap:14px;
   margin:0 auto; text-align:center;

@@ -1,6 +1,6 @@
 from django.http import JsonResponse
 from django.views.decorators.http import require_GET
-from .models import HomeBanner
+from .models import HomeBanner, Statistic
 
 @require_GET
 def home_banner_api(request):
@@ -12,6 +12,22 @@ def home_banner_api(request):
     else:
         image_url = request.build_absolute_uri(banner.image.url) if banner.image else None
         data = {'title': banner.title, 'subtitle': banner.subtitle, 'image': image_url, 'announcement': banner.announcement}
+    resp = JsonResponse(data)
+    resp['Access-Control-Allow-Origin'] = '*'
+    return resp
+
+@require_GET
+def statistics_api(request):
+    stat = Statistic.objects.order_by('-updated_at').first()
+    if not stat:
+        stat = Statistic(first_time_pass_rate=98, years_experience=15, confident_drivers=5000, average_rating=5.0)
+    data = {
+        'first_time_pass_rate': stat.first_time_pass_rate,
+        'years_experience': stat.years_experience,
+        'confident_drivers': stat.confident_drivers,
+        'confident_drivers_display': f"{stat.confident_drivers//1000}k+" if stat.confident_drivers >= 1000 else str(stat.confident_drivers),
+        'average_rating': float(stat.average_rating),
+    }
     resp = JsonResponse(data)
     resp['Access-Control-Allow-Origin'] = '*'
     return resp

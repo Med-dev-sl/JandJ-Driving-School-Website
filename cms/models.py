@@ -93,3 +93,17 @@ class InstructorGallery(models.Model):
 
     def __str__(self):
         return f"{self.instructor.name} - {self.caption or 'Image'}"
+
+class Statistic(models.Model):
+    first_time_pass_rate = models.PositiveIntegerField(default=98, help_text="Percentage e.g. 98 for 98%")
+    years_experience = models.PositiveIntegerField(default=15)
+    confident_drivers = models.PositiveIntegerField(default=5000, help_text="Number e.g. 5000 displays as 5k+")
+    average_rating = models.DecimalField(max_digits=3, decimal_places=1, default=5.0)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Statistic"
+        verbose_name_plural = "Statistics"
+
+    def __str__(self):
+        return f"Stats {self.first_time_pass_rate}% | {self.years_experience}+ yrs | {self.confident_drivers} drivers | {self.average_rating} rating"

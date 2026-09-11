@@ -1,6 +1,6 @@
 from django.contrib import admin
 from django.utils.html import format_html
-from .models import HomeBanner, AboutContent, Course, ContactInfo, Instructor, InstructorGallery
+from .models import HomeBanner, AboutContent, Course, ContactInfo, Instructor, InstructorGallery, Statistic
 
 class InstructorGalleryInline(admin.TabularInline):
     model = InstructorGallery
@@ -55,3 +55,8 @@ class InstructorAdmin(admin.ModelAdmin):
         return format_html('<span class="avatar-thumb" style="width:28px;height:28px;">{}</span>', obj.name[:1].upper())
 
 admin.site.register(InstructorGallery)
+
+@admin.register(Statistic)
+class StatisticAdmin(admin.ModelAdmin):
+    list_display = ('__str__', 'first_time_pass_rate', 'years_experience', 'confident_drivers', 'average_rating', 'updated_at')
+    list_editable = ('first_time_pass_rate', 'years_experience', 'confident_drivers', 'average_rating')
