@@ -119,8 +119,8 @@
     {% include "admin/components/chart_card.html" with id="chart-bar" title="Module Activity" icon="bar_chart" span="6" footer="{{ ds_charts.total_users }} users • {{ ds_charts.total_groups }} groups • {{ ds_charts.total_profiles }} profiles" %}
     {% include "admin/components/chart_card.html" with id="chart-area" title="System Load Live" icon="monitor_heart" span="6" footer="Live pulse every 2s" %}
   </section>
-  <script id="weekly-data" type="application/json">{{ weekly_json|safe }}</script>
-  <script id="donut-data" type="application/json">{{ donut_json|safe }}</script>
+  {{ weekly_json|json_script:"weekly-data" }}
+  {{ donut_json|json_script:"donut-data" }}
   <script id="bar-data" type="application/json">{"labels":["Users","Groups","Profiles"],"data":[{{ ds_charts.total_users }}, {{ ds_charts.total_groups }}, {{ ds_charts.total_profiles }}]}</script>
 
   <!-- Quick Actions -->

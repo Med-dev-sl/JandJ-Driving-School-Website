@@ -25,7 +25,8 @@ export default function Statistics(){
   const [stats, setStats] = useState(null)
 
   useEffect(()=>{
-    fetch('http://127.0.0.1:8000/api/cms/statistics/')
+    const base = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000'
+    fetch(`${base}/api/cms/statistics/`)
       .then(r=> r.json())
       .then(d=> setStats(d))
       .catch(()=> setStats({first_time_pass_rate:98, years_experience:15, confident_drivers:5000, confident_drivers_display:'5k+', average_rating:5.0}))

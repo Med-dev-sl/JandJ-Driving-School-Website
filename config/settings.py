@@ -17,16 +17,52 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/4.2/howto/deployment/checklist/
+# --- Security / Env ---
+# DEBUG from env, default True for local dev (must be defined before SECRET_KEY check)
+DEBUG = os.environ.get('DJANGO_DEBUG', 'True').lower() in ('true', '1', 'yes')
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-vh-=qs2s6kyn6farg^1f!#rxxt7w0=+qr)+v=)ng^m^*&_+rb)'
+# Use env vars in production; fail closed if SECRET_KEY not set
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'django-insecure-vh-=qs2s6kyn6farg^1f!#rxxt7w0=+qr)+v=)ng^m^*&_+rb)')
+if not DEBUG and SECRET_KEY.startswith('django-insecure'):
+    raise RuntimeError('DJANGO_SECRET_KEY must be set in production')
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+# ALLOWED_HOSTS from env (comma-separated)
+_env_hosts = os.environ.get('DJANGO_ALLOWED_HOSTS', '')
+if _env_hosts:
+    ALLOWED_HOSTS = [h.strip() for h in _env_hosts.split(',') if h.strip()]
+else:
+    ALLOWED_HOSTS = ['127.0.0.1', 'localhost'] if DEBUG else []
 
-ALLOWED_HOSTS = []
+# Trust X-Forwarded-Proto when behind proxy (e.g., Nginx, Heroku)
+USE_X_FORWARDED_HOST = True
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+# Security headers (OWASP) — enabled fully when not DEBUG, safe defaults in dev
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_BROWSER_XSS_FILTER = True
+X_FRAME_OPTIONS = 'DENY'
+SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
+# HSTS / SSL — only when not DEBUG and behind HTTPS
+if not DEBUG:
+    SECURE_SSL_REDIRECT = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = 31536000
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
+else:
+    SECURE_SSL_REDIRECT = False
+    SESSION_COOKIE_SECURE = False
+    CSRF_COOKIE_SECURE = False
+    SECURE_HSTS_SECONDS = 0
+
+SESSION_COOKIE_HTTPONLY = True
+CSRF_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = 'Lax'
+CSRF_COOKIE_SAMESITE = 'Lax'
+# Session expiry: 2 weeks if remember_me, else browser-close (handled in view)
+SESSION_COOKIE_AGE = 1209600
+CSRF_TRUSTED_ORIGINS = os.environ.get('CSRF_TRUSTED_ORIGINS', 'http://127.0.0.1:8000,http://localhost:5173').split(',')
 
 
 # Application definition
@@ -44,6 +80,8 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'config.middleware.SecurityHeadersMiddleware',
+    'config.middleware.RateLimitMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -76,8 +114,6 @@ WSGI_APPLICATION = 'config.wsgi.application'
 
 # Database
 # https://docs.djangoproject.com/en/4.2/ref/settings/#databases
-
-import os
 
 DATABASES = {
     'default': {
@@ -140,6 +176,39 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 PORTAL_VERSION = '1.1.0'
 PORTAL_VERSION_LABEL = 'Portal'
 
-# Email configuration
-EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
-DEFAULT_FROM_EMAIL = 'J & J Driving School <noreply@jandjdriving.com>'
+# Email configuration — console in DEBUG, SMTP in production via env
+if DEBUG:
+    EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+else:
+    EMAIL_BACKEND = os.environ.get('EMAIL_BACKEND', 'django.core.mail.backends.smtp.EmailBackend')
+    EMAIL_HOST = os.environ.get('EMAIL_HOST', '')
+    EMAIL_PORT = int(os.environ.get('EMAIL_PORT', '587'))
+    EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', 'True').lower() == 'true'
+    EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '')
+    EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
+DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'J & J Driving School <noreply@jandjdriving.com>')
+SERVER_EMAIL = DEFAULT_FROM_EMAIL
+
+# Cache (locmem for dev, use Redis in production via CACHE_URL env)
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'LOCATION': 'jandj-cache',
+    }
+}
+# Security: password validators already set; add additional hardening
+# Rate limiting and lockout handled in views (see config/views.py)
+# File upload limits
+DATA_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024  # 5 MB
+FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
+# CORS — restrict to frontend origin (strict even in DEBUG for pen test)
+CORS_ALLOWED_ORIGINS = [o.strip() for o in os.environ.get('CORS_ALLOWED_ORIGINS', 'http://localhost:5173,http://127.0.0.1:5173').split(',') if o.strip()]
+# Logging
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'handlers': {
+        'console': {'class': 'logging.StreamHandler'},
+    },
+    'root': {'handlers': ['console'], 'level': 'WARNING'},
+}

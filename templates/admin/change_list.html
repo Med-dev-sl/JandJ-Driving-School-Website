@@ -46,21 +46,25 @@
     {{ block.super }}
   </div>
 </div>
+{% if cl_sparks %}
+{{ cl_sparks.line_labels|json_script:"cl-line-labels" }}
+{{ cl_sparks.line_data|json_script:"cl-line-data" }}
+{{ cl_sparks.donut_labels|json_script:"cl-donut-labels" }}
+{{ cl_sparks.donut_data|json_script:"cl-donut-data" }}
+{% endif %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded',()=>{
   try{
-    {% if cl_sparks %}
-    const lineLabels = {{ cl_sparks.line_labels|safe }};
-    const lineData = {{ cl_sparks.line_data|safe }};
-    const donutLabels = {{ cl_sparks.donut_labels|safe }};
-    const donutData = {{ cl_sparks.donut_data|safe }};
-    {% else %}
-    const lineLabels = ['W1','W2','W3','W4','W5','W6','W7'];
-    const lineData = [12,19,13,22,16,24,20];
-    const donutLabels = ['Active','Inactive','Pending'];
-    const donutData = [65,20,15];
-    {% endif %}
+    let lineLabels, lineData, donutLabels, donutData;
+    const getJson = (id, fallback) => {
+      const el = document.getElementById(id);
+      try { return el ? JSON.parse(el.textContent) : fallback; } catch(e){ return fallback; }
+    };
+    lineLabels = getJson('cl-line-labels', ['W1','W2','W3','W4','W5','W6','W7']);
+    lineData = getJson('cl-line-data', [12,19,13,22,16,24,20]);
+    donutLabels = getJson('cl-donut-labels', ['Active','Inactive','Pending']);
+    donutData = getJson('cl-donut-data', [65,20,15]);
     const ctxL=document.getElementById('cl-line')?.getContext('2d');
     if(ctxL){ const g=ctxL.createLinearGradient(0,0,0,180); g.addColorStop(0,'rgba(249,150,82,0.28)'); g.addColorStop(1,'rgba(249,150,82,0)'); new Chart(ctxL,{type:'line', data:{labels: lineLabels, datasets:[{data: lineData, borderColor:'#F99652', backgroundColor:g, tension:0.4, fill:true, pointRadius:0, pointHoverRadius:5}]}, options:{responsive:true, maintainAspectRatio:false, animation:{duration:900, easing:'easeOutQuart'}, plugins:{legend:{display:false}, tooltip:{backgroundColor:'#1a1c1d'}}, scales:{x:{grid:{display:false}}, y:{grid:{color:'#e8e8e9'}}}}});}
     const ctxD=document.getElementById('cl-donut')?.getContext('2d');

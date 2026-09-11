@@ -6,7 +6,8 @@ export default function Hero(){
   const [loading, setLoading] = useState(true)
 
   useEffect(()=>{
-    fetch('http://127.0.0.1:8000/api/cms/banner/')
+    const base = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000'
+    fetch(`${base}/api/cms/banner/`)
       .then(r=> r.json())
       .then(d=> setBanner(d))
       .catch(()=> setBanner({title:'Welcome to J & J Driving School', subtitle:'Your trusted partner in safe and professional driving education.', image:null, announcement:''}))
