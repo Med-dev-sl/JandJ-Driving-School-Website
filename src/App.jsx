@@ -9,6 +9,13 @@ import StudentSuccess from './components/StudentSuccess'
 import LandingContact from './components/LandingContact'
 import Contact from './components/Contact'
 import About from './components/About'
+import Gallery from './components/Gallery'
+import SiteFooter from './components/SiteFooter'
+import ChatBot from './components/ChatBot'
+import ThemeToggle from './components/ThemeToggle'
+import TextSize from './components/TextSize'
+import './styles/dark.css'
+import './styles/textsize.css'
 
 function App() {
   return (
@@ -20,8 +27,13 @@ function App() {
           <Route path="/about" element={<About />} />
           <Route path="/programs" element={<Programs />} />
           <Route path="/contact" element={<Contact />} />
+          <Route path="/gallery" element={<Gallery />} />
         </Routes>
       </main>
+      <SiteFooter />
+      <TextSize />
+      <ThemeToggle />
+      <ChatBot />
     </div>
   )
 }

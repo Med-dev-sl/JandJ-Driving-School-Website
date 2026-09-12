@@ -4,7 +4,9 @@ from django.views.decorators.csrf import csrf_exempt
 from django.conf import settings
 import json
 from .models import (HomeBanner, HomeMission, TestimonialSection, Testimonial, Statistic, Course, ProgramHero,
-                     WhyChooseReason, AboutPage, AboutPillar, AboutMentor, ContactPage, ContactCard, Faq, ContactInquiry)
+                     WhyChooseReason, AboutPage, AboutPillar, AboutMentor, ContactPage, ContactCard, Faq, ContactInquiry,
+                     SiteFooter, FooterLink, FooterSocial, GalleryHero, GalleryItem)
+from .chat import answer as chatbot_answer
 
 def _cors_headers(request):
     # Restrict CORS to allowed origins; fallback to first allowed for simple GET
@@ -285,6 +287,111 @@ def inquiry_api(request):
         has_learner_permit=bool(payload.get('has_learner_permit')),
     )
     resp = JsonResponse({'success': True, 'id': inquiry.id, 'name': inquiry.name})
+    return _add_cors(resp, request)
+
+@csrf_exempt
+def chat_api(request):
+    if request.method == 'OPTIONS':
+        resp = JsonResponse({})
+        return _add_cors(resp, request)
+    if request.method != 'POST':
+        resp = JsonResponse({'success': False, 'error': 'Method not allowed.'}, status=405)
+        return _add_cors(resp, request)
+
+    try:
+        payload = json.loads(request.body or '{}')
+    except json.JSONDecodeError:
+        payload = request.POST.dict()
+
+    message = (payload.get('message') or '').strip()
+    data = chatbot_answer(message)
+    data['success'] = True
+    data['reply'] = data.get('reply') or ''
+    resp = JsonResponse(data)
+    return _add_cors(resp, request)
+
+@require_GET
+def gallery_api(request):
+    hero = GalleryHero.objects.filter(is_active=True).order_by('-updated_at').first()
+    hero = hero or GalleryHero.objects.order_by('-updated_at').first()
+
+    def url_or_none(field):
+        return request.build_absolute_uri(field.url) if field else None
+
+    items = GalleryItem.objects.filter(is_active=True).order_by('order', 'pk')
+
+    data = {
+        'hero': {
+            'label': hero.label if hero else 'VISUAL ARCHIVE',
+            'title': hero.title if hero else 'Life Behind the Wheel',
+            'description': hero.description if hero else '',
+            'image': url_or_none(hero.image) if hero else None,
+        },
+        'items': [
+            {
+                'id': item.id,
+                'category': item.category,
+                'category_label': item.get_category_display(),
+                'image': url_or_none(item.image),
+                'alt': item.alt,
+                'title': item.title,
+                'description': item.description,
+                'is_video': item.is_video,
+                'video': url_or_none(item.video),
+                'video_url': item.video_url,
+                'duration': item.duration,
+            }
+            for item in items
+        ],
+    }
+    resp = JsonResponse(data)
+    return _add_cors(resp, request)
+
+@require_GET
+def footer_api(request):
+    footer = SiteFooter.objects.filter(is_active=True).order_by('-updated_at').first()
+    footer = footer or SiteFooter.objects.order_by('-updated_at').first()
+
+    def url_or_none(field):
+        return request.build_absolute_uri(field.url) if field else None
+
+    if not footer:
+        data = {
+            'description': '',
+            'logo': None,
+            'contact': {'title': 'Contact Us', 'phone': '', 'email': '', 'address': '', 'hours': ''},
+            'quick_links': {'title': 'Quick Links', 'items': []},
+            'socials': {'title': 'Follow Us', 'items': []},
+            'bottom_text': '',
+        }
+    else:
+        links = FooterLink.objects.filter(footer=footer, is_active=True).order_by('order', 'pk')
+        socials = FooterSocial.objects.filter(footer=footer, is_active=True).order_by('order', 'pk')
+        data = {
+            'description': footer.description,
+            'logo': url_or_none(footer.logo),
+            'contact': {
+                'title': footer.contact_title,
+                'phone': footer.phone,
+                'email': footer.email,
+                'address': footer.address,
+                'hours': footer.hours,
+            },
+            'quick_links': {
+                'title': footer.quick_links_title,
+                'items': [{'id': l.id, 'title': l.title, 'url': l.url} for l in links],
+            },
+            'socials': {
+                'title': footer.social_links_title,
+                'items': [
+                    {'id': s.id, 'name': s.name, 'url': s.url,
+                     'icon': url_or_none(s.icon), 'material_icon': s.material_icon}
+                    for s in socials
+                ],
+            },
+            'bottom_text': footer.bottom_text,
+        }
+    resp = JsonResponse(data)
     return _add_cors(resp, request)
 
 @require_GET

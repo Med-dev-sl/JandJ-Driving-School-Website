@@ -3,7 +3,8 @@ from django.utils.html import format_html
 from django.utils import timezone
 from .models import (HomeBanner, HomeMission, TestimonialSection, Testimonial, AboutPage, AboutPillar, AboutMentor,
                      Course, ContactInfo, ContactPage, ContactCard, Faq, ContactInquiry,
-                     Instructor, InstructorGallery, Statistic, ProgramHero, WhyChooseReason)
+                     Instructor, InstructorGallery, Statistic, ProgramHero, WhyChooseReason,
+                     SiteFooter, FooterLink, FooterSocial, GalleryHero, GalleryItem)
 
 class InstructorGalleryInline(admin.TabularInline):
     model = InstructorGallery
@@ -288,3 +289,116 @@ admin.site.register(InstructorGallery)
 class StatisticAdmin(admin.ModelAdmin):
     list_display = ('__str__', 'first_time_pass_rate', 'years_experience', 'confident_drivers', 'average_rating', 'updated_at')
     list_editable = ('first_time_pass_rate', 'years_experience', 'confident_drivers', 'average_rating')
+
+class FooterLinkInline(admin.TabularInline):
+    model = FooterLink
+    extra = 1
+    ordering = ('order',)
+
+class FooterSocialInline(admin.TabularInline):
+    model = FooterSocial
+    extra = 1
+    ordering = ('order',)
+
+@admin.register(SiteFooter)
+class SiteFooterAdmin(admin.ModelAdmin):
+    list_display = ('logo_thumb', 'phone', 'email', 'links_count', 'socials_count', 'is_active', 'updated_at')
+    list_editable = ('is_active',)
+    inlines = [FooterLinkInline, FooterSocialInline]
+    fieldsets = (
+        ('Brand', {'fields': ('logo', 'description')}),
+        ('Contact Details', {'fields': ('contact_title', 'phone', 'email', 'address', 'hours')}),
+        ('Quick Links', {'fields': ('quick_links_title',)}),
+        ('Social Media Links', {'fields': ('social_links_title',)}),
+        ('Bottom Bar', {'fields': ('bottom_text',)}),
+        ('Settings', {'fields': ('is_active',)}),
+    )
+
+    @admin.display(description='Logo')
+    def logo_thumb(self, obj):
+        if obj.logo:
+            return format_html('<img src="{}" style="width:48px;height:32px;object-fit:contain;border-radius:4px;border:1px solid #1A1A1A;"/>', obj.logo.url)
+        return format_html('<span class="avatar-thumb placeholder" style="width:48px;height:32px;">—</span>')
+
+    @admin.display(description='Links')
+    def links_count(self, obj):
+        return obj.links.count()
+
+    @admin.display(description='Socials')
+    def socials_count(self, obj):
+        return obj.socials.count()
+
+    def has_add_permission(self, request):
+        return not SiteFooter.objects.exists()
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+@admin.register(FooterLink)
+class FooterLinkAdmin(admin.ModelAdmin):
+    list_display = ('title', 'url', 'footer', 'order', 'is_active')
+    list_filter = ('footer', 'is_active')
+    list_editable = ('order', 'is_active')
+    search_fields = ('title', 'url')
+
+@admin.register(FooterSocial)
+class FooterSocialAdmin(admin.ModelAdmin):
+    list_display = ('icon_thumb', 'name', 'material_icon', 'footer', 'order', 'is_active')
+    list_filter = ('footer', 'is_active')
+    list_editable = ('order', 'is_active')
+    search_fields = ('name', 'url')
+
+    @admin.display(description='Icon')
+    def icon_thumb(self, obj):
+        if obj.icon:
+            return format_html('<img src="{}" style="width:30px;height:30px;object-fit:contain;border-radius:6px;border:1px solid #1A1A1A;"/>', obj.icon.url)
+        return format_html('<div class="material-icons" style="color:#f99652; font-size:20px;">{}</div>', obj.material_icon or 'share')
+
+class GalleryItemInline(admin.TabularInline):
+    model = GalleryItem
+    extra = 1
+    ordering = ('order',)
+    fields = ('category', 'image', 'is_video', 'video', 'video_url', 'duration', 'title', 'description', 'alt', 'order', 'is_active')
+
+@admin.register(GalleryHero)
+class GalleryHeroAdmin(admin.ModelAdmin):
+    list_display = ('thumb', 'title', 'items_count', 'is_active', 'updated_at')
+    list_editable = ('is_active',)
+    inlines = [GalleryItemInline]
+    fieldsets = (
+        ('Hero Section', {'fields': ('label', 'title', 'description', 'image')}),
+        ('Settings', {'fields': ('is_active',)}),
+    )
+
+    @admin.display(description='Hero Image')
+    def thumb(self, obj):
+        if obj.image:
+            return format_html('<img src="{}" style="width:60px;height:34px;object-fit:cover;border-radius:6px;border:1px solid #1A1A1A;"/>', obj.image.url)
+        return format_html('<span class="avatar-thumb placeholder" style="width:60px;height:34px;border-radius:6px;">—</span>')
+
+    @admin.display(description='Media')
+    def items_count(self, obj):
+        return obj.items.count()
+
+@admin.register(GalleryItem)
+class GalleryItemAdmin(admin.ModelAdmin):
+    list_display = ('media_thumb', 'title', 'category', 'media_type_badge', 'duration', 'order', 'is_active')
+    list_filter = ('category', 'is_video', 'is_active')
+    list_editable = ('order', 'is_active')
+    search_fields = ('title', 'description', 'alt')
+    list_display_links = ('media_thumb', 'title')
+
+    @admin.display(description='Media')
+    def media_thumb(self, obj):
+        if obj.image:
+            inner = format_html('<img src="{}" style="width:64px;height:44px;object-fit:cover;border-radius:6px;border:1px solid #1A1A1A;"/>', obj.image.url)
+        else:
+            inner = format_html('<span class="avatar-thumb placeholder" style="width:64px;height:44px;border-radius:6px;">—</span>')
+        badge = ('<span class="material-icons" style="position:absolute;right:-7px;bottom:-7px;font-size:18px;color:#f99652;background:#141414;border-radius:50%;padding:2px;border:1px solid #f99652;">play_circle</span>' if obj.is_video else '')
+        return format_html('<div style="position:relative;display:inline-block;">{}{}</div>', inner, format_html(badge))
+
+    @admin.display(description='Type')
+    def media_type_badge(self, obj):
+        if obj.is_video:
+            return format_html('<span style="display:inline-block;background:#f99652;color:#fff;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;">VIDEO</span>')
+        return format_html('<span style="color:#6b6573;font-weight:600;">Photo</span>')

@@ -1,6 +1,6 @@
 from django.urls import path
 from .views import (home_banner_api, statistics_api, programs_api, about_api, mission_api,
-                    testimonials_api, contact_api, inquiry_api)
+                    testimonials_api, contact_api, inquiry_api, footer_api, gallery_api, chat_api)
 
 urlpatterns = [
     path('banner/', home_banner_api, name='home-banner'),
@@ -11,4 +11,7 @@ urlpatterns = [
     path('testimonials/', testimonials_api, name='testimonials'),
     path('contact/', contact_api, name='contact'),
     path('inquiries/', inquiry_api, name='inquiries'),
+    path('footer/', footer_api, name='footer'),
+    path('gallery/', gallery_api, name='gallery'),
+    path('chat/', chat_api, name='chat'),
 ]

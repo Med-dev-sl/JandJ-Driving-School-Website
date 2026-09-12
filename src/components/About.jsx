@@ -227,7 +227,7 @@ export default function About(){
               {mentors.description && <p className="about-mentors-desc">{mentors.description}</p>}
             </div>
             {mentors.button_text && (
-              <Link data-reveal="up" className="about-mentors-link" to="/#gallery">
+              <Link data-reveal="up" className="about-mentors-link" to="/gallery">
                 {mentors.button_text} <span className="material-icons" aria-hidden="true">arrow_forward</span>
               </Link>
             )}

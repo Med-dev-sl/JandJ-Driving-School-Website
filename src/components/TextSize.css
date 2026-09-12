@@ -1,0 +1,107 @@
+.textsize {
+  position: fixed;
+  left: 22px;
+  bottom: 96px;
+  z-index: 1400;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 6px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-family: 'Public Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  line-height: 1;
+}
+
+.textsize {
+  border-color: rgba(26, 26, 26, 0.5);
+  background: rgba(251, 249, 246, 0.94);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.14);
+  color: #1a1a1a;
+}
+
+html[data-theme='dark'] .textsize {
+  border-color: rgba(255, 255, 255, 0.16);
+  background: rgba(23, 24, 27, 0.94);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.4);
+  color: #f2efe9;
+}
+
+.textsize-badge {
+  font-family: 'Fraunces', serif;
+  font-weight: 600;
+  font-size: 12px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #f99652;
+  color: #141414;
+  letter-spacing: 0.02em;
+}
+
+.textsize-btn {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-family: 'Fraunces', serif;
+  font-weight: 600;
+  font-size: 15px;
+  letter-spacing: 0.01em;
+  padding: 6px 7px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.18s ease, opacity 0.18s ease;
+}
+
+.textsize-btn:hover:not(:disabled) {
+  background: rgba(249, 150, 82, 0.18);
+}
+
+.textsize-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.textsize-meter {
+  font-size: 10px;
+  font-weight: 600;
+  color: currentColor;
+  opacity: 0.6;
+  min-width: 34px;
+  text-align: center;
+  padding-top: 1px;
+}
+
+.textsize-reset {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  line-height: 1;
+  padding: 6px 5px;
+  border-radius: 999px;
+  cursor: pointer;
+  opacity: 0.8;
+  transition: background 0.18s ease, opacity 0.18s ease;
+}
+
+.textsize-reset:hover {
+  background: rgba(249, 150, 82, 0.18);
+  opacity: 1;
+}
+
+@media (max-width: 900px) {
+  .textsize {
+    left: 14px;
+    bottom: 86px;
+    padding: 4px 5px;
+  }
+
+  .textsize-meter {
+    display: none;
+  }
+
+  .textsize-badge {
+    font-size: 11px;
+    padding: 3px 6px;
+  }
+}

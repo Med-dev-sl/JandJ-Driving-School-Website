@@ -402,3 +402,124 @@ class Statistic(models.Model):
 
     def __str__(self):
         return f"Stats {self.first_time_pass_rate}% | {self.years_experience}+ yrs | {self.confident_drivers} drivers | {self.average_rating} rating"
+
+def footer_logo_path(instance, filename):
+    return f"cms/footer/{filename}"
+
+def footer_social_icon_path(instance, filename):
+    return f"cms/footer/socials/{instance.name.replace(' ', '_')}/{filename}"
+
+class SiteFooter(models.Model):
+    # Brand
+    logo = models.FileField(upload_to=footer_logo_path, blank=True, null=True, help_text="Footer logo image. Leave empty to use the site logo.")
+    description = models.TextField(blank=True, help_text="Short brand description / tagline shown under the logo")
+
+    # Contact details
+    contact_title = models.CharField(max_length=150, default="Contact Us")
+    phone = models.CharField(max_length=50, default="1-800-DRIVE-JJ", blank=True)
+    email = models.EmailField(default="info@jjdrivingschool.com", blank=True)
+    address = models.TextField(blank=True, help_text="Address line(s), e.g. 7420 Ridge Blvd, Suite 4B / Brooklyn, NY 11209")
+    hours = models.CharField(max_length=200, blank=True, help_text="Working hours, e.g. Mon–Sat: 8 AM – 7 PM, Sun: 9 AM – 4 PM")
+
+    # Quick links
+    quick_links_title = models.CharField(max_length=150, default="Quick Links")
+
+    # Social links
+    social_links_title = models.CharField(max_length=150, default="Follow Us")
+
+    # Bottom bar
+    bottom_text = models.CharField(max_length=250, blank=True, help_text="Custom bottom-bar text. Leave empty for auto copyright.")
+
+    is_active = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Footer"
+        verbose_name_plural = "Footer / Sitewide"
+
+    def __str__(self):
+        return "Site Footer"
+
+class FooterLink(models.Model):
+    footer = models.ForeignKey(SiteFooter, on_delete=models.CASCADE, related_name='links')
+    title = models.CharField(max_length=150)
+    url = models.CharField(max_length=300, help_text="URL or route, e.g. /about or https://example.com")
+    order = models.PositiveIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        verbose_name = "Quick Link"
+        verbose_name_plural = "Quick Links"
+        ordering = ['order', 'title']
+
+    def __str__(self):
+        return self.title
+
+class FooterSocial(models.Model):
+    footer = models.ForeignKey(SiteFooter, on_delete=models.CASCADE, related_name='socials')
+    name = models.CharField(max_length=100, help_text="e.g. Facebook, Instagram, YouTube, TikTok")
+    url = models.URLField()
+    icon = models.FileField(upload_to=footer_social_icon_path, blank=True, null=True, help_text="Optional icon image (PNG/SVG). Falls back to a Material icon if empty.")
+    material_icon = models.CharField(max_length=100, default="share", help_text="Material icon name used as the fallback, e.g. facebook, camera_alt, play_circle")
+    order = models.PositiveIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        verbose_name = "Social Link"
+        verbose_name_plural = "Social Media Links"
+        ordering = ['order', 'name']
+
+    def __str__(self):
+        return self.name
+
+def gallery_hero_image_path(instance, filename):
+    return f"cms/gallery/hero/{filename}"
+
+def gallery_item_image_path(instance, filename):
+    return f"cms/gallery/items/{instance.get_category_display().replace(' ', '_')}/{filename}"
+
+def gallery_video_path(instance, filename):
+    return f"cms/gallery/videos/{instance.get_category_display().replace(' ', '_')}/{filename}"
+
+class GalleryHero(models.Model):
+    label = models.CharField(max_length=100, default="VISUAL ARCHIVE", help_text="Small eyebrow label above the title")
+    title = models.CharField(max_length=200, default="Life Behind the Wheel")
+    description = models.TextField(blank=True, help_text="Short description under the title")
+    image = models.FileField(upload_to=gallery_hero_image_path, blank=True, null=True, help_text="Hero banner background image")
+    is_active = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Gallery Hero"
+        verbose_name_plural = "Gallery Page / Hero"
+
+    def __str__(self):
+        return self.title
+
+class GalleryItem(models.Model):
+    CATEGORY_CHOICES = [
+        ('trainers', 'Our Trainers'),
+        ('vehicles', 'Training Vehicles'),
+        ('success', 'Student Success'),
+        ('bts', 'Behind the Scenes'),
+    ]
+    hero = models.ForeignKey(GalleryHero, on_delete=models.CASCADE, related_name='items', null=True, blank=True, help_text="Optional parent hero section")
+    category = models.CharField(max_length=20, choices=CATEGORY_CHOICES, default='trainers')
+    image = models.FileField(upload_to=gallery_item_image_path, blank=True, null=True, help_text="Cover image (photo)")
+    alt = models.CharField(max_length=255, blank=True, help_text="Alt / description of the image")
+    title = models.CharField(max_length=200)
+    description = models.CharField(max_length=300, blank=True, help_text="Short caption, one line")
+    is_video = models.BooleanField(default=False, help_text="Mark as a video item to show the play button & duration badge")
+    video = models.FileField(upload_to=gallery_video_path, blank=True, null=True, help_text="Uploaded video file (MP4)")
+    video_url = models.URLField(blank=True, help_text="OR external video URL (YouTube / Vimeo)")
+    duration = models.CharField(max_length=20, blank=True, help_text="Duration badge, e.g. 02:15")
+    order = models.PositiveIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        verbose_name = "Gallery Item"
+        verbose_name_plural = "Gallery / Media Items"
+        ordering = ['order', 'pk']
+
+    def __str__(self):
+        return self.title
