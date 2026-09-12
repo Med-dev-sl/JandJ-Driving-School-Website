@@ -279,6 +279,16 @@ td.field-profile_photo_preview{ vertical-align:middle; }
 .nav-section.collapsible[aria-expanded="false"] .nav-submenu{ max-height:0; opacity:0; padding-bottom:0; }
 .nav-submenu a{ font-size:13px; padding: 8px 10px 8px 30px; }
 .nav-submenu a .material-icons{ font-size:16px; width:18px; }
+.nav-badge{
+  display:inline-block; min-width:20px; height:20px; line-height:20px; padding:0 6px;
+  margin-left:6px; border-radius:999px; text-align:center;
+  background:#f99652; color:#1A1A1A; font-size:11px; font-weight:800;
+  animation: badge-pop 0.3s cubic-bezier(0.22,1,0.36,1);
+}
+@keyframes badge-pop{
+  from{ transform: scale(0.5); opacity:0; }
+  to{ transform: scale(1); opacity:1; }
+}
 
 .admin-main {
   flex: 1;

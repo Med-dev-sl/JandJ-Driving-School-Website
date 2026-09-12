@@ -166,6 +166,190 @@ class WhyChooseReason(models.Model):
     def __str__(self):
         return f"{self.hero.title} - {self.title}"
 
+def testimonial_photo_path(instance, filename):
+    return f"cms/testimonials/{instance.name.replace(' ', '_')}/{filename}"
+
+def home_mission_image_path(instance, filename):
+    return f"cms/home/mission/{filename}"
+
+class HomeMission(models.Model):
+    label = models.CharField(max_length=100, default="OUR MISSION", help_text="Small eyebrow label")
+    title = models.CharField(max_length=200, default="Redefining Driver Education.")
+    description = models.TextField(help_text="First paragraph")
+    description_2 = models.TextField(blank=True, help_text="Second paragraph")
+    image = models.FileField(upload_to=home_mission_image_path, blank=True, null=True, help_text="Image card displayed on the left")
+    image_alt = models.CharField(max_length=255, blank=True)
+
+    feature1_icon = models.CharField(max_length=100, default="verified", help_text="Material Icon name, e.g. verified")
+    feature1_title = models.CharField(max_length=200, default="Certified Instructors")
+    feature1_description = models.TextField(blank=True, help_text="State-licensed experts with advanced defensive driving credentials.")
+
+    feature2_icon = models.CharField(max_length=100, default="psychology", help_text="Material Icon name, e.g. psychology")
+    feature2_title = models.CharField(max_length=200, default="Focus on Psychology")
+    feature2_description = models.TextField(blank=True, help_text="We address driving anxiety and build cognitive resilience.")
+
+    is_active = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Home Mission"
+        verbose_name_plural = "Home Mission / About-Us Section"
+
+    def __str__(self):
+        return self.title
+
+class TestimonialSection(models.Model):
+    label = models.CharField(max_length=100, default="STUDENT SUCCESS", help_text="Small eyebrow label")
+    title = models.CharField(max_length=200, default="Stories from Our Graduates")
+    description = models.TextField(blank=True, help_text="Intro text above the student cards")
+    is_active = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Student Success Section"
+        verbose_name_plural = "Student Success / Testimonials"
+
+    def __str__(self):
+        return self.title
+
+class Testimonial(models.Model):
+    section = models.ForeignKey(TestimonialSection, on_delete=models.CASCADE, related_name='testimonials')
+    name = models.CharField(max_length=150)
+    program = models.CharField(max_length=200, blank=True, help_text="Program badge, e.g. Comprehensive Mastery Graduate")
+    quote = models.TextField(help_text="Student testimonial")
+    photo = models.FileField(upload_to=testimonial_photo_path, blank=True, null=True, help_text="Optional student photo")
+    order = models.PositiveIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        verbose_name = "Testimonial"
+        verbose_name_plural = "Testimonials / Student Stories"
+        ordering = ['order', 'name']
+
+    def __str__(self):
+        return self.name
+
+def contact_image_path(instance, filename):
+    return f"cms/contact/{filename}"
+
+class ContactPage(models.Model):
+    # Hero
+    hero_title = models.CharField(max_length=200, default="Get in Touch with J & J Driving School")
+    hero_subtitle = models.TextField(blank=True, help_text="Short hero subtitle")
+    hero_image = models.FileField(upload_to=contact_image_path, blank=True, null=True, help_text="Hero banner background image")
+    call_btn_text = models.CharField(max_length=100, default="Call 1-800-DRIVE-JJ")
+    call_btn_phone = models.CharField(max_length=50, default="1-800-DRIVE-JJ")
+    consult_btn_text = models.CharField(max_length=100, default="Book Consultation")
+
+    # Inquiry form
+    form_label = models.CharField(max_length=150, default="INSTANT RESPONSE INTAKE", help_text="Small eyebrow label above the form")
+    form_title = models.CharField(max_length=200, default="Send an Inquiry or Schedule a Consultation")
+    form_description = models.TextField(blank=True)
+    form_privacy = models.CharField(max_length=250, default="We respect your privacy. No spam. Instant confirmation receipt sent to your email.")
+    program_options = models.TextField(blank=True, help_text="One program per line — used as the Program of Interest dropdown", default="Foundations Program\nComprehensive Mastery\nRefresher Course\nIntensive Bootcamp\nInstructor Package\nNot Sure Yet")
+
+    # Main campus & dispatch
+    campus_label = models.CharField(max_length=150, default="MAIN CAMPUS & DISPATCH")
+    campus_title = models.CharField(max_length=150, default="Walk-ins Welcome")
+    campus_subtitle = models.CharField(max_length=150, default="Brooklyn Operational Center")
+    campus_description = models.TextField(blank=True, help_text="e.g. Corner of 74th & Ridge Boulevard. Subways: R train at Bay Ridge Ave (3 blocks).")
+    campus_address_line1 = models.CharField(max_length=150, default="7420 Ridge Blvd", blank=True)
+    campus_address_line2 = models.CharField(max_length=150, default="Brooklyn, NY 11209", blank=True)
+    campus_directions_text = models.CharField(max_length=100, default="Get Directions")
+    campus_map_url = models.URLField(blank=True, help_text="Google Maps embed URL")
+
+    # Desk services
+    desk_label = models.CharField(max_length=150, default="DESK SERVICES AVAILABLE ON-SITE")
+    desk_services = models.TextField(blank=True, help_text="One service per line")
+
+    # Service areas
+    service_areas_title = models.CharField(max_length=200, default="Door-to-Door Pickup")
+    service_areas_description = models.TextField(blank=True, help_text="e.g. We provide complimentary instructor home or high school pickup in the following NYC neighborhoods:")
+    service_areas = models.TextField(blank=True, help_text="One neighborhood per line")
+    service_areas_note = models.CharField(max_length=100, default="+ Surrounding NYC Zones", blank=True)
+
+    # Fleet
+    fleet_title = models.CharField(max_length=150, default="Dual-Pedal Safety Fleet")
+    fleet_description = models.TextField(blank=True)
+
+    # FAQ header
+    faq_label = models.CharField(max_length=150, default="NEED QUICK CLARIFICATION?")
+    faq_title = models.CharField(max_length=200, default="Frequently Asked Questions")
+    faq_description = models.TextField(blank=True)
+
+    # Immediate assistance CTA
+    cta_label = models.CharField(max_length=150, default="IMMEDIATE ASSISTANCE")
+    cta_title = models.CharField(max_length=200, default="Have an urgent scheduling request or road test this week?")
+    cta_description = models.TextField(blank=True)
+    cta_phone = models.CharField(max_length=50, default="1-800-DRIVE-JJ")
+    cta_map_text = models.CharField(max_length=100, default="Directions to Campus")
+
+    is_active = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Contact Page"
+        verbose_name_plural = "Contact Page / Main Campus"
+
+    def __str__(self):
+        return self.hero_title
+
+class ContactCard(models.Model):
+    page = models.ForeignKey(ContactPage, on_delete=models.CASCADE, related_name='cards')
+    icon = models.CharField(max_length=100, help_text="Material Icon name, e.g. call, mail, location_on, schedule")
+    label = models.CharField(max_length=150, help_text="Small label, e.g. HOTLINE")
+    title = models.CharField(max_length=150, help_text="e.g. Phone Inquiries")
+    description = models.CharField(max_length=300, blank=True)
+    line1 = models.CharField(max_length=150, blank=True)
+    line2 = models.CharField(max_length=150, blank=True)
+    order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        verbose_name = "Contact Card"
+        verbose_name_plural = "Contact Info Cards"
+        ordering = ['order', 'title']
+
+    def __str__(self):
+        return self.title
+
+class Faq(models.Model):
+    page = models.ForeignKey(ContactPage, on_delete=models.CASCADE, related_name='faqs')
+    question = models.CharField(max_length=300)
+    answer = models.TextField()
+    order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        verbose_name = "FAQ"
+        verbose_name_plural = "Frequently Asked Questions"
+        ordering = ['order']
+
+    def __str__(self):
+        return self.question
+
+class ContactInquiry(models.Model):
+    CONTACT_METHOD_CHOICES = [
+        ('call', 'Phone Call'),
+        ('email', 'Email'),
+        ('sms', 'Text / SMS'),
+    ]
+    name = models.CharField(max_length=200)
+    email = models.EmailField()
+    phone = models.CharField(max_length=50)
+    program = models.CharField(max_length=200, blank=True, help_text="Program of interest")
+    contact_method = models.CharField(max_length=20, choices=CONTACT_METHOD_CHOICES, default='email')
+    message = models.TextField(blank=True)
+    has_learner_permit = models.BooleanField(default=False, verbose_name="Has active learner permit")
+    is_read = models.BooleanField(default=False, verbose_name="Mark as read")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Contact Inquiry"
+        verbose_name_plural = "Contact Inquiries / Messages"
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.name} — {self.email}"
+
 class ContactInfo(models.Model):
     address = models.TextField()
     phone = models.CharField(max_length=50)

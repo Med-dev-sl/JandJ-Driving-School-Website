@@ -1,0 +1,319 @@
+/* ===== Landing page — Our Mission section ===== */
+
+.lm-mission {
+  position: relative;
+  padding: 84px 0;
+  background:
+    radial-gradient(ellipse 55% 70% at 6% 45%, rgba(249, 150, 82, 0.09), transparent 70%),
+    radial-gradient(ellipse 45% 60% at 98% 90%, rgba(26, 26, 26, 0.05), transparent 70%),
+    #ffffff;
+  overflow: hidden;
+}
+
+.lm-mission::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(249, 150, 82, 0.4), transparent);
+}
+
+.lm-mission-inner {
+  position: relative;
+  z-index: 1;
+  width: min(1120px, 92%);
+  margin: 0 auto;
+}
+
+.lm-mission-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 72px;
+  align-items: center;
+}
+
+/* ---------- Image card (left) ---------- */
+.lm-mission-media-wrap {
+  position: relative;
+}
+
+.lm-mission-frame {
+  position: absolute;
+  inset: 22px -20px -20px 22px;
+  border: 2px solid #f99652;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.lm-mission-media {
+  position: relative;
+  z-index: 1;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  background: #f2ede4;
+  border-radius: 0;
+  box-shadow: 0 30px 60px rgba(26, 26, 26, 0.16);
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lm-mission-media-wrap:hover .lm-mission-media {
+  transform: translateY(-6px);
+}
+
+.lm-mission-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lm-mission-media-wrap:hover .lm-mission-media img {
+  transform: scale(1.04);
+}
+
+.lm-mission-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #f99652;
+  background: linear-gradient(135deg, #f2ede4, #fff);
+}
+
+.lm-mission-placeholder .material-icons {
+  font-size: 72px;
+}
+
+.lm-mission-stamp {
+  position: absolute;
+  z-index: 2;
+  left: -30px;
+  bottom: 34px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 18px 22px;
+  background: #1a1a1a;
+  color: #fff;
+  font-family: 'Public Sans', system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  line-height: 1.4;
+  text-align: center;
+  border-radius: 0;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 16px 32px rgba(26, 26, 26, 0.3);
+}
+
+.lm-mission-stamp .material-icons {
+  color: #f99652;
+  font-size: 24px;
+  margin-bottom: 4px;
+}
+
+.lm-mission-stamp strong {
+  color: #f99652;
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+/* ---------- Copy (right) ---------- */
+.lm-mission-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: 'Public Sans', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 12.5px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #f99652;
+  margin: 0 0 14px;
+}
+
+.lm-mission-eyebrow::before {
+  content: "";
+  width: 26px;
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f99652, #ffc59b);
+}
+
+.lm-mission-title {
+  font-family: 'Fraunces', Georgia, serif;
+  font-weight: 700;
+  font-size: clamp(34px, 4.8vw, 48px);
+  letter-spacing: -1px;
+  line-height: 1.06;
+  color: #1a1a1a;
+  margin: 0 0 14px;
+}
+
+.lm-mission-rule {
+  display: block;
+  width: 52px;
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f99652, #ffc59b);
+  margin-bottom: 22px;
+}
+
+.lm-mission-text {
+  font-family: 'Public Sans', system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.72;
+  color: #6b6573;
+  margin: 0 0 18px;
+}
+
+.lm-mission-features {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 30px;
+}
+
+.lm-feature {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 20px 18px;
+  background: #fbf9f6;
+  border: 1px solid #ece5dc;
+  border-radius: 0;
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.3s ease;
+}
+
+.lm-feature:hover {
+  transform: translateY(-4px);
+  border-color: rgba(249, 150, 82, 0.5);
+  box-shadow: 0 14px 30px rgba(26, 26, 26, 0.08);
+}
+
+.lm-feature-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: rgba(249, 150, 82, 0.18);
+  transition: background 0.3s ease, transform 0.3s ease;
+}
+
+.lm-feature:hover .lm-feature-icon {
+  background: #f99652;
+  transform: scale(1.05);
+}
+
+.lm-feature-icon .material-icons {
+  font-size: 26px;
+  color: #f99652;
+  transition: color 0.3s ease;
+}
+
+.lm-feature:hover .lm-feature-icon .material-icons {
+  color: #fff;
+}
+
+.lm-feature-title {
+  font-family: 'Fraunces', Georgia, serif;
+  font-weight: 700;
+  font-size: 18px;
+  letter-spacing: -0.2px;
+  color: #1a1a1a;
+  margin: 0 0 6px;
+}
+
+.lm-feature-desc {
+  font-family: 'Public Sans', system-ui, sans-serif;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: #6b6573;
+  margin: 0;
+}
+
+/* ---------- Skeleton ---------- */
+.lm-skeleton-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 72px;
+  align-items: center;
+}
+
+.lm-skeleton-media {
+  aspect-ratio: 4 / 5;
+  border-radius: 0;
+}
+
+.lm-skeleton-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 900px) {
+  .lm-mission-grid,
+  .lm-skeleton-grid {
+    grid-template-columns: 1fr;
+    gap: 56px;
+  }
+
+  .lm-mission-media-wrap {
+    max-width: 520px;
+    margin: 0 auto;
+    width: 100%;
+  }
+
+  .lm-mission-stamp {
+    left: -14px;
+    bottom: 24px;
+  }
+}
+
+@media (max-width: 640px) {
+  .lm-mission {
+    padding: 60px 0;
+  }
+
+  .lm-mission-frame {
+    inset: 16px -12px -12px 16px;
+  }
+
+  .lm-mission-features {
+    grid-template-columns: 1fr;
+  }
+
+  .lm-mission-stamp {
+    left: -8px;
+    bottom: 16px;
+    padding: 14px 16px;
+  }
+
+  .lm-mission-stamp strong {
+    font-size: 15px;
+  }
+}
+
+/* ---------- Reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .lm-mission-media,
+  .lm-mission-media img,
+  .lm-feature,
+  .lm-feature-icon {
+    transition: none;
+    transform: none;
+  }
+}

@@ -105,7 +105,12 @@
           <ul>
             <li><a href="{% url 'admin:index' %}"><span class="material-icons">school</span> Student Registrations</a></li>
             <li><a href="{% url 'admin:index' %}"><span class="material-icons">co_present</span> Instructors</a></li>
-            <li><a href="{% url 'admin:index' %}"><span class="material-icons">mail</span> Inquiries</a></li>
+            <li>
+              <a href="/admin/cms/contactinquiry/" class="{% if request.path == '/admin/cms/contactinquiry/' %}active{% endif %}">
+                <span class="material-icons">mail</span> Inquiries
+                {% if unread_inquiries %}<span class="nav-badge">{{ unread_inquiries }}</span>{% endif %}
+              </a>
+            </li>
           </ul>
         </div>
 
@@ -116,7 +121,11 @@
           </button>
           <ul id="cms-menu" class="nav-submenu">
             <li><a href="/admin/cms/homebanner/"><span class="material-icons">campaign</span> HomePage Banner / Announcement</a></li>
+            <li><a href="/admin/cms/homemission/" class="{% if request.path == '/admin/cms/homemission/' %}active{% endif %}"><span class="material-icons">flag</span> Home Mission / About-Us Section</a></li>
+            <li><a href="/admin/cms/testimonialsection/" class="{% if request.path == '/admin/cms/testimonialsection/' %}active{% endif %}"><span class="material-icons">star</span> Student Success / Testimonials</a></li>
             <li><a href="/admin/cms/aboutpage/" class="{% if request.path == '/admin/cms/aboutpage/' %}active{% endif %}"><span class="material-icons">info</span> About Page / Hero, Mission, CTA</a></li>
+            <li><a href="/admin/cms/contactpage/" class="{% if request.path == '/admin/cms/contactpage/' %}active{% endif %}"><span class="material-icons">contact_page</span> Contact Page / Main Campus</a></li>
+            <li><a href="/admin/cms/contactinquiry/" class="{% if request.path == '/admin/cms/contactinquiry/' %}active{% endif %}"><span class="material-icons">mail</span> Contact Inquiries / Messages{% if unread_inquiries %} <span class="nav-badge">{{ unread_inquiries }}</span>{% endif %}</a></li>
             <li><a href="/admin/cms/programhero/" class="{% if request.path == '/admin/cms/programhero/' %}active{% endif %}"><span class="material-icons">hero_video</span> Program Hero / Page Settings</a></li>
             <li><a href="/admin/cms/course/"><span class="material-icons">menu_book</span> Programs</a></li>
             <li><a href="/admin/cms/whychoosereason/" class="{% if request.path == '/admin/cms/whychoosereason/' %}active{% endif %}"><span class="material-icons">stars</span> Why Choose Us / Reasons</a></li>

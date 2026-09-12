@@ -1,7 +1,10 @@
 from django.http import JsonResponse
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.csrf import csrf_exempt
 from django.conf import settings
-from .models import HomeBanner, Statistic, Course, ProgramHero, WhyChooseReason, AboutPage, AboutPillar, AboutMentor
+import json
+from .models import (HomeBanner, HomeMission, TestimonialSection, Testimonial, Statistic, Course, ProgramHero,
+                     WhyChooseReason, AboutPage, AboutPillar, AboutMentor, ContactPage, ContactCard, Faq, ContactInquiry)
 
 def _cors_headers(request):
     # Restrict CORS to allowed origins; fallback to first allowed for simple GET
@@ -16,7 +19,7 @@ def _cors_headers(request):
 def _add_cors(resp, request):
     origin = _cors_headers(request)
     resp['Access-Control-Allow-Origin'] = origin
-    resp['Access-Control-Allow-Methods'] = 'GET, OPTIONS'
+    resp['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS'
     resp['Access-Control-Allow-Headers'] = 'Content-Type'
     resp['Vary'] = 'Origin'
     return resp
@@ -114,6 +117,201 @@ def about_api(request):
             'mission': None, 'pillars': {'label': '', 'title': '', 'items': []},
             'mentors': {'title': '', 'description': '', 'button_text': '', 'items': []},
             'cta': {'title': '', 'subtitle': '', 'primary_text': '', 'secondary_text': ''},
+        }
+    resp = JsonResponse(data)
+    return _add_cors(resp, request)
+
+@require_GET
+def mission_api(request):
+    obj = HomeMission.objects.filter(is_active=True).order_by('-updated_at').first()
+    objs = HomeMission.objects.order_by('-updated_at').first()
+    obj = obj or objs
+    if not obj:
+        data = {
+            'label': 'OUR MISSION',
+            'title': 'Redefining Driver Education.',
+            'description': '',
+            'description_2': '',
+            'image': None,
+            'image_alt': '',
+            'features': [],
+        }
+    else:
+        data = {
+            'label': obj.label,
+            'title': obj.title,
+            'description': obj.description,
+            'description_2': obj.description_2,
+            'image': request.build_absolute_uri(obj.image.url) if obj.image else None,
+            'image_alt': obj.image_alt,
+            'features': [
+                {'icon': obj.feature1_icon, 'title': obj.feature1_title, 'description': obj.feature1_description},
+                {'icon': obj.feature2_icon, 'title': obj.feature2_title, 'description': obj.feature2_description},
+            ],
+        }
+    resp = JsonResponse(data)
+    return _add_cors(resp, request)
+
+def _split_lines(field):
+    return [line.strip() for line in (field or '').splitlines() if line.strip()]
+
+def initials_from_name(name):
+    parts = [p for p in name.strip().split()]
+    return ''.join(p[0].upper() for p in parts[:2]) or '??'
+
+@require_GET
+def contact_api(request):
+    page = ContactPage.objects.filter(is_active=True).order_by('-updated_at').first()
+    pages = ContactPage.objects.order_by('-updated_at').first()
+    page = page or pages
+    cards = ContactCard.objects.filter(page=page).order_by('order') if page else ContactCard.objects.none()
+    faqs = Faq.objects.filter(page=page).order_by('order') if page else Faq.objects.none()
+
+    def url_or_none(field):
+        return request.build_absolute_uri(field.url) if field else None
+
+    if page:
+        data = {
+            'hero': {
+                'title': page.hero_title,
+                'subtitle': page.hero_subtitle,
+                'image': url_or_none(page.hero_image),
+                'call_btn_text': page.call_btn_text,
+                'call_btn_phone': page.call_btn_phone,
+                'consult_btn_text': page.consult_btn_text,
+            },
+            'form': {
+                'label': page.form_label,
+                'title': page.form_title,
+                'description': page.form_description,
+                'privacy': page.form_privacy,
+                'program_options': _split_lines(page.program_options) or ['Foundations Program'],
+            },
+            'cards': [
+                {'id': c.id, 'icon': c.icon, 'label': c.label, 'title': c.title,
+                 'description': c.description, 'line1': c.line1, 'line2': c.line2}
+                for c in cards
+            ],
+            'campus': {
+                'label': page.campus_label,
+                'title': page.campus_title,
+                'subtitle': page.campus_subtitle,
+                'description': page.campus_description,
+                'address_line1': page.campus_address_line1,
+                'address_line2': page.campus_address_line2,
+                'directions_text': page.campus_directions_text,
+                'map_url': page.campus_map_url,
+            },
+            'desk': {
+                'label': page.desk_label,
+                'services': _split_lines(page.desk_services),
+            },
+            'service_areas': {
+                'title': page.service_areas_title,
+                'description': page.service_areas_description,
+                'areas': _split_lines(page.service_areas),
+                'note': page.service_areas_note,
+            },
+            'fleet': {
+                'title': page.fleet_title,
+                'description': page.fleet_description,
+            },
+            'faq': {
+                'label': page.faq_label,
+                'title': page.faq_title,
+                'description': page.faq_description,
+                'items': [
+                    {'id': f.id, 'question': f.question, 'answer': f.answer}
+                    for f in faqs
+                ],
+            },
+            'cta': {
+                'label': page.cta_label,
+                'title': page.cta_title,
+                'description': page.cta_description,
+                'phone': page.cta_phone,
+                'map_text': page.cta_map_text,
+            },
+        }
+    else:
+        data = {
+            'hero': {'title': 'Get in Touch with J & J Driving School', 'subtitle': '', 'image': None,
+                     'call_btn_text': 'Call 1-800-DRIVE-JJ', 'call_btn_phone': '1-800-DRIVE-JJ', 'consult_btn_text': 'Book Consultation'},
+            'form': {'label': '', 'title': '', 'description': '', 'privacy': '',
+                     'program_options': ['Foundations Program']},
+            'cards': [],
+            'campus': None, 'desk': {'label': '', 'services': []},
+            'service_areas': {'title': '', 'description': '', 'areas': [], 'note': ''},
+            'fleet': {'title': '', 'description': ''},
+            'faq': {'label': '', 'title': '', 'description': '', 'items': []},
+            'cta': {'label': '', 'title': '', 'description': '', 'phone': '', 'map_text': ''},
+        }
+    resp = JsonResponse(data)
+    return _add_cors(resp, request)
+
+@csrf_exempt
+def inquiry_api(request):
+    if request.method == 'OPTIONS':
+        resp = JsonResponse({})
+        return _add_cors(resp, request)
+    if request.method != 'POST':
+        resp = JsonResponse({'success': False, 'error': 'Method not allowed.'}, status=405)
+        return _add_cors(resp, request)
+
+    try:
+        payload = json.loads(request.body or '{}')
+    except json.JSONDecodeError:
+        payload = request.POST.dict()
+
+    name = (payload.get('name') or '').strip()
+    email = (payload.get('email') or '').strip()
+    phone = (payload.get('phone') or '').strip()
+
+    if not name or not email or not phone:
+        resp = JsonResponse({'success': False, 'error': 'Name, email and phone are required.'}, status=400)
+        return _add_cors(resp, request)
+
+    method = payload.get('contact_method') or 'email'
+    if method not in dict(ContactInquiry.CONTACT_METHOD_CHOICES):
+        method = 'email'
+
+    inquiry = ContactInquiry.objects.create(
+        name=name,
+        email=email,
+        phone=phone,
+        program=(payload.get('program') or '').strip(),
+        contact_method=method,
+        message=(payload.get('message') or '').strip(),
+        has_learner_permit=bool(payload.get('has_learner_permit')),
+    )
+    resp = JsonResponse({'success': True, 'id': inquiry.id, 'name': inquiry.name})
+    return _add_cors(resp, request)
+
+@require_GET
+def testimonials_api(request):
+    sec = TestimonialSection.objects.filter(is_active=True).order_by('-updated_at').first()
+    section = TestimonialSection.objects.order_by('-updated_at').first()
+    sec = sec or section
+    if not sec:
+        data = {'label': 'STUDENT SUCCESS', 'title': 'Stories from Our Graduates', 'description': '', 'items': []}
+    else:
+        items = Testimonial.objects.filter(section=sec, is_active=True).order_by('order', 'pk')
+        data = {
+            'label': sec.label,
+            'title': sec.title,
+            'description': sec.description,
+            'items': [
+                {
+                    'id': t.id,
+                    'name': t.name,
+                    'program': t.program,
+                    'quote': t.quote,
+                    'photo': request.build_absolute_uri(t.photo.url) if t.photo else None,
+                    'initials': initials_from_name(t.name),
+                    'rating': 5,
+                }
+                for t in items
+            ],
         }
     resp = JsonResponse(data)
     return _add_cors(resp, request)

@@ -1,6 +1,9 @@
 from django.contrib import admin
 from django.utils.html import format_html
-from .models import HomeBanner, AboutPage, AboutPillar, AboutMentor, Course, ContactInfo, Instructor, InstructorGallery, Statistic, ProgramHero, WhyChooseReason
+from django.utils import timezone
+from .models import (HomeBanner, HomeMission, TestimonialSection, Testimonial, AboutPage, AboutPillar, AboutMentor,
+                     Course, ContactInfo, ContactPage, ContactCard, Faq, ContactInquiry,
+                     Instructor, InstructorGallery, Statistic, ProgramHero, WhyChooseReason)
 
 class InstructorGalleryInline(admin.TabularInline):
     model = InstructorGallery
@@ -22,6 +25,53 @@ class HomeBannerAdmin(admin.ModelAdmin):
     @admin.display(description='Announcement')
     def announcement_preview(self, obj):
         return (obj.announcement[:60] + '...') if len(obj.announcement) > 60 else obj.announcement or '—'
+
+@admin.register(HomeMission)
+class HomeMissionAdmin(admin.ModelAdmin):
+    list_display = ('thumb', 'title', 'is_active', 'updated_at')
+    list_editable = ('is_active',)
+    fieldsets = (
+        ('Section Header', {'fields': ('label', 'title')}),
+        ('Write-up', {'fields': ('description', 'description_2')}),
+        ('Image Card', {'fields': ('image', 'image_alt')}),
+        ('Feature 1', {'fields': ('feature1_icon', 'feature1_title', 'feature1_description')}),
+        ('Feature 2', {'fields': ('feature2_icon', 'feature2_title', 'feature2_description')}),
+        ('Settings', {'fields': ('is_active',)}),
+    )
+
+    @admin.display(description='Image')
+    def thumb(self, obj):
+        if obj.image:
+            return format_html('<img src="{}" style="width:48px;height:34px;object-fit:cover;border-radius:6px;border:1px solid #1A1A1A;"/>', obj.image.url)
+        return format_html('<span class="avatar-thumb placeholder" style="width:48px;height:34px;border-radius:6px;">—</span>')
+
+class TestimonialInline(admin.TabularInline):
+    model = Testimonial
+    extra = 1
+    ordering = ('order',)
+
+@admin.register(TestimonialSection)
+class TestimonialSectionAdmin(admin.ModelAdmin):
+    list_display = ('title', 'testimonials_count', 'is_active', 'updated_at')
+    list_editable = ('is_active',)
+    inlines = [TestimonialInline]
+
+    @admin.display(description='Student Stories')
+    def testimonials_count(self, obj):
+        return obj.testimonials.count()
+
+@admin.register(Testimonial)
+class TestimonialAdmin(admin.ModelAdmin):
+    list_display = ('photo_thumb', 'name', 'program', 'section', 'order', 'is_active')
+    list_filter = ('section', 'is_active')
+    search_fields = ('name', 'quote', 'program')
+    list_editable = ('order', 'is_active')
+
+    @admin.display(description='Photo')
+    def photo_thumb(self, obj):
+        if obj.photo:
+            return format_html('<img src="{}" style="width:34px;height:34px;border-radius:50%;object-fit:cover;border:1px solid #1A1A1A;"/>', obj.photo.url)
+        return format_html('<span class="avatar-thumb" style="width:34px;height:34px;">{}</span>', obj.name[:1].upper() + (obj.name.split()[1][:1].upper() if len(obj.name.split()) > 1 else ''))
 
 class AboutPillarInline(admin.TabularInline):
     model = AboutPillar
@@ -129,6 +179,90 @@ class ProgramHeroAdmin(admin.ModelAdmin):
     @admin.display(description='Reasons')
     def reasons_count(self, obj):
         return obj.reasons.count()
+
+class ContactCardInline(admin.TabularInline):
+    model = ContactCard
+    extra = 1
+    ordering = ('order',)
+
+class FaqInline(admin.TabularInline):
+    model = Faq
+    extra = 1
+    ordering = ('order',)
+
+@admin.register(ContactPage)
+class ContactPageAdmin(admin.ModelAdmin):
+    list_display = ('hero_thumb', 'hero_title', 'cards_count', 'faqs_count', 'is_active', 'updated_at')
+    list_editable = ('is_active',)
+    inlines = [ContactCardInline, FaqInline]
+    fieldsets = (
+        ('Hero Section', {'fields': ('hero_title', 'hero_subtitle', 'hero_image', 'call_btn_text', 'call_btn_phone', 'consult_btn_text')}),
+        ('Inquiry Form', {'fields': ('form_label', 'form_title', 'form_description', 'form_privacy', 'program_options')}),
+        ('Main Campus & Dispatch', {'fields': ('campus_label', 'campus_title', 'campus_subtitle', 'campus_description', 'campus_address_line1', 'campus_address_line2', 'campus_directions_text', 'campus_map_url')}),
+        ('Desk Services', {'fields': ('desk_label', 'desk_services')}),
+        ('Service Coverage Areas', {'fields': ('service_areas_title', 'service_areas_description', 'service_areas', 'service_areas_note')}),
+        ('Dual-Pedal Safety Fleet', {'fields': ('fleet_title', 'fleet_description')}),
+        ('FAQ Header', {'fields': ('faq_label', 'faq_title', 'faq_description')}),
+        ('Immediate Assistance CTA', {'fields': ('cta_label', 'cta_title', 'cta_description', 'cta_phone', 'cta_map_text')}),
+        ('Settings', {'fields': ('is_active',)}),
+    )
+
+    @admin.display(description='Hero Image')
+    def hero_thumb(self, obj):
+        if obj.hero_image:
+            return format_html('<img src="{}" style="width:60px;height:34px;object-fit:cover;border-radius:6px;border:1px solid #1A1A1A;"/>', obj.hero_image.url)
+        return format_html('<span class="avatar-thumb placeholder" style="width:60px;height:34px;border-radius:6px;">—</span>')
+
+    @admin.display(description='Cards')
+    def cards_count(self, obj):
+        return obj.cards.count()
+
+    @admin.display(description='FAQs')
+    def faqs_count(self, obj):
+        return obj.faqs.count()
+
+@admin.register(ContactCard)
+class ContactCardAdmin(admin.ModelAdmin):
+    list_display = ('icon_preview', 'title', 'label', 'page', 'order')
+    list_filter = ('page',)
+    list_editable = ('order',)
+
+    @admin.display(description='Icon')
+    def icon_preview(self, obj):
+        return format_html('<div class="material-icons" style="color:#f99652; font-size:20px;">{}</div>', obj.icon)
+
+@admin.register(Faq)
+class FaqAdmin(admin.ModelAdmin):
+    list_display = ('question', 'page', 'order')
+    list_filter = ('page',)
+    list_editable = ('order',)
+    search_fields = ('question', 'answer')
+
+@admin.register(ContactInquiry)
+class ContactInquiryAdmin(admin.ModelAdmin):
+    list_display = ('unread_badge', 'name', 'email', 'phone', 'program', 'contact_method', 'permit_badge', 'created_at')
+    list_filter = ('contact_method', 'has_learner_permit', 'is_read', 'created_at')
+    search_fields = ('name', 'email', 'phone', 'program', 'message')
+    date_hierarchy = 'created_at'
+    actions = ['mark_as_read', 'mark_as_unread']
+
+    @admin.display(description='Status')
+    def unread_badge(self, obj):
+        if not obj.is_read:
+            return format_html('<span style="display:inline-block;background:#f99652;color:#fff;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;">NEW</span>')
+        return format_html('<span style="color:#6b6573;font-weight:600;">Read</span>')
+
+    @admin.display(description='Permit')
+    def permit_badge(self, obj):
+        return "Yes" if obj.has_learner_permit else "No"
+
+    @admin.action(description="Mark selected as read")
+    def mark_as_read(self, request, queryset):
+        queryset.update(is_read=True)
+
+    @admin.action(description="Mark selected as unread")
+    def mark_as_unread(self, request, queryset):
+        queryset.update(is_read=False)
 
 @admin.register(ContactInfo)
 class ContactInfoAdmin(admin.ModelAdmin):

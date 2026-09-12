@@ -4,6 +4,9 @@ import Hero from './components/Hero'
 import Statistics from './components/Statistics'
 import Programs from './components/Programs'
 import ProgramsPreview from './components/ProgramsPreview'
+import LandingMission from './components/LandingMission'
+import StudentSuccess from './components/StudentSuccess'
+import Contact from './components/Contact'
 import About from './components/About'
 
 function App() {
@@ -12,9 +15,10 @@ function App() {
       <Header />
       <main>
         <Routes>
-          <Route path="/" element={<><Hero /><Statistics /><ProgramsPreview /></>} />
+          <Route path="/" element={<><Hero /><Statistics /><ProgramsPreview /><LandingMission /><StudentSuccess /></>} />
           <Route path="/about" element={<About />} />
           <Route path="/programs" element={<Programs />} />
+          <Route path="/contact" element={<Contact />} />
         </Routes>
       </main>
     </div>
