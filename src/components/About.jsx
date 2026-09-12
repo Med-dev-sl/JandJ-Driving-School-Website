@@ -1,7 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import useReveal from '../hooks/useReveal'
 import './About.css'
+
+const MARQUEE_WORDS = [
+  'Safety First',
+  'Certified Instructors',
+  'Flexible Scheduling',
+  'Modern Vehicles',
+  'Confident Drivers',
+]
 
 const FALLBACK = {
   hero: { title: 'About J & J Driving School', subtitle: '', image: null },
@@ -18,6 +26,75 @@ const FALLBACK = {
   pillars: { label: 'Our Pillars', title: 'The Foundation of Excellence', items: [] },
   mentors: { title: 'The Mentors', description: '', button_text: 'View All Profiles', items: [] },
   cta: { title: '', subtitle: '', primary_text: 'Explore Courses', secondary_text: 'Book Assessment' },
+}
+
+function StatCounter({ value }){
+  const ref = useRef(null)
+  const [display, setDisplay] = useState('0')
+  const prefersReduced = useRef(false)
+
+  useEffect(()=>{
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      prefersReduced.current = true
+    }
+  },[])
+
+  useEffect(()=>{
+    if(!ref.current) return
+    const node = ref.current
+    const raw = String(value)
+    const target = parseFloat(raw.replace(/[^\d.]/g,'')) || 0
+    const post = raw.replace(/[\d.]/g,'')
+    let raf = 0
+
+    const io = new IntersectionObserver(([entry])=>{
+      if(!entry.isIntersecting) return
+      io.disconnect()
+      if(prefersReduced.current){ setDisplay(raw); return }
+
+      const start = performance.now()
+      const dur = 1500
+      const tick = (now)=>{
+        const p = Math.min((now-start)/dur, 1)
+        const eased = 1 - Math.pow(1-p, 3)
+        setDisplay(`${Math.round(target*eased).toLocaleString('en-US')}${post}`)
+        if(p < 1) raf = requestAnimationFrame(tick)
+        else setDisplay(raw)
+      }
+      raf = requestAnimationFrame(tick)
+    },{ threshold: 0.5 })
+
+    io.observe(node)
+    return ()=>{ io.disconnect(); if(raf) cancelAnimationFrame(raf) }
+  },[value])
+
+  return <span ref={ref} className="about-stat-value">{display}</span>
+}
+
+function Marquee(){
+  return (
+    <section className="about-marquee" aria-hidden="true">
+      <div className="about-marquee-track">
+        {[0,1].map((group)=>(
+          <div className="about-marquee-group" key={group}>
+            {MARQUEE_WORDS.map((w,i)=>(
+              <span className="about-marquee-item" key={i}>
+                <span className="about-marquee-word">{w}</span>
+                <span className="about-marquee-dot">✦</span>
+              </span>
+            ))}
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function spotlight(e){
+  const el = e.currentTarget
+  const r = el.getBoundingClientRect()
+  el.style.setProperty('--sx', `${e.clientX - r.left}px`)
+  el.style.setProperty('--sy', `${e.clientY - r.top}px`)
 }
 
 function AboutSkeleton(){
@@ -82,6 +159,9 @@ export default function About(){
         </div>
       </section>
 
+      {/* ===== Marquee ===== */}
+      <Marquee />
+
       {/* ===== Mission ===== */}
       {mission && (
         <section className="about-mission">
@@ -95,12 +175,12 @@ export default function About(){
                   {mission.description && <p className="about-mission-desc">{mission.description}</p>}
                   <div className="about-mission-stats">
                     <div className="about-stat">
-                      <span className="about-stat-value">{mission.stat1_value}</span>
+                      <StatCounter value={mission.stat1_value} />
                       <span className="about-stat-label">{mission.stat1_label}</span>
                     </div>
                     <span className="about-stat-sep" aria-hidden="true" />
                     <div className="about-stat">
-                      <span className="about-stat-value">{mission.stat2_value}</span>
+                      <StatCounter value={mission.stat2_value} />
                       <span className="about-stat-label">{mission.stat2_label}</span>
                     </div>
                   </div>
@@ -127,7 +207,7 @@ export default function About(){
             </div>
             <div className="about-pillars-grid">
               {pillars.items.map((p, i)=>(
-                <article key={p.id} data-reveal={i === 1 ? 'zoom' : 'up'} style={{'--reveal-delay':`${i * 120}ms`}} className="about-pillar-card">
+                <article key={p.id} data-reveal={i === 1 ? 'zoom' : 'up'} onMouseMove={spotlight} style={{'--reveal-delay':`${i * 120}ms`}} className="about-pillar-card">
                   <span className="about-pillar-icon"><span className="material-icons" aria-hidden="true">{p.icon}</span></span>
                   <h3 className="about-pillar-title">{p.title}</h3>
                   <p className="about-pillar-desc">{p.description}</p>
@@ -154,7 +234,7 @@ export default function About(){
           </div>
           <div className="about-mentors-grid">
             {mentors.items.map((m, i)=>(
-              <article key={m.id} data-reveal="up" style={{'--reveal-delay':`${(i % 4) * 100}ms`}} className="about-mentor-card">
+              <article key={m.id} data-reveal="up" onMouseMove={spotlight} style={{'--reveal-delay':`${(i % 4) * 100}ms`}} className="about-mentor-card">
                 <div className="about-mentor-media">
                   {m.photo
                     ? <img src={m.photo} alt={m.name} loading="lazy" />
