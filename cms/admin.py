@@ -1,6 +1,6 @@
 from django.contrib import admin
 from django.utils.html import format_html
-from .models import HomeBanner, AboutContent, Course, ContactInfo, Instructor, InstructorGallery, Statistic
+from .models import HomeBanner, AboutContent, Course, ContactInfo, Instructor, InstructorGallery, Statistic, ProgramHero
 
 class InstructorGalleryInline(admin.TabularInline):
     model = InstructorGallery
@@ -30,11 +30,22 @@ class AboutContentAdmin(admin.ModelAdmin):
 
 @admin.register(Course)
 class CourseAdmin(admin.ModelAdmin):
-    list_display = ('title', 'price', 'duration', 'is_active', 'created_at')
-    list_filter = ('is_active',)
-    search_fields = ('title',)
+    list_display = ('thumb', 'title', 'tag', 'price', 'duration', 'is_active', 'created_at')
+    list_filter = ('is_active', 'tag')
+    search_fields = ('title', 'description')
     prepopulated_fields = {'slug': ('title',)}
-    list_editable = ('is_active', 'price')
+    list_editable = ('is_active', 'price', 'tag')
+
+    @admin.display(description='Image')
+    def thumb(self, obj):
+        if obj.image:
+            return format_html('<img src="{}" style="width:48px;height:32px;object-fit:cover;border-radius:6px;border:1px solid #1A1A1A;"/>', obj.image.url)
+        return format_html('<span class="avatar-thumb placeholder" style="width:48px;height:32px;border-radius:6px;">—</span>')
+
+@admin.register(ProgramHero)
+class ProgramHeroAdmin(admin.ModelAdmin):
+    list_display = ('title', 'is_active', 'updated_at')
+    list_editable = ('is_active',)
 
 @admin.register(ContactInfo)
 class ContactInfoAdmin(admin.ModelAdmin):

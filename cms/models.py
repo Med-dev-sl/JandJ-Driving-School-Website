@@ -39,21 +39,45 @@ class AboutContent(models.Model):
         return self.title
 
 class Course(models.Model):
+    TAG_CHOICES = [
+        ('best', 'Best'),
+        ('popular', 'Popular'),
+        ('beginner', 'Beginner'),
+        ('advanced', 'Advanced'),
+        ('intensive', 'Intensive'),
+        ('refresher', 'Refresher'),
+    ]
     title = models.CharField(max_length=200)
     slug = models.SlugField(unique=True)
-    description = models.TextField()
+    description = models.TextField(help_text="Full program description")
+    short_description = models.CharField(max_length=300, blank=True, help_text="Short card description")
     duration = models.CharField(max_length=100, blank=True, help_text="e.g. 4 weeks, 10 hours")
     price = models.DecimalField(max_digits=8, decimal_places=2)
+    tag = models.CharField(max_length=20, choices=TAG_CHOICES, blank=True, help_text="Badge: Best / Popular / Beginner etc.")
+    image = models.FileField(upload_to="cms/programs/", blank=True, null=True)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        verbose_name = "Course"
-        verbose_name_plural = "Course Catalog and Pricing"
+        verbose_name = "Program"
+        verbose_name_plural = "Programs"
         ordering = ['price']
 
     def __str__(self):
         return f"{self.title} - ${self.price}"
+
+class ProgramHero(models.Model):
+    title = models.CharField(max_length=200, default="Our Programs")
+    subtitle = models.TextField(blank=True, help_text="Hero subtitle for programs page")
+    is_active = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Program Hero"
+        verbose_name_plural = "Program Hero"
+
+    def __str__(self):
+        return self.title
 
 class ContactInfo(models.Model):
     address = models.TextField()

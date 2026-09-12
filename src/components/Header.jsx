@@ -1,17 +1,17 @@
 import { useState, useEffect, useRef } from 'react'
+import { Link, NavLink } from 'react-router-dom'
 import logo from '../assets/logo.jpeg'
 import './Header.css'
 
 const navigationItems = [
-  { label: 'About', href: '#about', icon: 'info' },
-  { label: 'Courses', href: '#courses', icon: 'menu_book' },
-  { label: 'Gallery', href: '#gallery', icon: 'photo_library' },
-  { label: 'Contact', href: '#contact', icon: 'contact_mail' },
+  { label: 'About', href: '/#about', icon: 'info' },
+  { label: 'Programs', href: '/programs', icon: 'menu_book' },
+  { label: 'Gallery', href: '/#gallery', icon: 'photo_library' },
+  { label: 'Contact', href: '/#contact', icon: 'contact_mail' },
 ]
 
 function Header() {
   const [menuOpen, setMenuOpen] = useState(false)
-  const [active, setActive] = useState('#about')
   const headerRef = useRef(null)
 
   useEffect(()=>{
@@ -38,7 +38,7 @@ function Header() {
     <header ref={headerRef} className="site-header">
       <div className="header-pattern" aria-hidden="true" />
       <div className="header-inner">
-        <a className="brand" href="#home" aria-label="J and J Driving School home">
+        <a className="brand" href="/" aria-label="J and J Driving School home">
           <img className="brand-logo" src={logo} alt="" />
           <span className="brand-name">
             <strong>J&amp;J</strong>
@@ -56,18 +56,15 @@ function Header() {
             <span className="drawer-brand-name"><strong>J&amp;J</strong> Driving School</span>
           </div>
           {navigationItems.map((item) => (
-            <a
+            <NavLink
               key={item.label}
-              href={item.href}
-              className={active === item.href ? 'active' : ''}
-              onClick={() => {
-                setActive(item.href)
-                setMenuOpen(false)
-              }}
+              to={item.href}
+              className={({ isActive }) => isActive ? 'active' : ''}
+              onClick={() => setMenuOpen(false)}
             >
               <span className="material-icons nav-item-icon" aria-hidden="true">{item.icon}</span>
               {item.label}
-            </a>
+            </NavLink>
           ))}
           <a className="header-login" href="/login/" onClick={() => setMenuOpen(false)}><span className="material-icons" aria-hidden="true">login</span> Login</a>
         </nav>

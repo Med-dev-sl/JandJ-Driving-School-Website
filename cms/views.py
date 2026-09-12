@@ -1,7 +1,7 @@
 from django.http import JsonResponse
 from django.views.decorators.http import require_GET
 from django.conf import settings
-from .models import HomeBanner, Statistic
+from .models import HomeBanner, Statistic, Course, ProgramHero
 
 def _cors_headers(request):
     # Restrict CORS to allowed origins; fallback to first allowed for simple GET
@@ -45,6 +45,35 @@ def statistics_api(request):
         'confident_drivers': stat.confident_drivers,
         'confident_drivers_display': f"{stat.confident_drivers//1000}k+" if stat.confident_drivers >= 1000 else str(stat.confident_drivers),
         'average_rating': float(stat.average_rating),
+    }
+    resp = JsonResponse(data)
+    return _add_cors(resp, request)
+
+@require_GET
+def programs_api(request):
+    hero = ProgramHero.objects.filter(is_active=True).order_by('-updated_at').first()
+    heroes = ProgramHero.objects.order_by('-updated_at').first()
+    hero = hero or heroes
+    programs = Course.objects.filter(is_active=True).order_by('price')
+    data = {
+        'hero': {
+            'title': hero.title if hero else 'Our Programs',
+            'subtitle': hero.subtitle if hero else 'Flexible courses for every driver, from first-timers to refreshers.'
+        },
+        'programs': [
+            {
+                'id': p.id,
+                'title': p.title,
+                'slug': p.slug,
+                'description': p.description,
+                'short_description': p.short_description,
+                'duration': p.duration,
+                'price': str(p.price),
+                'tag': p.get_tag_display() if p.tag else '',
+                'image': request.build_absolute_uri(p.image.url) if p.image else None,
+            }
+            for p in programs
+        ],
     }
     resp = JsonResponse(data)
     return _add_cors(resp, request)

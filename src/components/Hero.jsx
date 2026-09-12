@@ -31,7 +31,7 @@ export default function Hero(){
           {banner?.subtitle && <p className="hero-subtitle">{banner.subtitle}</p>}
           <div className="hero-actions">
             <a href="#book-lesson" className="hero-cta">Book A Lesson <span aria-hidden="true">→</span></a>
-            <a href="#courses" className="hero-cta hero-cta--secondary">Explore Courses</a>
+            <a href="#programs" className="hero-cta hero-cta--secondary">Explore Programs</a>
           </div>
         </div>
       </div>
