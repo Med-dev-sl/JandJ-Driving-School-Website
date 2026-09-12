@@ -23,20 +23,84 @@ class HomeBanner(models.Model):
     def __str__(self):
         return self.title
 
-class AboutContent(models.Model):
-    title = models.CharField(max_length=200, default="About J & J Driving School")
-    content = models.TextField(help_text="Main about page content (supports HTML)")
-    image = models.FileField(upload_to="cms/about/", blank=True, null=True)
-    mission = models.TextField(blank=True)
-    vision = models.TextField(blank=True)
+def about_image_path(instance, filename):
+    return f"cms/about/{instance.__class__.__name__}/{filename}"
+
+def mentor_photo_path(instance, filename):
+    return f"cms/about/mentors/{instance.name.replace(' ', '_')}/{filename}"
+
+class AboutPage(models.Model):
+    # Hero
+    hero_title = models.CharField(max_length=200, default="About J & J Driving School")
+    hero_subtitle = models.TextField(blank=True, help_text="Short hero subtitle")
+    hero_image = models.FileField(upload_to=about_image_path, blank=True, null=True, help_text="Hero banner background image")
+
+    # Mission / About section
+    mission_watermark = models.CharField(max_length=100, default="MISSION", help_text="Faded background watermark text")
+    mission_title = models.CharField(max_length=200, default="Cultivating the Modern Driver.")
+    mission_description = models.TextField(blank=True, help_text="Mission paragraph")
+    mission_image = models.FileField(upload_to=about_image_path, blank=True, null=True, help_text="Mission section image")
+    mission_stat1_value = models.CharField(max_length=50, default="10k+", help_text="e.g. 10k+")
+    mission_stat1_label = models.CharField(max_length=100, default="Graduates")
+    mission_stat2_value = models.CharField(max_length=50, default="100%")
+    mission_stat2_label = models.CharField(max_length=100, default="Certified")
+
+    # Pillars section header
+    pillars_label = models.CharField(max_length=100, default="Our Pillars", help_text="Small uppercase label")
+    pillars_title = models.CharField(max_length=200, default="The Foundation of Excellence")
+
+    # Mentors section header
+    mentors_title = models.CharField(max_length=200, default="The Mentors")
+    mentors_description = models.TextField(blank=True)
+    mentors_button_text = models.CharField(max_length=100, default="View All Profiles")
+
+    # CTA section
+    cta_title = models.CharField(max_length=200, default="Ready to master the road?")
+    cta_subtitle = models.TextField(blank=True)
+    cta_primary_text = models.CharField(max_length=100, default="Explore Courses")
+    cta_secondary_text = models.CharField(max_length=100, default="Book Assessment")
+
+    is_active = models.BooleanField(default=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        verbose_name = "About Content"
-        verbose_name_plural = "About Content"
+        verbose_name = "About Page"
+        verbose_name_plural = "About Page / Sections"
+
+    def __str__(self):
+        return self.hero_title
+
+class AboutPillar(models.Model):
+    page = models.ForeignKey(AboutPage, on_delete=models.CASCADE, related_name='pillars')
+    icon = models.CharField(max_length=100, help_text="Material Icon name, e.g. shield, tune, psychology")
+    title = models.CharField(max_length=150)
+    description = models.TextField()
+    order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        verbose_name = "About Pillar"
+        verbose_name_plural = "About Pillars / Why We Excel"
+        ordering = ['order', 'title']
 
     def __str__(self):
         return self.title
+
+class AboutMentor(models.Model):
+    page = models.ForeignKey(AboutPage, on_delete=models.CASCADE, related_name='mentors')
+    name = models.CharField(max_length=150)
+    role = models.CharField(max_length=250, blank=True, help_text="e.g. 15 Years Experience • Defensive Driving Specialist")
+    badge = models.CharField(max_length=100, blank=True, help_text="Optional corner badge, e.g. Lead Instructor")
+    photo = models.FileField(upload_to=mentor_photo_path, blank=True, null=True)
+    order = models.PositiveIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        verbose_name = "About Mentor"
+        verbose_name_plural = "About Mentors / Instructor Profiles"
+        ordering = ['order', 'name']
+
+    def __str__(self):
+        return self.name
 
 class Course(models.Model):
     TAG_CHOICES = [
@@ -64,11 +128,14 @@ class Course(models.Model):
         ordering = ['price']
 
     def __str__(self):
-        return f"{self.title} - ${self.price}"
+        return f"{self.title} - SLe {self.price}"
 
 class ProgramHero(models.Model):
     title = models.CharField(max_length=200, default="Our Programs")
-    subtitle = models.TextField(blank=True, help_text="Hero subtitle for programs page")
+    description = models.TextField(blank=True, help_text="Short description under the title")
+    banner_image = models.FileField(upload_to="cms/programs/hero/", blank=True, null=True, help_text="Hero banner background image")
+    why_title = models.CharField(max_length=200, default="Why Choose Us")
+    why_description = models.TextField(blank=True, help_text="Intro text for the Why Choose Us section")
     is_active = models.BooleanField(default=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -78,6 +145,26 @@ class ProgramHero(models.Model):
 
     def __str__(self):
         return self.title
+
+def why_icon_path(instance, filename):
+    return f"cms/programs/why/{instance.title.replace(' ', '_')}/{filename}"
+
+class WhyChooseReason(models.Model):
+    hero = models.ForeignKey(ProgramHero, on_delete=models.CASCADE, related_name='reasons')
+    icon = models.CharField(max_length=100, help_text="Material Icon name, e.g. speed, verified, support_agent, local_shipping")
+    title = models.CharField(max_length=150)
+    description = models.TextField()
+    icon_color = models.CharField(max_length=20, default="#f99652", help_text="Hex color for the icon, default orange")
+    order = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Why Choose Reason"
+        verbose_name_plural = "Why Choose Us / Reasons"
+        ordering = ['order', 'title']
+
+    def __str__(self):
+        return f"{self.hero.title} - {self.title}"
 
 class ContactInfo(models.Model):
     address = models.TextField()

@@ -3,6 +3,8 @@ import Header from './components/Header'
 import Hero from './components/Hero'
 import Statistics from './components/Statistics'
 import Programs from './components/Programs'
+import ProgramsPreview from './components/ProgramsPreview'
+import About from './components/About'
 
 function App() {
   return (
@@ -10,7 +12,8 @@ function App() {
       <Header />
       <main>
         <Routes>
-          <Route path="/" element={<><Hero /><Statistics /></>} />
+          <Route path="/" element={<><Hero /><Statistics /><ProgramsPreview /></>} />
+          <Route path="/about" element={<About />} />
           <Route path="/programs" element={<Programs />} />
         </Routes>
       </main>

@@ -4,7 +4,7 @@ import logo from '../assets/logo.jpeg'
 import './Header.css'
 
 const navigationItems = [
-  { label: 'About', href: '/#about', icon: 'info' },
+  { label: 'About', href: '/about', icon: 'info' },
   { label: 'Programs', href: '/programs', icon: 'menu_book' },
   { label: 'Gallery', href: '/#gallery', icon: 'photo_library' },
   { label: 'Contact', href: '/#contact', icon: 'contact_mail' },

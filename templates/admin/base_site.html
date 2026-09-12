@@ -116,8 +116,10 @@
           </button>
           <ul id="cms-menu" class="nav-submenu">
             <li><a href="/admin/cms/homebanner/"><span class="material-icons">campaign</span> HomePage Banner / Announcement</a></li>
-            <li><a href="/admin/cms/aboutcontent/"><span class="material-icons">info</span> About Content</a></li>
+            <li><a href="/admin/cms/aboutpage/" class="{% if request.path == '/admin/cms/aboutpage/' %}active{% endif %}"><span class="material-icons">info</span> About Page / Hero, Mission, CTA</a></li>
+            <li><a href="/admin/cms/programhero/" class="{% if request.path == '/admin/cms/programhero/' %}active{% endif %}"><span class="material-icons">hero_video</span> Program Hero / Page Settings</a></li>
             <li><a href="/admin/cms/course/"><span class="material-icons">menu_book</span> Programs</a></li>
+            <li><a href="/admin/cms/whychoosereason/" class="{% if request.path == '/admin/cms/whychoosereason/' %}active{% endif %}"><span class="material-icons">stars</span> Why Choose Us / Reasons</a></li>
             <li><a href="/admin/cms/contactinfo/"><span class="material-icons">contact_mail</span> Contact Information</a></li>
             <li><a href="/admin/cms/instructor/"><span class="material-icons">photo_library</span> Instructor Profile / Gallery</a></li>
             <li><a href="/admin/cms/statistic/"><span class="material-icons">bar_chart</span> Statistics</a></li>

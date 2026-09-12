@@ -1,17 +1,30 @@
 .site-header {
-  position: relative;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  width: 100%;
   isolation: isolate;
   overflow: hidden;
-  background: var(--secondary);
-  color: var(--on-secondary);
+  background: #1a1a1a;
+  color: #ffffff;
   border-bottom: 3px solid var(--primary);
   box-shadow: 0 6px 20px rgba(0,0,0,0.18), 0 2px 6px rgba(0,0,0,0.12);
-  z-index: 10;
+  z-index: 50;
   animation: headerSlideDown 0.6s cubic-bezier(0.4,0,0.2,1) both;
 }
+
+main {
+  padding-top: 88px;
+}
+
+html {
+  scroll-padding-top: 92px;
+}
+
 @keyframes headerSlideDown{
-  from{ transform: translateY(-100%); opacity:0; }
-  to{ transform: translateY(0); opacity:1; }
+  from{ transform: translateY(-100%); }
+  to{ transform: translateY(0); }
 }
 
 .header-pattern {
@@ -231,6 +244,12 @@
     width: min(100% - 2 * var(--margin-mobile), 1280px);
     min-height: 76px;
   }
+  main {
+    padding-top: 76px;
+  }
+  html {
+    scroll-padding-top: 80px;
+  }
   .header-actions{ gap: var(--space-2); }
   .header-login{ padding:6px 10px; font-size:11px; }
 
@@ -313,6 +332,8 @@
 /* — Extra small devices: iPhone SE, Android small — */
 @media (max-width: 428px){
   .header-inner{ gap:12px; min-height:68px; }
+  main{ padding-top:68px; }
+  html{ scroll-padding-top:72px; }
   .brand{ gap:10px; margin-left:8px; }
   .brand-logo{ width:52px; height:52px; }
   .brand-name strong{ font-size:22px; }
@@ -334,6 +355,8 @@
 }
 @media (max-width: 320px){
   .header-inner{ gap:8px; min-height:64px; }
+  main{ padding-top:64px; }
+  html{ scroll-padding-top:68px; }
   .brand{ gap:8px; margin-left:4px; }
   .brand-logo{ width:40px; height:40px; }
   .brand-name strong{ font-size:16px; }
