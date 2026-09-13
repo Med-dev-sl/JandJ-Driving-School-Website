@@ -2,8 +2,9 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.models import User, Group
 from django.utils.html import format_html
+from django.urls import reverse
 from django.db.models import Count, Q
-from .models import Profile
+from .models import Profile, StudentApplication, LetterheadSetting
 
 class ProfileInline(admin.StackedInline):
     model = Profile
@@ -94,6 +95,57 @@ class UserAdmin(BaseUserAdmin):
 
 admin.site.unregister(User)
 admin.site.register(User, UserAdmin)
+
+
+@admin.register(StudentApplication)
+class StudentApplicationAdmin(admin.ModelAdmin):
+    list_display = ('application_number', 'student_name', 'status', 'age_preview', 'training_type', 'document_actions', 'created_at')
+    list_filter = ('status', 'training_type', 'created_at')
+    search_fields = ('application_number', 'surname', 'other_names', 'phone_numbers')
+    readonly_fields = ('application_number', 'created_at', 'updated_at', 'submitted_at')
+    exclude = ('application_number', 'created_at', 'updated_at', 'submitted_at')
+    list_editable = ('status',)
+    date_hierarchy = 'submitted_at'
+    actions = ['approve_applications', 'reject_applications']
+
+    @admin.display(description='Student')
+    def student_name(self, obj):
+        return f'{obj.surname}, {obj.other_names}'
+
+    @admin.display(description='Age')
+    def age_preview(self, obj):
+        return f'{obj.age}y' if obj.age else '—'
+
+    @admin.display(description='Document')
+    def document_actions(self, obj):
+        return format_html(
+            '<a href="{preview}" style="margin-right:10px;text-decoration:none;color:#964905;white-space:nowrap;">View</a>'
+            '<a href="{download}" style="text-decoration:none;color:#13805c;white-space:nowrap;">Download</a>',
+            preview=reverse('admin-student-registration-preview', args=[obj.pk]),
+            download=reverse('admin-student-registration-download', args=[obj.pk]),
+        )
+
+    @admin.action(description="Approve selected applications")
+    def approve_applications(self, request, queryset):
+        updated = queryset.filter(status='submitted').update(status='approved')
+        self.message_user(request, f'{updated} application(s) approved.')
+
+    @admin.action(description="Reject selected applications")
+    def reject_applications(self, request, queryset):
+        updated = queryset.filter(status='submitted').update(status='rejected')
+        self.message_user(request, f'{updated} application(s) rejected.')
+
+
+@admin.register(LetterheadSetting)
+class LetterheadSettingAdmin(admin.ModelAdmin):
+    list_display = ('name', 'phone', 'address', 'updated_at')
+    fieldsets = (
+        ('Brand', {'fields': ('name', 'tagline', 'logo')}),
+        ('Contact details', {'fields': ('address', 'phone', 'email')}),
+    )
+
+    def has_add_permission(self, request):
+        return not LetterheadSetting.objects.exists()
 
 class GroupAdmin(admin.ModelAdmin):
     list_display = ('name', 'member_count', 'created_preview')

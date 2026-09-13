@@ -1,0 +1,120 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block title %}New Student Registration | {{ block.super }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/admin/student-registration.css' %}">{% endblock %}
+{% block content_title_text %}Student registration{% endblock %}
+{% block content_header_actions %}<a class="registration-header-link" href="{% url 'admin:config_studentapplication_changelist' %}"><span class="material-icons">list_alt</span> View applications</a>{% endblock %}
+{% block content %}
+<div class="registration-shell">
+  <div class="registration-intro">
+    <div><p class="eyebrow">Admissions desk</p><h2>Start a new application</h2><p>Capture the applicant's details, verify the form, then submit a complete record for processing.</p></div>
+    <div class="registration-meta"><span class="material-icons">verified_user</span><span>Staff-only secure form</span></div>
+  </div>
+
+  {{ letterhead_data|json_script:"letterhead-data" }}
+
+  <div class="form-alert" id="form-alert" role="alert" hidden></div>
+  {% if form.non_field_errors %}<div class="form-alert" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+  <form method="post" enctype="multipart/form-data" id="registration-form" novalidate>
+    {% csrf_token %}
+    <div class="stepper" role="tablist" aria-label="Registration steps">
+      <button type="button" class="step active" data-step="1"><span>01</span><b>Personal</b><small>Identity & contact</small></button>
+      <button type="button" class="step" data-step="2"><span>02</span><b>Health</b><small>Declarations</small></button>
+      <button type="button" class="step" data-step="3"><span>03</span><b>Experience</b><small>Driving history</small></button>
+      <button type="button" class="step" data-step="4"><span>04</span><b>Review</b><small>Confirm & submit</small></button>
+    </div>
+
+    <section class="form-step active" data-panel="1">
+      <div class="section-heading"><span class="section-number">01</span><div><h3>Passport photo & personal data</h3><p>The applicant's passport photo must be uploaded first, before the form can continue.</p></div></div>
+
+      <div class="photo-hero">
+        <div class="photo-frame" id="photo-frame">
+          <img id="passport-preview" alt="Passport preview" hidden>
+          <div class="photo-placeholder" id="photo-placeholder"><span class="material-icons">add_a_photo</span><b>Upload passport photo</b><small>JPG, PNG or WEBP · max 5 MB</small></div>
+        </div>
+        <div class="photo-hero-info">
+          <p class="eyebrow">Required — first step</p>
+          <h4>Applicant's passport photograph</h4>
+          <p>The photo must be clear and passport-size, showing the applicant's full face. The application cannot continue until it has been uploaded.</p>
+          <div class="photo-hero-actions">
+            <label class="button primary" for="{{ form.passport_photo.id_for_label }}"><span class="material-icons">upload</span> Choose photo</label>
+            <button type="button" class="button ghost" id="photo-remove" hidden>Remove photo</button>
+          </div>
+          <div class="photo-file-name" id="photo-file-name" hidden></div>
+          <p class="photo-error" id="photo-error" role="alert" hidden></p>
+          {% if form.passport_photo.errors %}<p class="photo-error">{{ form.passport_photo.errors|striptags }}</p>{% endif %}
+          {{ form.passport_photo }}
+        </div>
+      </div>
+
+      <div class="section-heading sub-heading"><span class="section-number">02</span><div><h3>Applicant's personal data</h3><p>Use the applicant's official identification details.</p></div></div>
+      <div class="form-grid">
+        {% for field in form %}{% if field.name == 'surname' or field.name == 'other_names' or field.name == 'gender' or field.name == 'age' or field.name == 'date_of_birth' or field.name == 'nationality' or field.name == 'marital_status' or field.name == 'address' or field.name == 'phone_numbers' or field.name == 'occupation' %}<div class="field {% if field.name == 'address' %}span-2{% endif %}"><label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<em>*</em>{% endif %}</label>{{ field }}{% if field.errors %}<small class="field-error">{{ field.errors|striptags }}</small>{% endif %}</div>{% endif %}{% endfor %}
+      </div>
+    </section>
+
+    <section class="form-step" data-panel="2">
+      <div class="section-heading"><span class="section-number">02</span><div><h3>Health & character</h3><p>Health and character declarations.</p></div></div>
+      <div class="question-list">
+        {% for field in form %}{% if field.name == 'eye_problem' or field.name == 'mental_illness' or field.name == 'severe_illness' or field.name == 'invited_to_police' or field.name == 'arrested_by_police' or field.name == 'detained' or field.name == 'charged_with_offence' or field.name == 'jailed' %}<label class="check-row">{{ field }}<span>{{ field.label }}</span></label>{% endif %}{% endfor %}
+      </div>
+      <div class="form-grid compact"><div class="field">{{ form.temperament.label_tag }}{{ form.temperament }}{% if form.temperament.errors %}<small class="field-error">{{ form.temperament.errors|striptags }}</small>{% endif %}</div><div class="field span-2">{{ form.health_explanation.label_tag }}{{ form.health_explanation }}{% if form.health_explanation.errors %}<small class="field-error">{{ form.health_explanation.errors|striptags }}</small>{% endif %}</div></div>
+    </section>
+
+    <section class="form-step" data-panel="3">
+      <div class="section-heading"><span class="section-number">03</span><div><h3>Driving experience</h3><p>Tell us where the applicant is starting from.</p></div></div>
+      <div class="question-list"><label class="check-row">{{ form.driven_before }}<span>{{ form.driven_before.label }}</span></label><label class="check-row">{{ form.ready_to_start }}<span>{{ form.ready_to_start.label }}</span></label><label class="check-row">{{ form.accepts_other_class }}<span>{{ form.accepts_other_class.label }}</span></label></div>
+      <div class="form-grid compact"><div class="field"><label for="{{ form.vehicle_class.id_for_label }}">Vehicle class</label>{{ form.vehicle_class }}</div></div>
+      <div class="section-heading sub-heading"><span class="section-number">04</span><div><h3>Training duration with cost</h3><p>Choose the planned training package.</p></div></div>
+      <div class="form-grid compact">{% for field in form %}{% if field.name == 'training_type' or field.name == 'training_duration' or field.name == 'award' or field.name == 'cost' or field.name == 'applicant_choice' %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<em>*</em>{% endif %}</label>{{ field }}{% if field.errors %}<small class="field-error">{{ field.errors|striptags }}</small>{% endif %}</div>{% endif %}{% endfor %}</div>
+    </section>
+
+    <section class="form-step review-step" data-panel="4">
+      <div class="section-heading"><span class="section-number">04</span><div><h3>Preview application</h3><p>Review the information before submitting the application.</p></div></div>
+      <div class="review-card"><div class="review-photo"><img id="review-photo" alt="Applicant passport photo" hidden><span id="review-initials">JJ</span></div><div><p class="eyebrow">Applicant</p><h3 id="review-name">Not entered yet</h3><p id="review-contact">Contact details will appear here.</p></div></div>
+      <div class="review-grid"><div><span>Birth details</span><strong id="review-birth">Not entered</strong></div><div><span>Address</span><strong id="review-address">Not entered</strong></div><div><span>Training</span><strong id="review-training">Not entered</strong></div><div><span>Photo</span><strong id="review-photo-state">Not uploaded</strong></div></div>
+      <div class="letterhead-note"><span class="material-icons">description</span><span>The submitted application can be downloaded with the current letterhead. Edit it under <a href="{% url 'admin:config_letterheadsetting_changelist' %}">Letterhead settings</a>.</span></div>
+    </section>
+
+    <footer class="form-actions">
+      <button type="button" class="button secondary" id="back-button" hidden><span class="material-icons">arrow_back</span> Back</button>
+      <span class="step-status" id="step-status">Step 1 of 4</span>
+      <button type="button" class="button secondary" id="preview-button" hidden><span class="material-icons">visibility</span> Preview document</button>
+      <button type="button" class="button primary" id="next-button">Continue <span class="material-icons">arrow_forward</span></button>
+      <button type="submit" class="button primary" id="submit-button" hidden><span class="material-icons">check_circle</span> Submit application</button>
+    </footer>
+  </form>
+</div>
+
+<div class="modal-overlay" id="success-modal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="success-title">
+    <button type="button" class="modal-close" data-close-modal aria-label="Close"><span class="material-icons">close</span></button>
+    <div class="modal-icon success"><span class="material-icons">check</span></div>
+    <p class="eyebrow">Submission complete</p>
+    <h2 id="success-title">Application received</h2>
+    <p class="modal-text">The student's registration has been saved and is ready for processing.</p>
+    <div class="modal-ref"><span>Application reference</span><strong id="success-number">—</strong><em id="success-applicant"></em></div>
+    <div class="modal-actions">
+      <a class="button primary" id="success-download" href="#"><span class="material-icons">download</span> Download application</a>
+      <button type="button" class="button secondary" id="success-preview" data-inline-link="#"><span class="material-icons">visibility</span> Preview document</button>
+      <a class="button ghost" href="{% url 'admin-student-registration' %}">Register another student</a>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="doc-modal" hidden>
+  <div class="modal doc-modal" role="dialog" aria-modal="true" aria-labelledby="doc-title">
+    <button type="button" class="modal-close" data-close-modal aria-label="Close"><span class="material-icons">close</span></button>
+    <p class="eyebrow">Document preview</p>
+    <h2 id="doc-title">Application document</h2>
+    <p class="modal-text">Live preview with the current letterhead. Print to save as PDF.</p>
+    <div class="doc-canvas" id="doc-canvas"></div>
+    <div class="modal-actions">
+      <button type="button" class="button primary" id="doc-print"><span class="material-icons">print</span> Print / Save as PDF</button>
+      <button type="button" class="button ghost" data-close-modal>Close</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/admin/student-registration.js' %}"></script>{% endblock %}

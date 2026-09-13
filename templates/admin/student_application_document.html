@@ -1,0 +1,106 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>{{ application.application_number }} — Student Registration</title>
+  <style>
+    @page { size: A4; margin: 16mm 18mm; }
+    * { box-sizing: border-box; }
+    body { font: 12px Arial, Helvetica, sans-serif; color: #241d19; margin: 0; padding: 0; }
+    .letterhead { display: flex; align-items: center; border-bottom: 3px solid #c7672e; padding-bottom: 14px; margin-bottom: 18px; }
+    .logo { width: 66px; height: 66px; object-fit: contain; margin-right: 14px; }
+    .brand-name { font: bold 24px Georgia, 'Times New Roman', serif; color: #30231d; }
+    .brand-tagline { color: #9b5428; margin-top: 4px; font-size: 12px; }
+    .brand-contact { margin-left: auto; text-align: right; color: #675950; line-height: 1.65; font-size: 11px; white-space: pre-line; }
+    h1 { font: 22px Georgia, serif; margin: 4px 0 2px; color: #8b431e; }
+    .ref { margin: 2px 0 14px; color: #675950; }
+    .ref b { color: #30231d; }
+    .photo { width: 88px; height: 108px; object-fit: cover; object-position: center top; border: 1px solid #bbb; float: right; margin: 0 0 10px 16px; }
+    h2 { font: 15px Georgia, serif; margin: 16px 0 8px; color: #8b431e; border-bottom: 1px solid #d9c9bc; padding-bottom: 4px; clear: none; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 28px; }
+    .item { padding: 4px 0; border-bottom: 1px solid #efe6de; }
+    .label { display: block; font-size: 8.5px; text-transform: uppercase; letter-spacing: .08em; color: #8e8178; }
+    .value { font-weight: bold; color: #241d19; }
+    .value.no { color: #8a7d74; font-weight: normal; }
+    .notice { background: #fbf3ea; border-left: 3px solid #c7672e; padding: 8px 12px; margin: 10px 0 0; color: #675950; font-size: 11px; }
+    .sign { display: flex; justify-content: space-between; gap: 32px; margin-top: 34px; align-items: flex-end; }
+    .sign-block { flex: 1; }
+    .sign-line { border-bottom: 1px solid #241d19; height: 1px; margin-top: 42px; }
+    .sign-label { margin-top: 6px; font-size: 10px; color: #675950; text-transform: uppercase; letter-spacing: .08em; }
+    .footer { margin-top: 28px; border-top: 1px solid #ddd; padding-top: 8px; color: #776b64; font-size: 9.5px; display: flex; justify-content: space-between; }
+    .clearfix { clear: both; }
+  </style>
+</head>
+<body>
+  <header class="letterhead">
+    {% if letterhead.logo %}<img class="logo" src="{{ request.scheme }}://{{ request.get_host }}{{ letterhead.logo.url }}" alt="School logo">{% endif %}
+    <div class="brand">
+      <div class="brand-name">{{ letterhead.name }}</div>
+      <div class="brand-tagline">{{ letterhead.tagline }}</div>
+    </div>
+    <div class="brand-contact">{{ letterhead.address }}{% if letterhead.phone %}{{ '\n' }}{{ letterhead.phone }}{% endif %}{% if letterhead.email %}{{ '\n' }}{{ letterhead.email }}{% endif %}</div>
+  </header>
+
+  {% if application.passport_photo %}<img class="photo" src="{{ request.scheme }}://{{ request.get_host }}{{ application.passport_photo.url }}" alt="Passport photograph">{% endif %}
+  <h1>Student Registration Application</h1>
+  <p class="ref"><b>Reference:</b> {{ application.application_number }} &nbsp;&nbsp; <b>Status:</b> {{ application.get_status_display }} &nbsp;&nbsp; <b>Filed:</b> {{ application.submitted_at|default:application.created_at|date:"j F Y" }}</p>
+
+  <h2>Section 1 — Applicant's Personal Data</h2>
+  <div class="grid">
+    <div class="item"><span class="label">Surname</span><span class="value">{{ application.surname }}</span></div>
+    <div class="item"><span class="label">Other names</span><span class="value">{{ application.other_names }}</span></div>
+    <div class="item"><span class="label">Gender</span><span class="value">{{ application.get_gender_display }}</span></div>
+    <div class="item"><span class="label">Date of birth</span><span class="value">{{ application.date_of_birth }} (age {{ application.age }})</span></div>
+    <div class="item"><span class="label">Nationality</span><span class="value">{{ application.nationality }}</span></div>
+    <div class="item"><span class="label">Marital status</span><span class="value{% if not application.marital_status %} no{% endif %}">{{ application.marital_status|default:'—' }}</span></div>
+    <div class="item"><span class="label">Phone number(s)</span><span class="value">{{ application.phone_numbers }}</span></div>
+    <div class="item"><span class="label">Occupation</span><span class="value{% if not application.occupation %} no{% endif %}">{{ application.occupation|default:'—' }}</span></div>
+    <div class="item" style="grid-column:1 / -1;"><span class="label">Residential address</span><span class="value">{{ application.address }}</span></div>
+  </div>
+
+  <h2>Section 2 — Health Declaration</h2>
+  <div class="grid">
+    <div class="item"><span class="label">Problems with eyesight</span><span class="value">{{ application.eye_problem|yesno:'Yes,No' }}</span></div>
+    <div class="item"><span class="label">Mental illness</span><span class="value">{{ application.mental_illness|yesno:'Yes,No' }}</span></div>
+    <div class="item"><span class="label">Severe physical illness</span><span class="value">{{ application.severe_illness|yesno:'Yes,No' }}</span></div>
+    <div class="item"><span class="label">Temperament</span><span class="value{% if not application.temperament %} no{% endif %}">{{ application.temperament|default:'—' }}</span></div>
+    {% if application.health_explanation %}<div class="item" style="grid-column:1 / -1;"><span class="label">Explanation</span><span class="value">{{ application.health_explanation }}</span></div>{% endif %}
+  </div>
+
+  <h2>Section 3 — Police / Character Record</h2>
+  <div class="grid">
+    <div class="item"><span class="label">Ever invited to a police station</span><span class="value">{{ application.invited_to_police|yesno:'Yes,No' }}</span></div>
+    <div class="item"><span class="label">Ever arrested by the police</span><span class="value">{{ application.arrested_by_police|yesno:'Yes,No' }}</span></div>
+    <div class="item"><span class="label">Ever detained</span><span class="value">{{ application.detained|yesno:'Yes,No' }}</span></div>
+    <div class="item"><span class="label">Ever charged with an offence</span><span class="value">{{ application.charged_with_offence|yesno:'Yes,No' }}</span></div>
+    <div class="item"><span class="label">Ever imprisoned</span><span class="value">{{ application.jailed|yesno:'Yes,No' }}</span></div>
+  </div>
+
+  <h2>Section 4 — Driving Experience</h2>
+  <div class="grid">
+    <div class="item"><span class="label">Has driven a vehicle before</span><span class="value">{{ application.driven_before|yesno:'Yes,No' }}</span></div>
+    <div class="item"><span class="label">Vehicle class</span><span class="value{% if not application.vehicle_class %} no{% endif %}">{{ application.vehicle_class|default:'—' }}</span></div>
+    <div class="item"><span class="label">Ready to start classes now</span><span class="value">{{ application.ready_to_start|yesno:'Yes,No' }}</span></div>
+    <div class="item"><span class="label">Accepts other vehicle classes</span><span class="value">{{ application.accepts_other_class|yesno:'Yes,No' }}</span></div>
+  </div>
+
+  <h2>Section 5 — Training Details</h2>
+  <div class="grid">
+    <div class="item"><span class="label">Training type</span><span class="value">{{ application.training_type }}</span></div>
+    <div class="item"><span class="label">Duration</span><span class="value">{{ application.training_duration }}</span></div>
+    <div class="item"><span class="label">Award / certificate</span><span class="value{% if not application.award %} no{% endif %}">{{ application.award|default:'—' }}</span></div>
+    <div class="item"><span class="label">Cost (SLe)</span><span class="value{% if application.cost is None %} no{% endif %}">{% if application.cost is None %}—{% else %}{{ application.cost }}{% endif %}</span></div>
+    <div class="item"><span class="label">Applicant's choice</span><span class="value{% if not application.applicant_choice %} no{% endif %}">{{ application.applicant_choice|default:'—' }}</span></div>
+  </div>
+
+  <p class="notice">This application was captured at the J &amp; J Driving School admissions desk. The information provided is subject to verification against the applicant's official identification and any applicable road-safety records.</p>
+
+  <div class="sign">
+    <div class="sign-block"><div class="sign-line"></div><div class="sign-label">Applicant's signature</div></div>
+    <div class="sign-block"><div class="sign-line"></div><div class="sign-label">Authorised registrar</div></div>
+  </div>
+
+  <div class="footer"><span>{{ letterhead.name }}</span><span>Generated from the J &amp; J Driving School administration portal</span></div>
+  <div class="clearfix"></div>
+</body>
+</html>

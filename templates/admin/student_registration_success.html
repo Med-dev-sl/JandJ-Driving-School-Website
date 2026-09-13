@@ -1,0 +1,8 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+{% block title %}Application submitted | {{ block.super }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/admin/student-registration.css' %}">{% endblock %}
+{% block content_title_text %}Application submitted{% endblock %}
+{% block content %}
+<div class="registration-shell"><section class="form-step active" style="text-align:center;padding:58px 30px"><div class="section-number" style="margin:0 auto 18px;background:#e6f5ee;color:#13805c"><span class="material-icons">check</span></div><p class="eyebrow">Submission complete</p><h2 style="font:600 36px var(--font-display);margin:8px 0;color:#30231d">Application received</h2><p style="color:#766a62">The student's registration has been saved and is ready for processing.</p><div class="review-card" style="max-width:480px;margin:28px auto;text-align:left"><div><p class="eyebrow">Application reference</p><h3>{{ application.application_number }}</h3><p>{{ application.surname }}, {{ application.other_names }}</p></div></div><div class="form-actions" style="justify-content:center"><a class="button secondary" href="{% url 'admin-student-registration' %}">Register another student</a><a class="button secondary" href="{% url 'admin-student-registration-preview' application.id %}" target="_blank" rel="noopener"><span class="material-icons">visibility</span> Preview document</a><a class="button primary" href="{% url 'admin-student-registration-download' application.id %}"><span class="material-icons">download</span> Download application</a></div></section></div>
+{% endblock %}

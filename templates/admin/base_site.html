@@ -103,7 +103,11 @@
         <div class="nav-section">
           <h3 class="nav-section-title">Portal</h3>
           <ul>
-            <li><a href="{% url 'admin:index' %}"><span class="material-icons">school</span> Student Registrations</a></li>
+            <li><a href="{% url 'admin-student-registration' %}" class="{% if request.path == '/admin/registrations/new/' %}active{% endif %}"><span class="material-icons">school</span> New Student Registration</a></li>
+            <li><a href="{% url 'admin:config_studentapplication_changelist' %}" class="{% if '/admin/config/studentapplication' in request.path and not request.GET.status %}active{% endif %}"><span class="material-icons">assignment</span> Submitted Applications</a></li>
+            <li><a href="{% url 'admin:config_studentapplication_changelist' %}?status=approved" class="{% if request.GET.status == 'approved' %}active{% endif %}"><span class="material-icons">verified_user</span> Approved Applications</a></li>
+            <li><a href="{% url 'admin:config_studentapplication_changelist' %}?status=rejected" class="{% if request.GET.status == 'rejected' %}active{% endif %}"><span class="material-icons">cancel</span> Rejected Applications</a></li>
+            <li><a href="{% url 'admin:config_letterheadsetting_changelist' %}" class="{% if '/admin/config/letterheadsetting' in request.path %}active{% endif %}"><span class="material-icons">branding_watermark</span> Letterhead Settings</a></li>
             <li><a href="{% url 'admin:index' %}"><span class="material-icons">co_present</span> Instructors</a></li>
             <li>
               <a href="/admin/cms/contactinquiry/" class="{% if request.path == '/admin/cms/contactinquiry/' %}active{% endif %}">
