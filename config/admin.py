@@ -4,7 +4,7 @@ from django.contrib.auth.models import User, Group
 from django.utils.html import format_html
 from django.urls import reverse
 from django.db.models import Count, Q
-from .models import Profile, StudentApplication, LetterheadSetting
+from .models import City, Country, Profile, Region, StudentApplication, LetterheadSetting
 
 class ProfileInline(admin.StackedInline):
     model = Profile
@@ -99,7 +99,7 @@ admin.site.register(User, UserAdmin)
 
 @admin.register(StudentApplication)
 class StudentApplicationAdmin(admin.ModelAdmin):
-    list_display = ('application_number', 'student_name', 'status', 'age_preview', 'training_type', 'document_actions', 'created_at')
+    list_display = ('application_number', 'student_name', 'status', 'training_type', 'document_actions', 'created_at')
     list_filter = ('status', 'training_type', 'created_at')
     search_fields = ('application_number', 'surname', 'other_names', 'phone_numbers')
     readonly_fields = ('application_number', 'created_at', 'updated_at', 'submitted_at')
@@ -111,10 +111,6 @@ class StudentApplicationAdmin(admin.ModelAdmin):
     @admin.display(description='Student')
     def student_name(self, obj):
         return f'{obj.surname}, {obj.other_names}'
-
-    @admin.display(description='Age')
-    def age_preview(self, obj):
-        return f'{obj.age}y' if obj.age else '—'
 
     @admin.display(description='Document')
     def document_actions(self, obj):
@@ -146,6 +142,37 @@ class LetterheadSettingAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         return not LetterheadSetting.objects.exists()
+
+
+@admin.register(Country)
+class CountryAdmin(admin.ModelAdmin):
+    list_display = ('flag_preview', 'name', 'iso2', 'calling_code', 'national_digits', 'is_active')
+    list_filter = ('is_active',)
+    search_fields = ('name', 'iso2', 'calling_code')
+    list_editable = ('is_active',)
+    ordering = ('name',)
+
+    @admin.display(description='Flag')
+    def flag_preview(self, obj):
+        return obj.flag
+
+@admin.register(Region)
+class RegionAdmin(admin.ModelAdmin):
+    list_display = ('name', 'country', 'is_active')
+    list_filter = ('is_active', 'country')
+    search_fields = ('name', 'country__name')
+    list_editable = ('is_active',)
+    autocomplete_fields = ('country',)
+    ordering = ('country__name', 'name')
+
+@admin.register(City)
+class CityAdmin(admin.ModelAdmin):
+    list_display = ('name', 'region', 'country', 'is_active')
+    list_filter = ('is_active', 'country', 'region')
+    search_fields = ('name', 'region__name', 'country__name')
+    list_editable = ('is_active',)
+    autocomplete_fields = ('country', 'region')
+    ordering = ('country__name', 'region__name', 'name')
 
 class GroupAdmin(admin.ModelAdmin):
     list_display = ('name', 'member_count', 'created_preview')

@@ -6,8 +6,9 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 
+from cms.models import Course
 from .forms import StudentApplicationForm
-from .models import LetterheadSetting, StudentApplication
+from .models import City, Country, LetterheadSetting, Region, StudentApplication
 
 
 def _is_ajax(request):
@@ -20,11 +21,24 @@ def _render_document(application, request):
     return render_to_string('admin/student_application_document.html', {
         'application': application,
         'letterhead': LetterheadSetting.current(),
+        'country': Country.objects.filter(is_active=True, name=application.nationality).first(),
     }, request=request)
 
 
 @staff_member_required
 def student_registration(request):
+    courses = Course.objects.filter(is_active=True).order_by('title')
+    countries = Country.objects.filter(is_active=True).order_by('name')
+    countries_data = [
+        {
+            'name': c.name,
+            'iso2': c.iso2,
+            'calling_code': c.calling_code,
+            'national_digits': c.national_digits,
+            'flag': c.flag,
+        }
+        for c in countries
+    ]
     if request.method == 'POST':
         form = StudentApplicationForm(request.POST, request.FILES)
         if _is_ajax(request):
@@ -66,10 +80,31 @@ def student_registration(request):
         'email': letterhead.email or '',
         'logo_url': letterhead.logo.url if getattr(letterhead, 'logo', None) else None,
     }
+    courses_data = [
+        {
+            'title': c.title,
+            'duration': c.duration or '',
+            'price': str(c.price),
+            'tag': c.get_tag_display() or c.tag,
+        }
+        for c in Course.objects.filter(is_active=True).order_by('title')
+    ]
+    regions_data = [
+        {'country': r.country.name, 'name': r.name}
+        for r in Region.objects.filter(is_active=True).select_related('country').order_by('country__name', 'name')
+    ]
+    cities_data = [
+        {'country': ct.country.name, 'region': ct.region.name, 'name': ct.name}
+        for ct in City.objects.filter(is_active=True).select_related('country', 'region').order_by('country__name', 'region__name', 'name')
+    ]
     return render(request, 'admin/student_registration.html', {
         'form': form,
         'letterhead': letterhead,
         'letterhead_data': letterhead_data,
+        'courses_data': courses_data,
+        'countries_data': countries_data,
+        'regions_data': regions_data,
+        'cities_data': cities_data,
     })
 
 

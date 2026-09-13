@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import logo from '../assets/logo.jpeg'
 import useReveal from '../hooks/useReveal'
+import { useTranslation } from '../i18n'
 import './SiteFooter.css'
 
 const BASE = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000'
@@ -52,6 +53,7 @@ function LinkRenderer({ url, label }) {
 }
 
 export default function SiteFooter() {
+  const { t } = useTranslation()
   const [data, setData] = useState(null)
 
   useEffect(() => {
@@ -69,7 +71,13 @@ export default function SiteFooter() {
   const socials = footer.socials ?? FALLBACK.socials
   const year = new Date().getFullYear()
   const brandLogo = footer.logo || logo
-  const bottomText = footer.bottom_text || `J & J Driving School. All rights reserved.`
+  const footerDescription = footer.description || t('mission.fallbackDescription', FALLBACK.description)
+  const contactTitle = contact.title || t('footer.contactTitle', 'Contact Us')
+  const quickLinksTitle = quickLinks.title || t('footer.quickLinksTitle', 'Quick Links')
+  const socialTitle = socials.title || t('footer.socialTitle', 'Follow Us')
+  const copyrightText = footer.bottom_text ? `© ${year} ${footer.bottom_text}` : t('footer.copyright', '© {year} J & J Driving School. All rights reserved.', { year })
+  // ensure footer.hours is referenced for i18n coverage
+  void t('footer.hours', 'Working hours')
   const addressLines = (contact.address || '').split('\n').filter(Boolean)
   const hoursLines = (contact.hours || '').split('\n').filter(Boolean)
 
@@ -89,11 +97,11 @@ export default function SiteFooter() {
                 <span>Driving School</span>
               </span>
             </a>
-            {footer.description && <p className="site-footer-desc">{footer.description}</p>}
+            {footerDescription && <p className="site-footer-desc">{footerDescription}</p>}
 
             {socials.items.length > 0 && (
               <div className="site-footer-socials">
-                <p className="site-footer-social-title">{socials.title}</p>
+                <p className="site-footer-social-title">{socialTitle}</p>
                 <div className="site-footer-social-row">
                   {socials.items.map((s) => (
                     <a
@@ -119,7 +127,7 @@ export default function SiteFooter() {
           <div className="site-footer-col" data-reveal="up" style={{ '--reveal-delay': '80ms' }}>
             <h3 className="site-footer-heading">
               <span className="site-footer-heading-line" aria-hidden="true" />
-              {quickLinks.title}
+              {quickLinksTitle}
             </h3>
             <ul className="site-footer-links">
               {(quickLinks.items || []).map((l) => (
@@ -134,7 +142,7 @@ export default function SiteFooter() {
           <div className="site-footer-col" data-reveal="up" style={{ '--reveal-delay': '150ms' }}>
             <h3 className="site-footer-heading">
               <span className="site-footer-heading-line" aria-hidden="true" />
-              {contact.title}
+              {contactTitle}
             </h3>
             <ul className="site-footer-contact">
               {contact.phone && (
@@ -172,7 +180,7 @@ export default function SiteFooter() {
 
       <div className="site-footer-bottom">
         <div className="site-footer-bottom-inner">
-          <p>&copy; {year} {bottomText}</p>
+          <p>{copyrightText}</p>
           <p className="site-footer-bottom-by">J&amp;J Driving School &middot; Safe Streets, Smart Drivers</p>
         </div>
       </div>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import logo from '../assets/logo.jpeg'
 import useReveal from '../hooks/useReveal'
+import { useTranslation } from '../i18n'
 import './Contact.css'
 
 const BASE = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000'
@@ -66,6 +67,7 @@ function ContactMarquee({ items }) {
 }
 
 function SuccessModal({ open, onClose }) {
+  const { t } = useTranslation()
   useEffect(() => {
     document.body.style.overflow = open ? 'hidden' : ''
     const onEsc = (e) => { if (e.key === 'Escape') onClose() }
@@ -79,10 +81,10 @@ function SuccessModal({ open, onClose }) {
   if (!open) return null
 
   return (
-    <div className="ct-modal" role="dialog" aria-modal="true" aria-label="Inquiry submitted">
+    <div className="ct-modal" role="dialog" aria-modal="true" aria-label={t('contact.form.success', 'Inquiry submitted')}>
       <div className="ct-modal-backdrop" onClick={onClose} aria-hidden="true" />
       <div className="ct-modal-card">
-        <button className="ct-modal-close" type="button" onClick={onClose} aria-label="Close">
+        <button className="ct-modal-close" type="button" onClick={onClose} aria-label={t('common.close', 'Close')}>
           <span className="material-icons" aria-hidden="true">close</span>
         </button>
         <div className="ct-modal-brand">
@@ -92,13 +94,12 @@ function SuccessModal({ open, onClose }) {
         <span className="ct-modal-check">
           <span className="material-icons" aria-hidden="true">task_alt</span>
         </span>
-        <h3 className="ct-modal-title">Inquiry Submitted!</h3>
+        <h3 className="ct-modal-title">{t('contact.form.success', 'Inquiry Submitted!')}</h3>
         <p className="ct-modal-text">
-          Thanks for reaching out. Our enrollment coordinator will contact you shortly with
-          available test dates and package pricing. A confirmation has been sent to your email.
+          {t('contact.form.successDetail', 'Thanks for reaching out. Our enrollment coordinator will contact you shortly with available test dates and package pricing. A confirmation has been sent to your email.')}
         </p>
         <button className="ct-modal-cta" type="button" onClick={onClose}>
-          Back to Page <span className="material-icons" aria-hidden="true">arrow_forward</span>
+          {t('contact.form.back', 'Back to Page')} <span className="material-icons" aria-hidden="true">arrow_forward</span>
         </button>
       </div>
     </div>
@@ -119,6 +120,7 @@ function FaqItem({ item, index, open, onToggle }) {
 }
 
 export default function Contact() {
+  const { t } = useTranslation()
   const [data, setData] = useState(null)
   const [openFaq, setOpenFaq] = useState(0)
   const [form, setForm] = useState({
@@ -151,6 +153,9 @@ export default function Contact() {
 
   const hero = data?.hero ?? FALLBACK.hero
   const formSec = data?.form ?? FALLBACK.form
+  const heroTitle = hero.title || t('contact.heroTitle', FALLBACK.hero.title)
+  const formTitle = formSec.title || t('contact.formTitle', FALLBACK.form.title)
+  const formPrivacy = formSec.privacy || t('contact.form.privacy', FALLBACK.form.privacy)
   const campus = data?.campus
   const desk = data?.desk ?? FALLBACK.desk
   const areas = data?.service_areas ?? FALLBACK.service_areas
@@ -174,7 +179,7 @@ export default function Contact() {
     e.preventDefault()
     setError('')
     if (!form.name.trim() || !form.email.trim() || !form.phone.trim() || !form.program.trim()) {
-      setError('Please complete your full name, email, phone number and program of interest.')
+      setError(t('contact.form.errorRequired', 'Please complete your full name, email, phone number and program of interest.'))
       return
     }
     setSending(true)
@@ -189,7 +194,7 @@ export default function Contact() {
       setForm({ name: '', email: '', phone: '', program: '', contact_method: 'call', message: '', has_learner_permit: false })
       setModalOpen(true)
     } catch (err) {
-      setError(err.message || 'Could not send your inquiry. Please try again.')
+      setError(err.message || t('contact.form.errorGeneric', 'Could not send your inquiry. Please try again.'))
     } finally {
       setSending(false)
     }
@@ -204,15 +209,15 @@ export default function Contact() {
         <span className="ct-hero-orb ct-hero-orb--a" aria-hidden="true" />
         <span className="ct-hero-orb ct-hero-orb--b" aria-hidden="true" />
         <div className="contact-inner">
-          <p data-reveal="up" className="ct-hero-eyebrow"><span className="material-icons" aria-hidden="true">contact_support</span> Contact Us</p>
-          <h1 data-reveal="up" style={{ '--reveal-delay': '70ms' }} className="ct-hero-title">{hero.title}</h1>
+          <p data-reveal="up" className="ct-hero-eyebrow"><span className="material-icons" aria-hidden="true">contact_support</span> {t('contact.eyebrow', 'Contact Us')}</p>
+          <h1 data-reveal="up" style={{ '--reveal-delay': '70ms' }} className="ct-hero-title">{heroTitle}</h1>
           {hero.subtitle && <p data-reveal="up" style={{ '--reveal-delay': '130ms' }} className="ct-hero-subtitle">{hero.subtitle}</p>}
           <div className="ct-hero-actions">
             <a data-reveal="up" style={{ '--reveal-delay': '190ms' }} className="ct-hero-btn ct-hero-btn--primary" href={`tel:${hero.call_btn_phone}`}>
-              <span className="material-icons" aria-hidden="true">phone_in_talk</span> {hero.call_btn_text}
+              <span className="material-icons" aria-hidden="true">phone_in_talk</span> {hero.call_btn_text || t('contact.heroCall', 'Call 1-800-DRIVE-JJ')}
             </a>
             <a data-reveal="up" style={{ '--reveal-delay': '250ms' }} className="ct-hero-btn ct-hero-btn--ghost" href="#inquiry-form">
-              <span className="material-icons" aria-hidden="true">edit_calendar</span> {hero.consult_btn_text}
+              <span className="material-icons" aria-hidden="true">edit_calendar</span> {hero.consult_btn_text || t('contact.heroConsult', 'Book Consultation')}
             </a>
           </div>
         </div>
@@ -247,21 +252,21 @@ export default function Contact() {
       <section className="ct-form-section" id="inquiry-form">
         <div className="contact-inner">
           <div data-reveal="zoom" className="ct-form-card">
-            <p className="ct-form-label">{formSec.label}</p>
-            <h2 className="ct-form-title">{formSec.title}</h2>
+            <p className="ct-form-label">{formSec.label || t('contact.formLabel', 'INSTANT RESPONSE INTAKE')}</p>
+            <h2 className="ct-form-title">{formTitle}</h2>
             {formSec.description && <p className="ct-form-desc">{formSec.description}</p>}
 
             <form className="ct-form" onSubmit={onSubmit} noValidate>
               <div className="ct-field-row">
                 <label className="ct-field">
-                  <span className="ct-field-label">Full Legal Name *</span>
+                  <span className="ct-field-label">{t('contact.form.name', 'Full name')} *</span>
                   <div className="ct-input">
                     <span className="material-icons" aria-hidden="true">person</span>
-                    <input type="text" value={form.name} onChange={update('name')} placeholder="e.g. Jane Doe" required />
+                    <input type="text" value={form.name} onChange={update('name')} placeholder={t('contact.form.namePlaceholder', 'e.g. Jane Doe')} required />
                   </div>
                 </label>
                 <label className="ct-field">
-                  <span className="ct-field-label">Email Address *</span>
+                  <span className="ct-field-label">{t('contact.form.email', 'Email')} *</span>
                   <div className="ct-input">
                     <span className="material-icons" aria-hidden="true">mail</span>
                     <input type="email" value={form.email} onChange={update('email')} placeholder="you@example.com" required />
@@ -271,18 +276,18 @@ export default function Contact() {
 
               <div className="ct-field-row">
                 <label className="ct-field">
-                  <span className="ct-field-label">Contact Phone Number *</span>
+                  <span className="ct-field-label">{t('contact.form.phone', 'Phone')} *</span>
                   <div className="ct-input">
                     <span className="material-icons" aria-hidden="true">call</span>
                     <input type="tel" value={form.phone} onChange={update('phone')} placeholder="(718) 555-0000" required />
                   </div>
                 </label>
                 <label className="ct-field">
-                  <span className="ct-field-label">Program of Interest *</span>
+                  <span className="ct-field-label">{t('contact.form.program', 'Program of interest')} *</span>
                   <div className="ct-input ct-input--select">
                     <span className="material-icons" aria-hidden="true">menu_book</span>
                     <select value={form.program} onChange={update('program')} required>
-                      <option value="" disabled>Select a program…</option>
+                      <option value="" disabled>{t('contact.form.programPlaceholder', 'Select a program…')}</option>
                       {formSec.program_options.map((p) => <option key={p} value={p}>{p}</option>)}
                     </select>
                     <span className="material-icons ct-select-arrow" aria-hidden="true">expand_more</span>
@@ -291,7 +296,7 @@ export default function Contact() {
               </div>
 
               <div className="ct-field">
-                <span className="ct-field-label">Preferred Contact Method</span>
+                <span className="ct-field-label">{t('contact.form.contactMethod', 'Preferred Contact Method')}</span>
                 <div className="ct-methods">
                   {CONTACT_METHODS.map((m) => (
                     <button
@@ -301,32 +306,32 @@ export default function Contact() {
                       onClick={() => setForm((f) => ({ ...f, contact_method: m.value }))}
                       aria-pressed={form.contact_method === m.value}
                     >
-                      <span className="material-icons" aria-hidden="true">{m.icon}</span> {m.label}
+                      <span className="material-icons" aria-hidden="true">{m.icon}</span> {t(`contact.method.${m.value}`, m.label)}
                     </button>
                   ))}
                 </div>
               </div>
 
               <label className="ct-field">
-                <span className="ct-field-label">Message / Additional Notes</span>
+                <span className="ct-field-label">{t('contact.form.message', 'Message')}</span>
                 <div className="ct-input ct-input--area">
-                  <textarea rows="4" value={form.message} onChange={update('message')} placeholder="Tell us about your experience, preferred times, or questions…" />
+                  <textarea rows="4" value={form.message} onChange={update('message')} placeholder={t('contact.form.messagePlaceholder', 'Tell us about your experience, preferred times, or questions…')} />
                 </div>
               </label>
 
               <label className="ct-check">
                 <input type="checkbox" checked={form.has_learner_permit} onChange={update('has_learner_permit')} />
                 <span className="ct-check-box"><span className="material-icons" aria-hidden="true">check</span></span>
-                <span>I have an active learner permit (NYS DMV Photo Permit or official out-of-state transfer document).</span>
+                <span>{t('contact.form.learnerPermit', 'I have an active learner permit (NYS DMV Photo Permit or official out-of-state transfer document).')}</span>
               </label>
 
               {error && <p className="ct-form-error" role="alert">{error}</p>}
 
               <button className="ct-submit" type="submit" disabled={sending}>
-                {sending ? 'Sending…' : 'Submit Inquiry & Request Callback'}
+                {sending ? t('contact.form.sending', 'Sending…') : t('contact.form.submit', 'Send Inquiry')}
                 {!sending && <span className="material-icons" aria-hidden="true">arrow_forward</span>}
               </button>
-              {formSec.privacy && <p className="ct-form-privacy">{formSec.privacy}</p>}
+              {formPrivacy && <p className="ct-form-privacy">{formPrivacy}</p>}
             </form>
           </div>
         </div>

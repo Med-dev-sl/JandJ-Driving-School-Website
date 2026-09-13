@@ -6,6 +6,7 @@ import './index.css'
 import { initTheme } from './theme.js'
 import { initTextScale } from './accessibility.js'
 import App from './App.jsx'
+import { LanguageProvider } from './i18n.jsx'
 
 initTheme()
 initTextScale()
@@ -13,7 +14,9 @@ initTextScale()
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <BrowserRouter>
-      <App />
+      <LanguageProvider>
+        <App />
+      </LanguageProvider>
     </BrowserRouter>
   </StrictMode>,
 )

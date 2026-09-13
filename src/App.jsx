@@ -14,6 +14,7 @@ import SiteFooter from './components/SiteFooter'
 import ChatBot from './components/ChatBot'
 import ThemeToggle from './components/ThemeToggle'
 import TextSize from './components/TextSize'
+import RegistrationPage from './components/RegistrationPage'
 import './styles/dark.css'
 import './styles/textsize.css'
 
@@ -28,6 +29,7 @@ function App() {
           <Route path="/programs" element={<Programs />} />
           <Route path="/contact" element={<Contact />} />
           <Route path="/gallery" element={<Gallery />} />
+          <Route path="/register" element={<RegistrationPage />} />
         </Routes>
       </main>
       <SiteFooter />

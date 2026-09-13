@@ -395,6 +395,118 @@ def footer_api(request):
     return _add_cors(resp, request)
 
 @require_GET
+def languages_api(request):
+    from .models import Language
+    langs = Language.objects.filter(is_active=True).order_by('order', 'name')
+    default = langs.filter(is_default=True).first() or langs.first()
+    data = {
+        'default': default.code if default else 'en',
+        'languages': [
+            {'code': l.code, 'name': l.name, 'native_name': l.native_name, 'flag': l.flag, 'direction': l.direction, 'is_default': l.is_default}
+            for l in langs
+        ],
+    }
+    resp = JsonResponse(data)
+    return _add_cors(resp, request)
+
+
+@require_GET
+def translations_api(request):
+    from .models import Language, Translation
+    lang = (request.GET.get('lang') or request.GET.get('code') or 'en').strip().lower()
+    # support ?lang=fr or path param via query
+    language = Language.objects.filter(code=lang, is_active=True).first()
+    if not language:
+        language = Language.objects.filter(is_default=True).first() or Language.objects.filter(is_active=True).first()
+    if not language:
+        resp = JsonResponse({'lang': lang, 'translations': {}})
+        return _add_cors(resp, request)
+    # Build nested dict namespace.key -> value, with fallback to default language
+    default_lang = Language.objects.filter(is_default=True).first()
+    translations = Translation.objects.filter(language=language)
+    if default_lang and language.code != default_lang.code:
+        # Fill missing keys from default
+        existing_keys = {(t.namespace, t.key) for t in translations}
+        fallback = Translation.objects.filter(language=default_lang).exclude(
+            namespace__in=[], key__in=[]
+        )
+        # simpler: query default and merge
+        fallback_map = {(t.namespace, t.key): t.value for t in Translation.objects.filter(language=default_lang)}
+        trans_map = {(t.namespace, t.key): t.value for t in translations}
+        merged = {**fallback_map, **trans_map}
+    else:
+        merged = {(t.namespace, t.key): t.value for t in translations}
+    # Nest by namespace
+    nested = {}
+    for (ns, key), val in merged.items():
+        nested.setdefault(ns, {})[key] = val
+    resp = JsonResponse({'lang': language.code, 'direction': language.direction, 'translations': nested, 'flat': {f"{ns}.{k}": v for (ns, k), v in merged.items()}})
+    return _add_cors(resp, request)
+
+
+@require_GET
+def countries_api(request):
+    from config.models import Country
+    qs = Country.objects.filter(is_active=True).order_by('name')
+    data = [{'name': c.name, 'iso2': c.iso2, 'flag': c.flag, 'calling_code': c.calling_code, 'national_digits': c.national_digits} for c in qs]
+    resp = JsonResponse({'countries': data})
+    return _add_cors(resp, request)
+
+
+@require_GET
+def regions_api(request):
+    from config.models import Region
+    country = (request.GET.get('country') or '').strip()
+    qs = Region.objects.filter(is_active=True).select_related('country')
+    if country:
+        qs = qs.filter(country__name=country)
+    qs = qs.order_by('country__name', 'name')
+    data = [{'country': r.country.name, 'name': r.name} for r in qs]
+    resp = JsonResponse({'regions': data})
+    return _add_cors(resp, request)
+
+
+@require_GET
+def cities_api(request):
+    from config.models import City
+    country = (request.GET.get('country') or '').strip()
+    region = (request.GET.get('region') or '').strip()
+    qs = City.objects.filter(is_active=True).select_related('country', 'region')
+    if country:
+        qs = qs.filter(country__name=country)
+    if region:
+        qs = qs.filter(region__name=region)
+    qs = qs.order_by('country__name', 'region__name', 'name')
+    data = [{'country': c.country.name, 'region': c.region.name, 'name': c.name} for c in qs]
+    resp = JsonResponse({'cities': data})
+    return _add_cors(resp, request)
+
+
+@csrf_exempt
+def public_registration_api(request):
+    if request.method == 'OPTIONS':
+        resp = JsonResponse({})
+        return _add_cors(resp, request)
+    if request.method != 'POST':
+        resp = JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405)
+        return _add_cors(resp, request)
+    from config.forms import StudentApplicationForm
+    from django.utils import timezone
+    form = StudentApplicationForm(request.POST, request.FILES)
+    if form.is_valid():
+        app = form.save(commit=False)
+        app.status = 'submitted'
+        app.submitted_at = timezone.now()
+        app.save()
+        resp = JsonResponse({'ok': True, 'id': app.pk, 'application_number': app.application_number, 'applicant': f"{app.surname}, {app.other_names}"})
+        return _add_cors(resp, request)
+    # Build errors dict matching admin AJAX shape
+    errors = {name: [str(e) for e in errs] for name, errs in form.errors.items()}
+    resp = JsonResponse({'ok': False, 'errors': errors, 'non_field': [str(e) for e in form.non_field_errors()]}, status=400)
+    return _add_cors(resp, request)
+
+
+@require_GET
 def testimonials_api(request):
     sec = TestimonialSection.objects.filter(is_active=True).order_by('-updated_at').first()
     section = TestimonialSection.objects.order_by('-updated_at').first()

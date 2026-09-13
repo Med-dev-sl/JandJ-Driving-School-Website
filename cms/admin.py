@@ -4,7 +4,7 @@ from django.utils import timezone
 from .models import (HomeBanner, HomeMission, TestimonialSection, Testimonial, AboutPage, AboutPillar, AboutMentor,
                      Course, ContactInfo, ContactPage, ContactCard, Faq, ContactInquiry,
                      Instructor, InstructorGallery, Statistic, ProgramHero, WhyChooseReason,
-                     SiteFooter, FooterLink, FooterSocial, GalleryHero, GalleryItem)
+                     SiteFooter, FooterLink, FooterSocial, GalleryHero, GalleryItem, Language, Translation)
 
 class InstructorGalleryInline(admin.TabularInline):
     model = InstructorGallery
@@ -402,3 +402,36 @@ class GalleryItemAdmin(admin.ModelAdmin):
         if obj.is_video:
             return format_html('<span style="display:inline-block;background:#f99652;color:#fff;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;">VIDEO</span>')
         return format_html('<span style="color:#6b6573;font-weight:600;">Photo</span>')
+
+
+class TranslationInline(admin.TabularInline):
+    model = Translation
+    extra = 0
+    fields = ('namespace', 'key', 'value', 'is_auto')
+    ordering = ('namespace', 'key')
+
+
+@admin.register(Language)
+class LanguageAdmin(admin.ModelAdmin):
+    list_display = ('flag', 'code', 'name', 'native_name', 'direction', 'is_active', 'is_default', 'order', 'translations_count')
+    list_filter = ('is_active', 'is_default', 'direction')
+    search_fields = ('code', 'name', 'native_name')
+    list_editable = ('is_active', 'is_default', 'order')
+    inlines = [TranslationInline]
+    ordering = ('order', 'name')
+
+    @admin.display(description='Translations')
+    def translations_count(self, obj):
+        return obj.translations.count()
+
+
+@admin.register(Translation)
+class TranslationAdmin(admin.ModelAdmin):
+    list_display = ('key', 'namespace', 'language', 'value_preview', 'is_auto', 'updated_at')
+    list_filter = ('namespace', 'language', 'is_auto')
+    search_fields = ('key', 'value', 'namespace')
+    list_editable = ('is_auto',)
+
+    @admin.display(description='Value')
+    def value_preview(self, obj):
+        return (obj.value[:60] + '...') if len(obj.value) > 60 else obj.value

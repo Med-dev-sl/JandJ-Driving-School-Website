@@ -16,12 +16,12 @@
   let current = 1;
 
   const FIELD_STEP = {
-    surname: 1, other_names: 1, gender: 1, age: 1, date_of_birth: 1, nationality: 1,
+    surname: 1, other_names: 1, gender: 1, date_of_birth: 1, nationality: 1, birth_region: 1, birth_city: 1,
     marital_status: 1, address: 1, phone_numbers: 1, occupation: 1, passport_photo: 1,
     eye_problem: 2, mental_illness: 2, severe_illness: 2, temperament: 2, health_explanation: 2,
     invited_to_police: 2, arrested_by_police: 2, detained: 2, charged_with_offence: 2, jailed: 2,
     driven_before: 3, vehicle_class: 3, ready_to_start: 3, accepts_other_class: 3,
-    training_type: 3, training_duration: 3, award: 3, cost: 3, applicant_choice: 3,
+    training_type: 3, training_duration: 3, cost: 3, applicant_choice: 3,
   };
 
   const value = (name) => {
@@ -71,7 +71,8 @@
     const name = `${surname}, ${otherNames}`.replace(/^, $/, '');
     document.getElementById('review-name').textContent = name || 'Not entered yet';
     document.getElementById('review-contact').textContent = `${value('phone_numbers')}${value('occupation') ? ` • ${value('occupation')}` : ''}`.trim() || 'Contact details will appear here.';
-    document.getElementById('review-birth').textContent = `${value('date_of_birth') || 'Date not entered'}${value('nationality') ? ` • ${value('nationality')}` : ''}`;
+    const birthPart = [value('birth_region'), value('birth_city')].filter(Boolean).join(', ');
+    document.getElementById('review-birth').textContent = `${value('date_of_birth') || 'Date not entered'}${value('nationality') ? ` • ${value('nationality')}` : ''}${birthPart ? ` • Born: ${birthPart}` : ''}`;
     document.getElementById('review-address').textContent = value('address') || 'Not entered';
     document.getElementById('review-training').textContent = `${value('training_type') || 'Training not selected'}${value('training_duration') ? ` • ${value('training_duration')}` : ''}`;
     document.getElementById('review-photo-state').textContent = photo.src ? 'Uploaded ✓' : 'Not uploaded';
@@ -110,6 +111,23 @@
       showPhotoError('Upload the applicant\'s passport photo first to continue.');
       photoFrame.classList.add('error');
       photoInput.focus();
+    }
+    if (stepNumber === 1 && typeof currentCountry === 'function') {
+      const found = currentCountry();
+      const phoneEl = form.querySelector('[name="phone_numbers"]');
+      if (found && phoneEl && phoneEl.value.trim()) {
+        const digits = phoneEl.value.replace(/\D/g, '');
+        const cc = (found.calling_code || '').replace(/\D/g, '');
+        const local = digits.replace(new RegExp(`^${cc}`), '');
+        const ok = local.length === found.national_digits || digits.length === cc.length + found.national_digits;
+        if (!ok) {
+          valid = false;
+          phoneEl.setAttribute('aria-invalid', 'true');
+          phoneEl.classList.add('input-error');
+          showAlert(`Phone number for ${found.name} should have ${found.national_digits} local digits (${found.calling_code} + ${found.national_digits} digits).`);
+          phoneEl.focus();
+        }
+      }
     }
     return valid;
   }
@@ -207,17 +225,219 @@
   let letterhead = {};
   if (script) { try { letterhead = JSON.parse(script.textContent); } catch (e) { letterhead = {}; } }
 
+  // ---- Programs from the database: cascade duration + cost from the chosen program ----
+  const coursesScript = document.getElementById('courses-data');
+  let courses = [];
+  if (coursesScript) { try { courses = JSON.parse(coursesScript.textContent); } catch (e) { courses = []; } }
+  const trainingType = form.querySelector('[name="training_type"]');
+  const trainingDurationEl = form.querySelector('[name="training_duration"]');
+  const costSelect = form.querySelector('[name="cost"]');
+  const programLock = document.getElementById('program-lock');
+
+  function ensureOption(select, value, label) {
+    if (!select || !value) return;
+    if (![...select.options].some((o) => o.value === value)) {
+      const opt = document.createElement('option');
+      opt.value = value;
+      opt.textContent = label;
+      select.appendChild(opt);
+    }
+  }
+
+  function updateProgram() {
+    const choice = trainingType ? trainingType.value : '';
+    const found = courses.find((c) => c.title === choice);
+    if (found) {
+      if (trainingDurationEl) {
+        ensureOption(trainingDurationEl, found.duration, found.duration);
+        trainingDurationEl.value = found.duration;
+      }
+      if (costSelect) {
+        ensureOption(costSelect, found.price, `SLe ${found.price}`);
+        costSelect.value = found.price;
+      }
+    }
+    if (programLock) {
+      if (found) {
+        programLock.hidden = false;
+        programLock.innerHTML = `Selected program: <b>${esc(found.title)}</b> &middot; Duration <b>${esc(found.duration || '—')}</b> &middot; Cost <b>SLe ${esc(found.price)}</b>${found.tag ? ` &middot; <i>${esc(found.tag)}</i>` : ''}`;
+      } else {
+        programLock.hidden = true;
+      }
+    }
+  }
+  trainingType?.addEventListener('change', updateProgram);
+  updateProgram();
+
+  // ---- Countries from the database: cascade flag + calling code + digit count into phone ----
+  const countriesScript = document.getElementById('countries-data');
+  let countries = [];
+  if (countriesScript) { try { countries = JSON.parse(countriesScript.textContent); } catch (e) { countries = []; } }
+  const nationalitySelect = form.querySelector('[name="nationality"]');
+  const phoneInput = form.querySelector('[name="phone_numbers"]');
+  const countryFlag = document.getElementById('country-flag');
+  const phonePrefix = document.getElementById('phone-prefix');
+  const phoneHint = document.getElementById('phone-hint');
+
+  function currentCountry() {
+    const name = nationalitySelect ? nationalitySelect.value : '';
+    return countries.find((c) => c.name === name) || null;
+  }
+
+  function phoneDigits(value) {
+    return (value || '').replace(/\D/g, '');
+  }
+
+  function updatePhoneHint() {
+    if (!phoneHint) return;
+    const found = currentCountry();
+    const typed = phoneInput ? phoneDigits(phoneInput.value).length : 0;
+    if (!found) {
+      phoneHint.textContent = 'Select a nationality to load its calling code and expected digits.';
+      return;
+    }
+    const ccDigits = (found.calling_code || '').replace(/\D/g, '').length;
+    const expectedTotal = ccDigits + (found.national_digits || 0);
+    phoneHint.textContent = `${found.flag} ${found.calling_code} — enter ${found.national_digits} local digits (${expectedTotal} digits incl. country code)${typed ? ` · typed: ${typed}` : ''}.`;
+    if (phoneInput && typed && found.national_digits) {
+      const local = phoneDigits(phoneInput.value).replace(new RegExp(`^${(found.calling_code || '').replace(/\D/g, '')}`), '');
+      phoneHint.dataset.state = (local.length === found.national_digits || phoneDigits(phoneInput.value).length === expectedTotal) ? 'ok' : 'warn';
+    } else {
+      phoneHint.dataset.state = '';
+    }
+  }
+
+  function updateCountry() {
+    const found = currentCountry();
+    if (countryFlag) countryFlag.textContent = found ? found.flag : '🌍';
+    if (phonePrefix) {
+      if (found) {
+        phonePrefix.hidden = false;
+        phonePrefix.textContent = found.calling_code;
+      } else {
+        phonePrefix.hidden = true;
+        phonePrefix.textContent = '';
+      }
+    }
+    if (phoneInput) {
+      phoneInput.dataset.callingCode = found ? found.calling_code : '';
+      phoneInput.dataset.nationalDigits = found ? String(found.national_digits || '') : '';
+      if (found && !phoneInput.value) {
+        phoneInput.placeholder = `e.g. ${found.calling_code.replace('+', '')} ${'0'.repeat(Math.min(found.national_digits || 8, 9))}`;
+      }
+    }
+    updatePhoneHint();
+    if (typeof updateReview === 'function' && current === panels.length) updateReview();
+  }
+  nationalitySelect?.addEventListener('change', updateCountry);
+  phoneInput?.addEventListener('input', updatePhoneHint);
+  updateCountry();
+
+  // ---- Birth place cascade: nationality -> region -> city ----
+  const regionsScript = document.getElementById('regions-data');
+  const citiesScript = document.getElementById('cities-data');
+  let regionsData = [];
+  let citiesData = [];
+  if (regionsScript) { try { regionsData = JSON.parse(regionsScript.textContent); } catch (e) { regionsData = []; } }
+  if (citiesScript) { try { citiesData = JSON.parse(citiesScript.textContent); } catch (e) { citiesData = []; } }
+  const birthRegionEl = form.querySelector('[name="birth_region"]');
+  const birthCityEl = form.querySelector('[name="birth_city"]');
+
+  function rebuildRegionOptions() {
+    if (!birthRegionEl) return;
+    const countryName = nationalitySelect ? nationalitySelect.value : '';
+    const filtered = regionsData.filter((r) => r.country === countryName);
+    const currentVal = birthRegionEl.value;
+    birthRegionEl.innerHTML = '';
+    const emptyOpt = document.createElement('option');
+    emptyOpt.value = '';
+    emptyOpt.textContent = '---------';
+    birthRegionEl.appendChild(emptyOpt);
+    filtered.forEach((r) => {
+      const opt = document.createElement('option');
+      opt.value = r.name;
+      opt.textContent = r.name;
+      birthRegionEl.appendChild(opt);
+    });
+    // Preserve previous value if still valid; otherwise clear
+    if (currentVal && filtered.some((r) => r.name === currentVal)) {
+      birthRegionEl.value = currentVal;
+    } else if (currentVal && !filtered.length) {
+      // No regions for country: keep custom value as option
+      const opt = document.createElement('option');
+      opt.value = currentVal;
+      opt.textContent = currentVal;
+      birthRegionEl.appendChild(opt);
+      birthRegionEl.value = currentVal;
+    } else {
+      birthRegionEl.value = '';
+    }
+  }
+
+  function rebuildCityOptions() {
+    if (!birthCityEl) return;
+    const countryName = nationalitySelect ? nationalitySelect.value : '';
+    const regionName = birthRegionEl ? birthRegionEl.value : '';
+    let filtered = citiesData.filter((ct) => ct.country === countryName);
+    if (regionName) filtered = filtered.filter((ct) => ct.region === regionName);
+    const currentVal = birthCityEl.value;
+    birthCityEl.innerHTML = '';
+    const emptyOpt = document.createElement('option');
+    emptyOpt.value = '';
+    emptyOpt.textContent = '---------';
+    birthCityEl.appendChild(emptyOpt);
+    filtered.forEach((ct) => {
+      const opt = document.createElement('option');
+      opt.value = ct.name;
+      opt.textContent = ct.name;
+      birthCityEl.appendChild(opt);
+    });
+    if (currentVal && filtered.some((ct) => ct.name === currentVal)) {
+      birthCityEl.value = currentVal;
+    } else if (currentVal && !filtered.length) {
+      const opt = document.createElement('option');
+      opt.value = currentVal;
+      opt.textContent = currentVal;
+      birthCityEl.appendChild(opt);
+      birthCityEl.value = currentVal;
+    } else {
+      // Clear city if region changed and old city invalid
+      if (currentVal && !filtered.some((ct) => ct.name === currentVal)) birthCityEl.value = '';
+    }
+  }
+
+  function updateBirthPlace() {
+    rebuildRegionOptions();
+    rebuildCityOptions();
+    if (typeof updateReview === 'function' && current === panels.length) updateReview();
+  }
+
+  // Wire nationality -> region cascade (extend existing updateCountry)
+  const prevUpdateCountry = updateCountry;
+  function wrappedUpdateCountry() {
+    prevUpdateCountry();
+    updateBirthPlace();
+  }
+  // Replace listener with wrapped version
+  if (nationalitySelect) {
+    nationalitySelect.removeEventListener('change', updateCountry);
+    nationalitySelect.addEventListener('change', wrappedUpdateCountry);
+  }
+  birthRegionEl?.addEventListener('change', rebuildCityOptions);
+  // Initial build (after countries loaded)
+  updateBirthPlace();
+
   const YESNO = ['eye_problem', 'mental_illness', 'severe_illness', 'invited_to_police', 'arrested_by_police', 'detained', 'charged_with_offence', 'jailed', 'driven_before', 'ready_to_start', 'accepts_other_class'];
   const LABELS = {
-    surname: 'Surname', other_names: 'Other names', gender: 'Gender', age: 'Age', date_of_birth: 'Date of birth',
-    nationality: 'Nationality', marital_status: 'Marital status', address: 'Residential address', phone_numbers: 'Phone numbers', occupation: 'Occupation',
+    surname: 'Surname', other_names: 'Other names', gender: 'Gender', date_of_birth: 'Date of birth',
+    nationality: 'Nationality', birth_region: 'Place of birth (Region)', birth_city: 'City of birth', marital_status: 'Marital status', address: 'Residential address', phone_numbers: 'Phone numbers', occupation: 'Occupation',
     eye_problem: 'Problems with eyesight', mental_illness: 'Mental illness', severe_illness: 'Severe physical illness',
     temperament: 'Temperament', health_explanation: 'Explanation',
     invited_to_police: 'Ever invited to a police station', arrested_by_police: 'Ever arrested by the police',
     detained: 'Ever detained', charged_with_offence: 'Ever charged with an offence', jailed: 'Ever imprisoned',
     driven_before: 'Has driven a vehicle before', vehicle_class: 'Vehicle class', ready_to_start: 'Ready to start classes now',
     accepts_other_class: 'Accepts other vehicle classes', training_type: 'Training type', training_duration: 'Duration',
-    award: 'Award / certificate', cost: 'Cost (SLe)', applicant_choice: "Applicant's choice",
+    cost: 'Cost (SLe)', applicant_choice: "Applicant's choice",
   };
 
   function item(name, full) {
@@ -239,8 +459,8 @@
       <p class="doc-ref"><b>Reference:</b> New application</p>
       <div class="doc-h2">Section 1 — Applicant's Personal Data</div>
       <div class="doc-grid">
-        ${item('surname')}${item('other_names')}${item('gender')}${item('age')}
-        ${item('date_of_birth')}${item('nationality')}${item('marital_status')}${item('phone_numbers')}
+        ${item('surname')}${item('other_names')}${item('gender')}
+        ${item('date_of_birth')}${item('nationality')}${item('birth_region')}${item('birth_city')}${item('marital_status')}${item('phone_numbers')}
         ${item('occupation')}${item('address', true)}
       </div>
       <div class="doc-h2">Section 2 — Health Declaration</div>
@@ -258,7 +478,7 @@
       </div>
       <div class="doc-h2">Section 5 — Training Details</div>
       <div class="doc-grid">
-        ${item('training_type')}${item('training_duration')}${item('award')}${item('cost')}${item('applicant_choice')}
+        ${item('training_type')}${item('training_duration')}${item('cost')}${item('applicant_choice')}
       </div>
       <div class="doc-notice">Draft preview — submit the application to generate an official, numbered document with the current letterhead.</div>
       <div class="doc-sign"><div><div class="doc-sign-line"></div><div class="doc-sign-label">Applicant's signature</div></div><div><div class="doc-sign-line"></div><div class="doc-sign-label">Authorised registrar</div></div></div>

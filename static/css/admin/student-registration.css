@@ -72,3 +72,15 @@
 .photo-hero-info input[type=file]{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .photo-hero-info input[type=file]:focus-visible ~ .photo-error{outline-offset:2px}
 @media (max-width:720px){.photo-hero{flex-direction:column;align-items:stretch}.photo-frame{width:130px;height:163px;margin:0 auto}}
+
+.registration-shell [hidden]{display:none !important}
+.country-pick{display:flex;align-items:center;gap:8px}
+.country-flag{font-size:22px;line-height:1;flex:none}
+.country-pick select{flex:1;min-width:0}
+.phone-pick{display:flex;align-items:center;gap:8px}
+.phone-prefix{flex:none;background:#f3ece4;border:1px solid #d9c7b4;color:#5a4636;font-weight:700;font-size:13px;padding:9px 10px;border-radius:8px;white-space:nowrap}
+.phone-pick input{flex:1;min-width:0}
+.phone-hint{display:block;margin-top:6px;font-size:12px;color:#8a7a68}
+.phone-hint[data-state="ok"]{color:#0f5132;font-weight:600}
+.phone-hint[data-state="warn"]{color:#b32222;font-weight:600}
+.field-hint{display:block;margin-top:6px;font-size:12px;color:#8a7a68}

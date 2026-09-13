@@ -523,3 +523,41 @@ class GalleryItem(models.Model):
 
     def __str__(self):
         return self.title
+
+
+# ── Internationalization ────────────────────────────────────────────────
+class Language(models.Model):
+    code = models.CharField(max_length=10, primary_key=True, help_text="BCP-47 code, e.g. en, fr, ar, zh")
+    name = models.CharField(max_length=80, help_text="English name")
+    native_name = models.CharField(max_length=80, help_text="Native name, e.g. Français")
+    flag = models.CharField(max_length=10, blank=True, help_text="Emoji flag, e.g. 🇬🇧")
+    is_active = models.BooleanField(default=True)
+    is_default = models.BooleanField(default=False, help_text="Fallback language")
+    direction = models.CharField(max_length=3, choices=[('ltr', 'LTR'), ('rtl', 'RTL')], default='ltr')
+    order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ['order', 'name']
+        verbose_name = "Language"
+        verbose_name_plural = "Languages"
+
+    def __str__(self):
+        return f"{self.flag} {self.name} ({self.code})"
+
+
+class Translation(models.Model):
+    language = models.ForeignKey(Language, on_delete=models.CASCADE, related_name='translations')
+    namespace = models.CharField(max_length=40, default='common', help_text="Group, e.g. header, hero, footer")
+    key = models.CharField(max_length=120, help_text="Dot key, e.g. nav.about")
+    value = models.TextField()
+    is_auto = models.BooleanField(default=False, help_text="Auto-translated placeholder")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = [('language', 'namespace', 'key')]
+        ordering = ['language__order', 'namespace', 'key']
+        verbose_name = "Translation"
+        verbose_name_plural = "Translations"
+
+    def __str__(self):
+        return f"[{self.language.code}] {self.namespace}.{self.key}"

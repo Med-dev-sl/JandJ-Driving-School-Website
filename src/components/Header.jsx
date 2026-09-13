@@ -1,18 +1,21 @@
 import { useState, useEffect, useRef } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import logo from '../assets/logo.jpeg'
+import { useTranslation } from '../i18n'
+import LanguageSwitcher from './LanguageSwitcher'
 import './Header.css'
 
-const navigationItems = [
-  { label: 'About', href: '/about', icon: 'info' },
-  { label: 'Programs', href: '/programs', icon: 'menu_book' },
-  { label: 'Gallery', href: '/gallery', icon: 'photo_library' },
-  { label: 'Contact', href: '/contact', icon: 'contact_mail' },
-]
-
 function Header() {
+  const { t } = useTranslation()
   const [menuOpen, setMenuOpen] = useState(false)
   const headerRef = useRef(null)
+
+  const navigationItems = [
+    { label: t('header.nav.about', 'About'), href: '/about', icon: 'info' },
+    { label: t('header.nav.programs', 'Programs'), href: '/programs', icon: 'menu_book' },
+    { label: t('header.nav.gallery', 'Gallery'), href: '/gallery', icon: 'photo_library' },
+    { label: t('header.nav.contact', 'Contact'), href: '/contact', icon: 'contact_mail' },
+  ]
 
   useEffect(()=>{
     const onClickOutside = (e)=>{
@@ -66,16 +69,17 @@ function Header() {
               {item.label}
             </NavLink>
           ))}
-          <a className="header-login" href="/login/" onClick={() => setMenuOpen(false)}><span className="material-icons" aria-hidden="true">login</span> Login</a>
+          <a className="header-login" href="/login/" onClick={() => setMenuOpen(false)}><span className="material-icons" aria-hidden="true">login</span> {t('header.nav.login', 'Login')}</a>
         </nav>
 
         <div className="header-actions">
+          <LanguageSwitcher />
           <button
             className="menu-toggle modern"
             type="button"
             aria-expanded={menuOpen}
             aria-controls="main-navigation"
-            aria-label="Toggle menu"
+            aria-label={t('header.menu.open', 'Toggle menu')}
             onClick={(e) => { e.stopPropagation(); setMenuOpen((isOpen) => !isOpen)}}
           >
             <span className="material-icons menu-icon-modern" aria-hidden="true">{menuOpen ? 'close' : 'menu'}</span>

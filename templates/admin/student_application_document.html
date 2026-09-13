@@ -50,10 +50,12 @@
     <div class="item"><span class="label">Surname</span><span class="value">{{ application.surname }}</span></div>
     <div class="item"><span class="label">Other names</span><span class="value">{{ application.other_names }}</span></div>
     <div class="item"><span class="label">Gender</span><span class="value">{{ application.get_gender_display }}</span></div>
-    <div class="item"><span class="label">Date of birth</span><span class="value">{{ application.date_of_birth }} (age {{ application.age }})</span></div>
-    <div class="item"><span class="label">Nationality</span><span class="value">{{ application.nationality }}</span></div>
+    <div class="item"><span class="label">Date of birth</span><span class="value">{{ application.date_of_birth }}</span></div>
+    <div class="item"><span class="label">Nationality</span><span class="value">{% if country %}{{ country.flag }} {% endif %}{{ application.nationality }}{% if country %} ({{ country.calling_code }}){% endif %}</span></div>
+    <div class="item"><span class="label">Place of birth (Region)</span><span class="value{% if not application.birth_region %} no{% endif %}">{{ application.birth_region|default:'—' }}</span></div>
+    <div class="item"><span class="label">City of birth</span><span class="value{% if not application.birth_city %} no{% endif %}">{{ application.birth_city|default:'—' }}</span></div>
     <div class="item"><span class="label">Marital status</span><span class="value{% if not application.marital_status %} no{% endif %}">{{ application.marital_status|default:'—' }}</span></div>
-    <div class="item"><span class="label">Phone number(s)</span><span class="value">{{ application.phone_numbers }}</span></div>
+    <div class="item"><span class="label">Phone number(s)</span><span class="value">{% if country %}{{ country.calling_code }} {% endif %}{{ application.phone_numbers }}</span></div>
     <div class="item"><span class="label">Occupation</span><span class="value{% if not application.occupation %} no{% endif %}">{{ application.occupation|default:'—' }}</span></div>
     <div class="item" style="grid-column:1 / -1;"><span class="label">Residential address</span><span class="value">{{ application.address }}</span></div>
   </div>
@@ -88,7 +90,6 @@
   <div class="grid">
     <div class="item"><span class="label">Training type</span><span class="value">{{ application.training_type }}</span></div>
     <div class="item"><span class="label">Duration</span><span class="value">{{ application.training_duration }}</span></div>
-    <div class="item"><span class="label">Award / certificate</span><span class="value{% if not application.award %} no{% endif %}">{{ application.award|default:'—' }}</span></div>
     <div class="item"><span class="label">Cost (SLe)</span><span class="value{% if application.cost is None %} no{% endif %}">{% if application.cost is None %}—{% else %}{{ application.cost }}{% endif %}</span></div>
     <div class="item"><span class="label">Applicant's choice</span><span class="value{% if not application.applicant_choice %} no{% endif %}">{{ application.applicant_choice|default:'—' }}</span></div>
   </div>

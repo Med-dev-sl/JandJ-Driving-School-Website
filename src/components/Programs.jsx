@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import useReveal from '../hooks/useReveal'
+import { useTranslation } from '../i18n'
 import './Programs.css'
 
 const FALLBACK = {
@@ -15,6 +17,8 @@ const FALLBACK = {
 }
 
 export default function Programs(){
+  const { t } = useTranslation()
+  const navigate = useNavigate()
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
 
@@ -30,7 +34,7 @@ export default function Programs(){
   useReveal([data])
 
   if(loading) return (
-    <section className="programs" aria-busy="true" aria-label="Loading programs">
+    <section className="programs" aria-busy="true" aria-label={t('common.loading', 'Loading')}>
       <div className="programs-inner">
         <div className="skeleton skeleton-hero" aria-hidden="true">
           <div className="skeleton-line skeleton-line--eyebrow" />
@@ -54,8 +58,15 @@ export default function Programs(){
   )
 
   const hero = data?.hero ?? FALLBACK.hero
+  const heroTitle = hero.title || t('programs.heroTitle', FALLBACK.hero.title)
+  const heroDescription = hero.description || t('programs.heroDescription', FALLBACK.hero.description)
+  const whyTitle = hero.why_title || t('programs.whyTitle', FALLBACK.hero.why_title)
   const reasons = data?.reasons ?? FALLBACK.reasons
   const programs = data?.programs ?? FALLBACK.programs
+
+  const handleEnroll = (programTitle) => {
+    navigate(`/register?program=${encodeURIComponent(programTitle)}`)
+  }
 
   return (
     <>
@@ -65,19 +76,19 @@ export default function Programs(){
         <span className="programs-hero-orb programs-hero-orb--a" aria-hidden="true" />
         <span className="programs-hero-orb programs-hero-orb--b" aria-hidden="true" />
         <div className="programs-inner">
-          <p data-reveal="up" className="programs-eyebrow"><span className="material-icons" aria-hidden="true">menu_book</span> Courses &amp; Pricing</p>
-          <h1 data-reveal="up" style={{'--reveal-delay':'60ms'}} className="programs-hero-title">{hero.title}</h1>
-          {hero.description && <p data-reveal="up" style={{'--reveal-delay':'120ms'}} className="programs-hero-subtitle">{hero.description}</p>}
+          <p data-reveal="up" className="programs-eyebrow"><span className="material-icons" aria-hidden="true">menu_book</span> {t('programs.eyebrow', 'Courses & Pricing')}</p>
+          <h1 data-reveal="up" style={{'--reveal-delay':'60ms'}} className="programs-hero-title">{heroTitle}</h1>
+          {heroDescription && <p data-reveal="up" style={{'--reveal-delay':'120ms'}} className="programs-hero-subtitle">{heroDescription}</p>}
         </div>
-        <div data-reveal="up" className="programs-scroll-cue" aria-hidden="true"><span className="material-icons">expand_more</span> Scroll</div>
+        <div data-reveal="up" className="programs-scroll-cue" aria-hidden="true"><span className="material-icons">expand_more</span> {t('common.scroll', 'Scroll')}</div>
       </section>
 
       {reasons.length > 0 && (
         <section className="why-choose">
           <div className="programs-inner">
             <div className="why-choose-head">
-              <p data-reveal="up" className="why-choose-eyebrow"><span className="material-icons" aria-hidden="true">stars</span> The J&amp;J Advantage</p>
-              <h2 data-reveal="up" style={{'--reveal-delay':'60ms'}} className="why-choose-title">{hero.why_title || 'Why Choose Us'}</h2>
+              <p data-reveal="up" className="why-choose-eyebrow"><span className="material-icons" aria-hidden="true">stars</span> {t('programs.whyEyebrow', 'The J&J Advantage')}</p>
+              <h2 data-reveal="up" style={{'--reveal-delay':'60ms'}} className="why-choose-title">{whyTitle}</h2>
               {hero.why_description && <p data-reveal="up" style={{'--reveal-delay':'120ms'}} className="why-choose-desc">{hero.why_description}</p>}
             </div>
             <div className="why-choose-grid">
@@ -98,7 +109,7 @@ export default function Programs(){
       <section id="programs" className="programs">
         <div className="programs-inner">
           {programs.length === 0 ? (
-            <p className="programs-empty">Programs are being prepared. Check back soon.</p>
+            <p className="programs-empty">{t('programs.empty', 'Programs are being prepared. Check back soon.')}</p>
           ) : (
             <div className="programs-grid">
               {programs.map((p, i)=>(
@@ -113,10 +124,10 @@ export default function Programs(){
                     <h3 className="program-card-title">{p.title}</h3>
                     <p className="program-card-desc">{p.short_description || p.description}</p>
                     <div className="program-card-meta">
-                      {p.duration && <span className="program-meta-item"><span className="material-icons" aria-hidden="true">schedule</span>{p.duration}</span>}
-                      <span className="program-meta-item"><span className="material-icons" aria-hidden="true">sell</span>{p.price === '0.00' ? 'Free' : `${p.currency === 'SLe' ? 'SLe' : '$'}${p.price}`}</span>
+                      {p.duration && <span className="program-meta-item"><span className="material-icons" aria-hidden="true">schedule</span>{p.duration || t('programs.duration', 'Duration')}</span>}
+                      <span className="program-meta-item"><span className="material-icons" aria-hidden="true">sell</span>{p.price === '0.00' ? t('programs.free', 'Free') : `${p.currency === 'SLe' ? t('programs.priceSuffix', 'SLe') : '$'}${p.price}`}</span>
                     </div>
-                    <a className="program-card-cta" href="#book-lesson">Enroll Now <span aria-hidden="true">→</span></a>
+                    <button className="program-card-cta" onClick={() => handleEnroll(p.title)}>{t('programs.enroll', 'Enroll Now')} <span aria-hidden="true">→</span></button>
                   </div>
                 </article>
               ))}

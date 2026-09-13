@@ -13,6 +13,10 @@
   </div>
 
   {{ letterhead_data|json_script:"letterhead-data" }}
+  {{ courses_data|json_script:"courses-data" }}
+  {{ countries_data|json_script:"countries-data" }}
+  {{ regions_data|json_script:"regions-data" }}
+  {{ cities_data|json_script:"cities-data" }}
 
   <div class="form-alert" id="form-alert" role="alert" hidden></div>
   {% if form.non_field_errors %}<div class="form-alert" role="alert">{{ form.non_field_errors }}</div>{% endif %}
@@ -50,7 +54,11 @@
 
       <div class="section-heading sub-heading"><span class="section-number">02</span><div><h3>Applicant's personal data</h3><p>Use the applicant's official identification details.</p></div></div>
       <div class="form-grid">
-        {% for field in form %}{% if field.name == 'surname' or field.name == 'other_names' or field.name == 'gender' or field.name == 'age' or field.name == 'date_of_birth' or field.name == 'nationality' or field.name == 'marital_status' or field.name == 'address' or field.name == 'phone_numbers' or field.name == 'occupation' %}<div class="field {% if field.name == 'address' %}span-2{% endif %}"><label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<em>*</em>{% endif %}</label>{{ field }}{% if field.errors %}<small class="field-error">{{ field.errors|striptags }}</small>{% endif %}</div>{% endif %}{% endfor %}
+        {% for field in form %}{% if field.name == 'surname' or field.name == 'other_names' or field.name == 'gender' or field.name == 'date_of_birth' or field.name == 'marital_status' or field.name == 'address' or field.name == 'occupation' %}<div class="field {% if field.name == 'address' %}span-2{% endif %}"><label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<em>*</em>{% endif %}</label>{{ field }}{% if field.errors %}<small class="field-error">{{ field.errors|striptags }}</small>{% endif %}</div>{% endif %}{% endfor %}
+        <div class="field"><label for="{{ form.nationality.id_for_label }}">{{ form.nationality.label }}{% if form.nationality.field.required %}<em>*</em>{% endif %}</label><div class="country-pick"><span class="country-flag" id="country-flag" aria-hidden="true">🌍</span>{{ form.nationality }}</div>{% if form.nationality.errors %}<small class="field-error">{{ form.nationality.errors|striptags }}</small>{% endif %}</div>
+        <div class="field"><label for="{{ form.birth_region.id_for_label }}">{{ form.birth_region.label }}{% if form.birth_region.field.required %}<em>*</em>{% endif %}</label>{{ form.birth_region }}{% if form.birth_region.errors %}<small class="field-error">{{ form.birth_region.errors|striptags }}</small>{% endif %}<small class="field-hint">Region auto-loads from the selected nationality.</small></div>
+        <div class="field"><label for="{{ form.birth_city.id_for_label }}">{{ form.birth_city.label }}{% if form.birth_city.field.required %}<em>*</em>{% endif %}</label>{{ form.birth_city }}{% if form.birth_city.errors %}<small class="field-error">{{ form.birth_city.errors|striptags }}</small>{% endif %}<small class="field-hint">City auto-loads from the selected region.</small></div>
+        <div class="field"><label for="{{ form.phone_numbers.id_for_label }}">{{ form.phone_numbers.label }}{% if form.phone_numbers.field.required %}<em>*</em>{% endif %}</label><div class="phone-pick"><span class="phone-prefix" id="phone-prefix" hidden></span>{{ form.phone_numbers }}</div><small class="phone-hint" id="phone-hint">Select a nationality to load its calling code and expected digits.</small>{% if form.phone_numbers.errors %}<small class="field-error">{{ form.phone_numbers.errors|striptags }}</small>{% endif %}</div>
       </div>
     </section>
 
@@ -66,8 +74,9 @@
       <div class="section-heading"><span class="section-number">03</span><div><h3>Driving experience</h3><p>Tell us where the applicant is starting from.</p></div></div>
       <div class="question-list"><label class="check-row">{{ form.driven_before }}<span>{{ form.driven_before.label }}</span></label><label class="check-row">{{ form.ready_to_start }}<span>{{ form.ready_to_start.label }}</span></label><label class="check-row">{{ form.accepts_other_class }}<span>{{ form.accepts_other_class.label }}</span></label></div>
       <div class="form-grid compact"><div class="field"><label for="{{ form.vehicle_class.id_for_label }}">Vehicle class</label>{{ form.vehicle_class }}</div></div>
-      <div class="section-heading sub-heading"><span class="section-number">04</span><div><h3>Training duration with cost</h3><p>Choose the planned training package.</p></div></div>
-      <div class="form-grid compact">{% for field in form %}{% if field.name == 'training_type' or field.name == 'training_duration' or field.name == 'award' or field.name == 'cost' or field.name == 'applicant_choice' %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<em>*</em>{% endif %}</label>{{ field }}{% if field.errors %}<small class="field-error">{{ field.errors|striptags }}</small>{% endif %}</div>{% endif %}{% endfor %}</div>
+      <div class="section-heading sub-heading"><span class="section-number">04</span><div><h3>Training duration with cost</h3><p>Select a program — its duration and cost load automatically from the site's Programs.</p></div></div>
+      <div class="form-grid compact">{% for field in form %}{% if field.name == 'training_type' or field.name == 'training_duration' or field.name == 'cost' or field.name == 'applicant_choice' %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<em>*</em>{% endif %}</label>{{ field }}{% if field.errors %}<small class="field-error">{{ field.errors|striptags }}</small>{% endif %}</div>{% endif %}{% endfor %}</div>
+      <div id="program-lock" class="program-lock" hidden>Selected program summary</div>
     </section>
 
     <section class="form-step review-step" data-panel="4">

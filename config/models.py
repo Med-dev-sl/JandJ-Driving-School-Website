@@ -1,9 +1,11 @@
 from django.db import models
 from django.contrib.auth.models import User
 
+
 def profile_photo_path(instance, filename):
     ext = filename.split('.')[-1].lower()
     return f"profile_photos/user_{instance.user.id}.{ext}"
+
 
 class Profile(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='profile')
@@ -46,19 +48,83 @@ class LetterheadSetting(models.Model):
         return setting or cls()
 
 
+class Country(models.Model):
+    name = models.CharField(max_length=100, unique=True)
+    iso2 = models.CharField(max_length=2, unique=True, db_index=True)
+    calling_code = models.CharField(max_length=8, help_text="ITU E.164 calling code, e.g. +232")
+    national_digits = models.PositiveSmallIntegerField(help_text="Typical national significant number length (digits without calling code)")
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ['name']
+        verbose_name = "Country"
+        verbose_name_plural = "Countries"
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def flag(self):
+        return ''.join(chr(0x1F1E6 + ord(c) - ord('A')) for c in self.iso2.upper())
+
+
+class Region(models.Model):
+    country = models.ForeignKey(Country, on_delete=models.CASCADE, related_name='regions')
+    name = models.CharField(max_length=100)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ['country__name', 'name']
+        unique_together = [('country', 'name')]
+        verbose_name = "Region / State"
+        verbose_name_plural = "Regions / States"
+
+    def __str__(self):
+        return f"{self.name} ({self.country.name})"
+
+
+class City(models.Model):
+    country = models.ForeignKey(Country, on_delete=models.CASCADE, related_name='cities')
+    region = models.ForeignKey(Region, on_delete=models.CASCADE, related_name='cities')
+    name = models.CharField(max_length=100)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ['country__name', 'region__name', 'name']
+        unique_together = [('region', 'name')]
+        verbose_name = "City"
+        verbose_name_plural = "Cities"
+
+    def __str__(self):
+        return f"{self.name}, {self.region.name} ({self.country.name})"
+
+
 class StudentApplication(models.Model):
-    STATUS_CHOICES = [('draft', 'Draft'), ('submitted', 'Submitted'), ('approved', 'Approved'), ('rejected', 'Rejected')]
+    STATUS_CHOICES = [
+        ('draft', 'Draft'),
+        ('submitted', 'Submitted'),
+        ('approved', 'Approved'),
+        ('rejected', 'Rejected'),
+    ]
     GENDER_CHOICES = [('female', 'Female'), ('male', 'Male'), ('other', 'Other')]
+    MARITAL_CHOICES = [
+        ('Single', 'Single'),
+        ('Married', 'Married'),
+        ('Separated', 'Separated'),
+        ('Divorced', 'Divorced'),
+        ('Widowed', 'Widowed'),
+    ]
 
     application_number = models.CharField(max_length=24, unique=True, editable=False)
     status = models.CharField(max_length=12, choices=STATUS_CHOICES, default='draft')
     surname = models.CharField(max_length=100)
     other_names = models.CharField(max_length=180)
     gender = models.CharField(max_length=12, choices=GENDER_CHOICES)
-    age = models.PositiveIntegerField()
     date_of_birth = models.DateField()
     nationality = models.CharField(max_length=100)
-    marital_status = models.CharField(max_length=60, blank=True)
+    birth_region = models.CharField(max_length=100, blank=True, verbose_name="Place of birth (Region)")
+    birth_city = models.CharField(max_length=100, blank=True, verbose_name="City of birth")
+    marital_status = models.CharField(max_length=60, blank=True, choices=MARITAL_CHOICES)
     address = models.TextField()
     phone_numbers = models.CharField(max_length=160)
     occupation = models.CharField(max_length=120, blank=True)
@@ -68,12 +134,13 @@ class StudentApplication(models.Model):
     mental_illness = models.BooleanField(default=False)
     severe_illness = models.BooleanField(default=False)
     temperament = models.CharField(max_length=30, blank=True)
+    health_explanation = models.TextField(blank=True)
+
     invited_to_police = models.BooleanField(default=False)
     arrested_by_police = models.BooleanField(default=False)
     detained = models.BooleanField(default=False)
     charged_with_offence = models.BooleanField(default=False)
     jailed = models.BooleanField(default=False)
-    health_explanation = models.TextField(blank=True)
 
     driven_before = models.BooleanField(default=False)
     vehicle_class = models.CharField(max_length=80, blank=True)
@@ -82,7 +149,6 @@ class StudentApplication(models.Model):
 
     training_type = models.CharField(max_length=120)
     training_duration = models.CharField(max_length=80)
-    award = models.CharField(max_length=120, blank=True)
     cost = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     applicant_choice = models.CharField(max_length=80, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

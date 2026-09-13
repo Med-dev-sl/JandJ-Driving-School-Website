@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import logo from '../assets/logo.jpeg'
 import { initTheme, subscribeTheme } from '../theme'
+import { useTranslation } from '../i18n'
 import './ChatBot.css'
 
 const BASE = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000'
@@ -64,6 +65,7 @@ function renderText(text) {
 }
 
 function AutoScroll({ children, typing }) {
+  const { t } = useTranslation()
   const endRef = useRef(null)
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
@@ -76,7 +78,7 @@ function AutoScroll({ children, typing }) {
           <span className="chat-avatar" aria-hidden="true">
             <img src={logo} alt="" />
           </span>
-          <div className="chat-bubble chat-typing" aria-label="Assistant is typing">
+          <div className="chat-bubble chat-typing" aria-label={t('chatbot.typing', 'Assistant is typing')}>
             <span />
             <span />
             <span />
@@ -89,6 +91,7 @@ function AutoScroll({ children, typing }) {
 }
 
 export default function ChatBot() {
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [theme, setTheme] = useState(() => {
     initTheme()
@@ -101,7 +104,7 @@ export default function ChatBot() {
     } catch {
       /* ignore */
     }
-    return [GREETING]
+    return [{ role: 'bot', text: t('chatbot.greeting', GREETING.text), ts: Date.now() }]
   })
   const [input, setInput] = useState('')
   const [suggestions, setSuggestions] = useState([])
@@ -154,18 +157,18 @@ export default function ChatBot() {
   }
 
   const send = async (text) => {
-    const t = (text ?? input).trim()
-    if (!t || busyRef.current) return
+    const trimmed = (text ?? input).trim()
+    if (!trimmed || busyRef.current) return
     busyRef.current = true
     setInput('')
     setSuggestions([])
-    setMessages((m) => [...m, { role: 'user', text: t, ts: Date.now() }])
+    setMessages((m) => [...m, { role: 'user', text: trimmed, ts: Date.now() }])
     setTyping(true)
     try {
       const res = await fetch(`${BASE}/api/cms/chat/`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: t }),
+        body: JSON.stringify({ message: trimmed }),
       })
       const data = await res.json()
       if (res.ok && data.reply) {
@@ -191,7 +194,7 @@ export default function ChatBot() {
   }
 
   const clearChat = () => {
-    setMessages([GREETING])
+    setMessages([{ role: 'bot', text: t('chatbot.greeting', GREETING.text), ts: Date.now() }])
     setSuggestions([])
   }
 
@@ -206,7 +209,7 @@ export default function ChatBot() {
     <div className={`chatbot chatbot--${theme}`}>
       <div className={`chat-tooltip${tooltip && !open ? ' is-visible' : ''}`} aria-hidden="true">
         <span className="material-icons">auto_awesome</span>
-        Hi! I can answer anything about J&J — try me.
+        {t('chatbot.greeting', 'Hi! I can answer anything about J&J — try me.')}
       </div>
 
       <button
@@ -214,7 +217,7 @@ export default function ChatBot() {
         type="button"
         className={`chat-fab${open ? ' is-open' : ''}`}
         onClick={toggle}
-        aria-label={open ? 'Close chat' : 'Open chat assistant'}
+        aria-label={open ? t('chatbot.close', 'Close chat') : t('chatbot.open', 'Open chat assistant')}
         aria-expanded={open}
       >
         <span className="chat-fab-icon chat-fab-icon--open">
@@ -227,22 +230,22 @@ export default function ChatBot() {
       </button>
 
       {open && (
-        <div className="chat-panel" role="dialog" aria-label="J&J Assistant chat">
+        <div className="chat-panel" role="dialog" aria-label={t('chatbot.title', 'J & J Assistant')}>
           <header className="chat-header">
             <span className="chat-avatar">
               <img src={logo} alt="" />
             </span>
             <div className="chat-header-copy">
-              <strong className="chat-title">J&J Assistant</strong>
+              <strong className="chat-title">{t('chatbot.title', 'J & J Assistant')}</strong>
               <span className="chat-status">
-                <span className="chat-status-dot" /> Online · trained on site data
+                <span className="chat-status-dot" /> {t('chatbot.status', 'Online · trained on site data')}
               </span>
             </div>
             <div className="chat-header-actions">
-              <button type="button" className="chat-icon-btn" onClick={clearChat} aria-label="Clear conversation">
+              <button type="button" className="chat-icon-btn" onClick={clearChat} aria-label={t('chatbot.clear', 'Clear conversation')}>
                 <span className="material-icons">delete_sweep</span>
               </button>
-              <button type="button" className="chat-icon-btn" onClick={() => setOpen(false)} aria-label="Close chat">
+              <button type="button" className="chat-icon-btn" onClick={() => setOpen(false)} aria-label={t('chatbot.close', 'Close chat')}>
                 <span className="material-icons">close</span>
               </button>
             </div>
@@ -285,7 +288,7 @@ export default function ChatBot() {
               send()
             }}
           >
-            <label className="sr-only" htmlFor="chat-input">Type your message</label>
+            <label className="sr-only" htmlFor="chat-input">{t('chatbot.placeholder', 'Ask about programs, pricing, or schedules...')}</label>
             <textarea
               id="chat-input"
               ref={inputRef}
@@ -294,11 +297,11 @@ export default function ChatBot() {
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={onKeyDown}
               rows={1}
-              placeholder="Ask anything about J&J..."
-              aria-label="Type your message"
+              placeholder={t('chatbot.placeholder', 'Ask about programs, pricing, or schedules...')}
+              aria-label={t('chatbot.placeholder', 'Ask about programs, pricing, or schedules...')}
             />
-            <button type="submit" className="chat-send" disabled={!input.trim() || typing} aria-label="Send message">
-              <span className="material-icons">arrow_upward</span>
+            <button type="submit" className="chat-send" disabled={!input.trim() || typing} aria-label={t('chatbot.send', 'Send')}>
+              <span className="material-icons">arrow_upward</span> <span className="sr-only">{t('chatbot.send', 'Send')}</span>
             </button>
           </form>
         </div>

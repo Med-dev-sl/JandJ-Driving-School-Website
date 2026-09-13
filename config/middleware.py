@@ -10,7 +10,7 @@ class SecurityHeadersMiddleware:
             "script-src 'self' https://cdn.jsdelivr.net 'unsafe-inline' 'unsafe-eval'; "
             "style-src 'self' https://fonts.googleapis.com https://cdn.jsdelivr.net 'unsafe-inline'; "
             "font-src 'self' https://fonts.gstatic.com data:; "
-            "img-src 'self' data: https: http:; "
+            "img-src 'self' data: blob: https: http:; "
             "connect-src 'self' http://127.0.0.1:8000 http://localhost:5173; "
             "frame-ancestors 'none'; "
             "base-uri 'self'; "

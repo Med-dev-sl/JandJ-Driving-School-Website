@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { useTranslation } from '../i18n'
 import './ProgramsPreview.css'
 
 const FALLBACK = {
@@ -11,6 +12,8 @@ const FALLBACK = {
 }
 
 export default function ProgramsPreview(){
+  const { t } = useTranslation()
+  const navigate = useNavigate()
   const [data, setData] = useState(null)
 
   useEffect(()=>{
@@ -28,20 +31,26 @@ export default function ProgramsPreview(){
   )
 
   const hero = data?.hero ?? FALLBACK.hero
+  const heroTitle = hero.title || t('programs.heroTitle', FALLBACK.hero.title)
+  const heroDescription = hero.description || t('programs.heroDescription', FALLBACK.hero.description)
   const programs = (data?.programs ?? FALLBACK.programs).slice(0, 4)
 
+  const handleEnroll = (programTitle) => {
+    navigate(`/register?program=${encodeURIComponent(programTitle)}`)
+  }
+
   return (
-    <section className="programs-preview" aria-label="Our programs">
+    <section className="programs-preview" aria-label={t('programs.heroTitle', 'Our programs')}>
       <div className="programs-preview-inner">
         <div className="programs-preview-header">
           <div className="programs-preview-head">
-            <p className="programs-preview-eyebrow"><span className="material-icons" aria-hidden="true">menu_book</span> Courses &amp; Pricing</p>
-            <h2 className="programs-preview-title">{hero.title}</h2>
-            {hero.description && <p className="programs-preview-desc">{hero.description}</p>}
+            <p className="programs-preview-eyebrow"><span className="material-icons" aria-hidden="true">menu_book</span> {t('programs.eyebrow', 'Courses & Pricing')}</p>
+            <h2 className="programs-preview-title">{heroTitle}</h2>
+            {heroDescription && <p className="programs-preview-desc">{heroDescription}</p>}
           </div>
           <div className="programs-preview-actions">
             <Link className="programs-preview-link" to="/programs">
-              View All Programs <span className="material-icons" aria-hidden="true">arrow_forward</span>
+              {t('programs.viewAll', 'View All Programs')} <span className="material-icons" aria-hidden="true">arrow_forward</span>
             </Link>
           </div>
         </div>
@@ -60,8 +69,9 @@ export default function ProgramsPreview(){
                 <p className="programs-preview-card-desc">{p.short_description || p.description}</p>
                 <div className="programs-preview-meta">
                   {p.duration && <span className="programs-preview-meta-item"><span className="material-icons" aria-hidden="true">schedule</span>{p.duration}</span>}
-                  <span className="programs-preview-meta-item"><span className="material-icons" aria-hidden="true">sell</span>{p.price === '0.00' ? 'Free' : `${p.currency === 'SLe' ? 'SLe' : '$'}${p.price}`}</span>
+                  <span className="programs-preview-meta-item"><span className="material-icons" aria-hidden="true">sell</span>{p.price === '0.00' ? t('programs.free', 'Free') : `${p.currency === 'SLe' ? t('programs.priceSuffix', 'SLe') : '$'}${p.price}`}</span>
                 </div>
+                <button className="programs-preview-cta" onClick={() => handleEnroll(p.title)}>{t('programs.enroll', 'Enroll Now')} <span aria-hidden="true">→</span></button>
               </div>
             </article>
           ))}

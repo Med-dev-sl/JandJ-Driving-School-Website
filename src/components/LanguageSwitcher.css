@@ -1,0 +1,50 @@
+.lang-switcher { position: relative; display: inline-flex; }
+.lang-trigger {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: #fff; border: 1px solid #e8ddd2; border-radius: 999px;
+  padding: 6px 10px 6px 8px; cursor: pointer; font: 600 13px 'Public Sans', sans-serif;
+  color: #30231d; line-height: 1; transition: border-color .15s, box-shadow .15s;
+}
+.lang-trigger:hover { border-color: #F99652; box-shadow: 0 2px 10px rgba(249,150,82,.15); }
+.lang-trigger:focus-visible { outline: 2px solid #F99652; outline-offset: 2px; }
+.lang-flag { font-size: 18px; line-height: 1; }
+.lang-code { font-size: 12px; letter-spacing: .04em; }
+.lang-chevron { font-size: 18px !important; color: #8a7a68; }
+.lang-dropdown {
+  position: absolute; top: calc(100% + 10px); right: 0; z-index: 9999;
+  width: 300px; max-height: 420px; display: flex; flex-direction: column;
+  background: #fff; border: 1px solid #e8ddd2; border-radius: 16px;
+  box-shadow: 0 16px 40px rgba(48,35,29,.14); overflow: hidden;
+}
+.lang-search {
+  display: flex; align-items: center; gap: 8px; padding: 10px 12px;
+  border-bottom: 1px solid #f0e6dc; background: #fbf9f6; flex: none;
+}
+.lang-search .material-icons { font-size: 18px; color: #8a7a68; }
+.lang-search input {
+  flex: 1; border: none; background: transparent; outline: none;
+  font: 14px 'Public Sans', sans-serif; color: #30231d;
+}
+.lang-search input::placeholder { color: #8a7a68; }
+.lang-list { overflow-y: auto; flex: 1; padding: 6px; scrollbar-width: thin; }
+.lang-option {
+  width: 100%; display: flex; align-items: center; gap: 10px;
+  padding: 8px 10px; border: none; background: transparent; border-radius: 10px;
+  cursor: pointer; text-align: left; transition: background .12s;
+}
+.lang-option:hover { background: #fbf3ea; }
+.lang-option.is-active { background: #fff3e6; border: 1px solid #F99652; }
+.lang-option-flag { font-size: 20px; flex: none; }
+.lang-option-name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.lang-option-name strong { font: 600 13px 'Public Sans', sans-serif; color: #30231d; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lang-option-name small { font: 11px 'Public Sans', sans-serif; color: #8a7a68; }
+.lang-check { font-size: 18px !important; color: #F99652; flex: none; }
+.lang-empty { padding: 16px; text-align: center; color: #8a7a68; font-size: 13px; }
+.lang-count { padding: 8px 12px; font: 11px 'Public Sans', sans-serif; color: #8a7a68; border-top: 1px solid #f0e6dc; background: #fbf9f6; text-align: center; }
+
+html[dir="rtl"] .lang-dropdown { right: auto; left: 0; }
+
+@media (max-width: 760px) {
+  .lang-dropdown { width: 280px; right: -8px; }
+  html[dir="rtl"] .lang-dropdown { left: -8px; right: auto; }
+}
