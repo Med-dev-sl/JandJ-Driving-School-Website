@@ -203,34 +203,6 @@ export default function RegistrationPage() {
     if (errors.passport_photo) setErrors(prev => { const next = { ...prev }; delete next.passport_photo; return next })
   }
 
-  const removePhoto = () => {
-    setPhotoFile(null)
-    setPhotoPreview(null)
-    setFormData(prev => ({ ...prev, passport_photo: null }))
-  }
-
-  const handleFileChange = (e) => {
-    const file = e.target.files[0]
-    if (!file) return
-    const okType = /image\/(jpeg|png|webp|gif)/.test(file.type)
-    const okSize = file.size <= 5 * 1024 * 1024
-    if (!okType || !okSize) {
-      setErrors(prev => ({ ...prev, passport_photo: okType ? t('validation.photoSize', 'Photo too large. Maximum 5 MB.') : t('validation.photoType', 'Invalid photo type. Use JPG, PNG or WEBP.') }))
-      return
-    }
-    setPhotoFile(file)
-    const url = URL.createObjectURL(file)
-    setPhotoPreview(url)
-    setFormData(prev => ({ ...prev, passport_photo: file }))
-    if (errors.passport_photo) setErrors(prev => { const next = { ...prev }; delete next.passport_photo; return next })
-  }
-
-  const removePhoto = () => {
-    setPhotoFile(null)
-    setPhotoPreview(null)
-    setFormData(prev => ({ ...prev, passport_photo: null }))
-  }
-
   const nextStep = () => {
     if (validateStep(currentStep)) {
       setCurrentStep(prev => Math.min(prev + 1, 4))
