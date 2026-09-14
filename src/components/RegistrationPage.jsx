@@ -9,6 +9,13 @@ const FALLBACK_COUNTRIES = [
   { name: 'Sierra Leone', iso2: 'SL', flag: '🇸🇱', calling_code: '+232', national_digits: 8 },
   { name: 'United Kingdom', iso2: 'GB', flag: '🇬🇧', calling_code: '+44', national_digits: 10 },
   { name: 'United States', iso2: 'US', flag: '🇺🇸', calling_code: '+1', national_digits: 10 },
+  { name: 'Guinea', iso2: 'GN', flag: '🇬🇳', calling_code: '+224', national_digits: 8 },
+  { name: 'Liberia', iso2: 'LR', flag: '🇱🇷', calling_code: '+231', national_digits: 8 },
+  { name: 'Ghana', iso2: 'GH', flag: '🇬🇭', calling_code: '+233', national_digits: 9 },
+  { name: 'Nigeria', iso2: 'NG', flag: '🇳🇬', calling_code: '+234', national_digits: 10 },
+  { name: 'Gambia', iso2: 'GM', flag: '🇬🇲', calling_code: '+220', national_digits: 7 },
+  { name: 'Senegal', iso2: 'SN', flag: '🇸🇳', calling_code: '+221', national_digits: 9 },
+  { name: 'Ivory Coast', iso2: 'CI', flag: '🇨🇮', calling_code: '+225', national_digits: 8 },
 ]
 
 const FALLBACK_COURSES = [
@@ -30,7 +37,7 @@ const FALLBACK_CITIES = {
 }
 
 export default function RegistrationPage() {
-  const { t, lang, setLang } = useTranslation()
+  const { t, lang } = useTranslation()
   const navigate = useNavigate()
   const location = useLocation()
 
@@ -50,53 +57,20 @@ export default function RegistrationPage() {
 
   // Form data
   const [formData, setFormData] = useState({
-    // Step 1: Personal
-    surname: '',
-    other_names: '',
-    gender: '',
-    date_of_birth: '',
-    nationality: '',
-    birth_region: '',
-    birth_city: '',
-    marital_status: '',
-    address: '',
-    phone_numbers: '',
-    occupation: '',
-    // Step 2: Health
-    eye_problem: false,
-    mental_illness: false,
-    severe_illness: false,
-    temperament: '',
-    health_explanation: '',
-    invited_to_police: false,
-    arrested_by_police: false,
-    detained: false,
-    charged_with_offence: false,
-    jailed: false,
-    // Step 3: Experience
-    driven_before: false,
-    vehicle_class: '',
-    ready_to_start: false,
+    surname: '', other_names: '', gender: '', date_of_birth: '',
+    nationality: '', birth_region: '', birth_city: '',
+    marital_status: '', address: '', phone_numbers: '', occupation: '',
+    eye_problem: false, mental_illness: false, severe_illness: false,
+    temperament: '', health_explanation: '',
+    invited_to_police: false, arrested_by_police: false, detained: false,
+    charged_with_offence: false, jailed: false,
+    driven_before: false, vehicle_class: '', ready_to_start: false,
     accepts_other_class: false,
-    // Step 4: Training
-    training_type: '',
-    training_duration: '',
-    cost: '',
-    applicant_choice: '',
-    // File
+    training_type: '', training_duration: '', cost: '', applicant_choice: '',
     passport_photo: null,
   })
 
   const [errors, setErrors] = useState({})
-
-  // Debounced error clearing
-  const clearFieldError = (name) => {
-    setErrors(prev => {
-      const next = { ...prev }
-      delete next[name]
-      return next
-    })
-  }
 
   // Load reference data
   useEffect(() => {
@@ -144,13 +118,11 @@ export default function RegistrationPage() {
 
   // Nationality change → filter regions/cities
   useEffect(() => {
-    const nationality = formData.nationality
     setFormData(prev => ({ ...prev, birth_region: '', birth_city: '' }))
   }, [formData.nationality])
 
   // Region change → filter cities
   useEffect(() => {
-    const region = formData.birth_region
     setFormData(prev => ({ ...prev, birth_city: '' }))
   }, [formData.birth_region])
 
@@ -162,7 +134,6 @@ export default function RegistrationPage() {
 
   const country = countries.find(c => c.name === formData.nationality)
   const ccDigits = country ? (country.calling_code || '').replace(/\D/g, '').length : 0
-  const expectedTotal = ccDigits + (country?.national_digits || 0)
 
   // Phone hint
   const phoneHint = country
@@ -183,7 +154,6 @@ export default function RegistrationPage() {
     fields.forEach(name => {
       const value = formData[name]
       if (name === 'phone_numbers' && formData.phone_numbers) {
-        // Phone digit validation
         if (country) {
           const digits = formData.phone_numbers.replace(/\D/g, '')
           const cc = (country.calling_code || '').replace(/\D/g, '')
@@ -195,9 +165,7 @@ export default function RegistrationPage() {
           }
         }
       } else if (!formData[name] || (typeof formData[name] === 'boolean' && !formData[name])) {
-        // For checkboxes, treat false as valid (optional), only required if explicitly marked
         if (['eye_problem', 'mental_illness', 'severe_illness', 'invited_to_police', 'arrested_by_police', 'detained', 'charged_with_offence', 'jailed', 'driven_before', 'vehicle_class', 'ready_to_start', 'accepts_other_class'].includes(name)) {
-          // These are not strictly required
         } else {
           newErrors[name] = t('validation.required', 'This field is required')
           valid = false
@@ -211,12 +179,12 @@ export default function RegistrationPage() {
   // Handle input change
   const handleChange = (name, value) => {
     setFormData(prev => ({ ...prev, [name]: value }))
-    clearFieldError(name)
+    if (errors[name]) setErrors(prev => { const next = { ...prev }; delete next[name]; return next })
   }
 
   const handleCheckboxChange = (name) => {
     setFormData(prev => ({ ...prev, [name]: !prev[name] }))
-    clearFieldError(name)
+    if (errors[name]) setErrors(prev => { const next = { ...prev }; delete next[name]; return next })
   }
 
   const handleFileChange = (e) => {
@@ -232,7 +200,29 @@ export default function RegistrationPage() {
     const url = URL.createObjectURL(file)
     setPhotoPreview(url)
     setFormData(prev => ({ ...prev, passport_photo: file }))
-    clearFieldError('passport_photo')
+    if (errors.passport_photo) setErrors(prev => { const next = { ...prev }; delete next.passport_photo; return next })
+  }
+
+  const removePhoto = () => {
+    setPhotoFile(null)
+    setPhotoPreview(null)
+    setFormData(prev => ({ ...prev, passport_photo: null }))
+  }
+
+  const handleFileChange = (e) => {
+    const file = e.target.files[0]
+    if (!file) return
+    const okType = /image\/(jpeg|png|webp|gif)/.test(file.type)
+    const okSize = file.size <= 5 * 1024 * 1024
+    if (!okType || !okSize) {
+      setErrors(prev => ({ ...prev, passport_photo: okType ? t('validation.photoSize', 'Photo too large. Maximum 5 MB.') : t('validation.photoType', 'Invalid photo type. Use JPG, PNG or WEBP.') }))
+      return
+    }
+    setPhotoFile(file)
+    const url = URL.createObjectURL(file)
+    setPhotoPreview(url)
+    setFormData(prev => ({ ...prev, passport_photo: file }))
+    if (errors.passport_photo) setErrors(prev => { const next = { ...prev }; delete next.passport_photo; return next })
   }
 
   const removePhoto = () => {
@@ -285,7 +275,6 @@ export default function RegistrationPage() {
           setErrors(data.errors)
         }
         setError(data.error || data.non_field?.[0] || t('validation.submitError', 'There was a problem submitting your application.'))
-        // Scroll to first error
         const firstErrorKey = Object.keys(data.errors || {})[0]
         if (firstErrorKey) {
           const step = getStepForField(firstErrorKey)
@@ -312,9 +301,11 @@ export default function RegistrationPage() {
 
   if (loading) {
     return (
-      <section className="registration-page" aria-busy="true" aria-label={t('common.loading', 'Loading')}>
-        <div className="registration-inner">
-          <div className="skeleton-loader" aria-label={t('common.loading', 'Loading')} />
+      <section className="reg-page" aria-busy="true" aria-label={t('common.loading', 'Loading')}>
+        <div className="reg-container">
+          <div className="reg-card loading">
+            <div className="skeleton-loader" aria-label={t('common.loading', 'Loading')} />
+          </div>
         </div>
       </section>
     )
@@ -322,15 +313,15 @@ export default function RegistrationPage() {
 
   if (success) {
     return (
-      <section className="registration-page success">
-        <div className="registration-inner">
-          <div className="success-card" data-reveal="zoom">
+      <section className="reg-page success">
+        <div className="reg-container">
+          <div className="reg-card success" data-reveal="zoom">
             <div className="success-icon" aria-hidden="true"><span className="material-icons">check_circle</span></div>
             <h2>{t('validation.success', 'Application Submitted!')}</h2>
             <p className="success-ref">{t('validation.refPrefix', 'Reference:')}{' '}{successData?.application_number}</p>
             <p>{t('validation.successDetail', 'Your application has been received and is being processed. You will receive a confirmation shortly.')}</p>
             <div className="success-actions">
-              <button className="btn btn-primary" onClick={() => { setSuccess(false); setFormData({...formData, ...initialFormData}); setCurrentStep(1); setPhotoFile(null); setPhotoPreview(null); setErrors({}); }}>{t('common.registerAnother', 'Register Another')}</button>
+              <button className="btn btn-primary" onClick={() => { setSuccess(false); setFormData(initialFormData); setCurrentStep(1); setPhotoFile(null); setPhotoPreview(null); setErrors({}); }}>{t('common.registerAnother', 'Register Another')}</button>
               <a href="/" className="btn btn-secondary">{t('common.goHome', 'Go to Homepage')}</a>
             </div>
           </div>
@@ -346,264 +337,295 @@ export default function RegistrationPage() {
     { num: 4, label: t('steps.review', 'Review'), short: t('steps.reviewShort', 'Confirm & Submit') },
   ]
 
+  const filteredRegions = regionsData.filter(r => r.country === formData.nationality)
+  const filteredCities = citiesData.filter(c =>
+    c.country === formData.nationality && (formData.birth_region ? c.region === formData.birth_region : true)
+  )
+
+  const country = countries.find(c => c.name === formData.nationality)
+  const ccDigits = country ? (country.calling_code || '').replace(/\D/g, '').length : 0
+
+  const phoneHint = country
+    ? `${country.flag} ${country.calling_code} — enter ${country.national_digits} local digits (${(country.calling_code || '').replace(/\D/g, '').length + (country.national_digits || 0)} digits incl. country code)`
+    : t('common.selectLanguage', 'Select nationality to load calling code and expected digits')
+
+  const filteredRegions = regionsData.filter(r => r.country === formData.nationality)
+  const filteredCities = citiesData.filter(c =>
+    c.country === formData.nationality && (formData.birth_region ? c.region === formData.birth_region : true)
+  )
+
+  const steps = [
+    { num: 1, label: t('steps.personal', 'Personal'), short: t('steps.personalShort', 'Identity & Contact') },
+    { num: 2, label: t('steps.health', 'Health'), short: t('steps.healthShort', 'Declarations') },
+    { num: 3, label: t('steps.experience', 'Experience'), short: t('steps.experienceShort', 'Driving History') },
+    { num: 4, label: t('steps.review', 'Review'), short: t('steps.reviewShort', 'Confirm & Submit') },
+  ]
+
+  const country = countries.find(c => c.name === formData.nationality)
+
   return (
-    <section className="registration-page" aria-labelledby="reg-title">
-      <div className="registration-inner">
-        <header className="reg-header" data-reveal="down">
-          <p className="reg-eyebrow">{t('steps.eyebrow', 'Admissions Desk')}</p>
-          <h1 id="reg-title">{t('steps.title', 'Start Your Application')}</h1>
-          <p>{t('steps.subtitle', 'Complete the four steps below to submit your application.')}</p>
-        </header>
-
-        <div className="stepper" role="tablist" aria-label={t('steps.steps', 'Registration steps')}>
-          {steps.map((step, i) => (
-            <button
-              key={step.num}
-              type="button"
-              className={`step${i + 1 === currentStep ? ' active' : ''}${i + 1 < currentStep ? ' completed' : ''}`}
-              data-step={step.num}
-              onClick={() => i + 1 <= currentStep && setCurrentStep(i + 1)}
-              role="tab"
-              aria-selected={i + 1 === currentStep}
-            >
-              <span className="step-num">{step.num}</span>
-              <div className="step-labels">
-                <b>{step.label}</b>
-                <small>{step.short}</small>
-              </div>
-            </button>
-          ))}
-        </div>
-
-        {error && <div className="reg-alert" role="alert">{error}</div>}
-        {Object.keys(errors).length && (
-          <div className="reg-alert" role="alert">
-            {t('validation.formErrors', 'Please fix the errors below.')}
+    <section className="reg-page" aria-labelledby="reg-title">
+      <div className="reg-container">
+        {loading ? (
+          <div className="reg-card loading">
+            <div className="skeleton-loader" aria-label={t('common.loading', 'Loading')} />
           </div>
-        )}
+        ) : (
+          <>
+            <header className="reg-header" data-reveal="down">
+              <p className="reg-eyebrow">{t('steps.eyebrow', 'Admissions Desk')}</p>
+              <h1 id="reg-title">{t('steps.title', 'Start Your Application')}</h1>
+              <p>{t('steps.subtitle', 'Complete the four steps below to submit your application.')}</p>
+            </header>
 
-        <form onSubmit={submitForm} noValidate>
-          <input type="hidden" name="passport_photo" value="" />
-
-          {/* Step 1: Personal */}
-          <section className={`form-panel${currentStep === 1 ? ' active' : ''}`} data-panel="1" role="tabpanel" aria-labelledby="step1-title" hidden={currentStep !== 1}>
-            <h2 id="step1-title" className="panel-title">
-              <span className="step-num-badge">01</span>
-              {t('steps.personal', 'Personal Details')}
-              <p className="panel-desc">{t('steps.personalDesc', 'Your official identification and contact details.')}</p>
-            </h2>
-
-            <div className="photo-hero">
-              <div className="photo-frame" id="photo-frame">
-                {photoPreview ? (
-                  <img id="passport-preview" src={photoPreview} alt={t('validation.photoAlt', 'Passport preview')} />
-                ) : (
-                  <div className="photo-placeholder" id="photo-placeholder">
-                    <span className="material-icons">add_a_photo</span>
-                    <b>{t('validation.uploadPhoto', 'Upload passport photo')}</b>
-                    <small>JPG, PNG, WEBP · max 5 MB</small>
+            <div className="stepper" role="tablist" aria-label={t('steps.steps', 'Registration steps')}>
+              {steps.map((step, i) => (
+                <button
+                  key={step.num}
+                  type="button"
+                  className={`step${i + 1 === currentStep ? ' active' : ''}${i + 1 < currentStep ? ' completed' : ''}`}
+                  data-step={step.num}
+                  onClick={() => i + 1 <= currentStep && setCurrentStep(i + 1)}
+                  role="tab"
+                  aria-selected={i + 1 === currentStep}
+                >
+                  <span className="step-num">{step.num}</span>
+                  <div className="step-labels">
+                    <b>{step.label}</b>
+                    <small>{step.short}</small>
                   </div>
-                )}
+                </button>
+              ))}
+            </div>
+
+            {error && <div className="reg-alert" role="alert">{error}</div>}
+            {Object.keys(errors).length && (
+              <div className="reg-alert" role="alert">
+                {t('validation.formErrors', 'Please fix the errors below.')}
               </div>
-              <div className="photo-hero-info">
-                <p className="eyebrow">{t('validation.photoRequired', 'Required — first step')}</p>
-                <h4>{t('validation.photoLabel', "Applicant's passport photograph")}</h4>
-                <p>{t('validation.photoDesc', 'The photo must be clear and passport-size, showing the applicant\'s full face. The application cannot continue until it has been uploaded.')}</p>
-                <div className="photo-hero-actions">
-                  <label className="btn btn-primary" htmlFor="passport-photo-input">
-                    <span className="material-icons">upload</span> {t('validation.choosePhoto', 'Choose photo')}
-                  </label>
-                  {photoPreview && (
-                    <button type="button" className="btn btn-ghost" onClick={removePhoto} aria-label={t('validation.removePhoto', 'Remove photo')}>
-                      {t('validation.removePhoto', 'Remove photo')}
-                    </button>
-                  )}
+            )}
+
+            <form onSubmit={submitForm} noValidate>
+              <input type="hidden" name="passport_photo" value="" />
+
+              {/* Step 1: Personal */}
+              <section className={`form-panel${currentStep === 1 ? ' active' : ''}`} data-panel="1" role="tabpanel" aria-labelledby="step1-title" hidden={currentStep !== 1}>
+                <h2 id="step1-title" className="panel-title">
+                  <span className="step-num-badge">01</span>
+                  {t('steps.personal', 'Personal Details')}
+                  <p className="panel-desc">{t('steps.personalDesc', 'Your official identification and contact details.')}</p>
+                </h2>
+
+                <div className="photo-hero">
+                  <div className="photo-frame" id="photo-frame">
+                    {photoPreview ? (
+                      <img id="passport-preview" src={photoPreview} alt={t('validation.photoAlt', 'Passport preview')} />
+                    ) : (
+                      <div className="photo-placeholder" id="photo-placeholder">
+                        <span className="material-icons">add_a_photo</span>
+                        <b>{t('validation.uploadPhoto', 'Upload passport photo')}</b>
+                        <small>JPG, PNG, WEBP · max 5 MB</small>
+                      </div>
+                    )}
+                  </div>
+                  <div className="photo-hero-info">
+                    <p className="eyebrow">{t('validation.photoRequired', 'Required — first step')}</p>
+                    <h4>{t('validation.photoLabel', "Applicant's passport photograph")}</h4>
+                    <p>{t('validation.photoDesc', 'The photo must be clear and passport-size, showing the applicant\'s full face. The application cannot continue until it has been uploaded.')}</p>
+                    <div className="photo-hero-actions">
+                      <label className="btn btn-primary" htmlFor="passport-photo-input">
+                        <span className="material-icons">upload</span> {t('validation.choosePhoto', 'Choose photo')}
+                      </label>
+                      {photoPreview && (
+                        <button type="button" className="btn btn-ghost" onClick={removePhoto} aria-label={t('validation.removePhoto', 'Remove photo')}>
+                          {t('validation.removePhoto', 'Remove photo')}
+                        </button>
+                      )}
+                    </div>
+                    <div className="photo-file-name" id="photo-file-name" hidden={!photoFile}>Selected: {photoFile?.name}</div>
+                    {errors.passport_photo && <p className="photo-error" role="alert">{errors.passport_photo}</p>}
+                    <input
+                      id="passport-photo-input"
+                      type="file"
+                      name="passport_photo"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={handleFileChange}
+                      className="visually-hidden"
+                    />
+                  </div>
                 </div>
-                <div className="photo-file-name" id="photo-file-name" hidden={!photoFile}>Selected: {photoFile?.name}</div>
-                {errors.passport_photo && <p className="photo-error" role="alert">{errors.passport_photo}</p>}
-                <input
-                  id="passport-photo-input"
-                  type="file"
-                  name="passport_photo"
-                  accept="image/jpeg,image/png,image/webp"
-                  onChange={handleFileChange}
-                  className="visually-hidden"
-                />
-              </div>
-            </div>
 
-            <div className="section-heading sub-heading">
-              <span className="section-number">02</span>
-              <div>
-                <h3>{t('steps.personalData', "Applicant's Personal Data")}</h3>
-                <p>{t('steps.personalDataDesc', 'Use the applicant\'s official identification details.')}</p>
-              </div>
-            </div>
-
-            <div className="form-grid">
-              <Field name="surname" label={t('fields.surname', 'Surname')} value={formData.surname} onChange={handleChange} error={errors.surname} required />
-              <Field name="other_names" label={t('fields.otherNames', 'Other names')} value={formData.other_names} onChange={handleChange} error={errors.other_names} required />
-              <Field name="gender" label={t('fields.gender', 'Gender')} type="select" value={formData.gender} onChange={handleChange} error={errors.gender} required options={[
-                { value: '', label: t('common.select', 'Select') },
-                { value: 'male', label: t('fields.gender.male', 'Male') },
-                { value: 'female', label: t('fields.gender.female', 'Female') },
-                { value: 'other', label: t('fields.gender.other', 'Other') },
-              ]} required />
-              <Field name="date_of_birth" label={t('fields.dob', 'Date of birth')} type="date" value={formData.date_of_birth} onChange={handleChange} error={errors.date_of_birth} required />
-              <Field name="nationality" label={t('fields.nationality', 'Nationality')} type="select" value={formData.nationality} onChange={handleChange} error={errors.nationality} required options={[
-                { value: '', label: t('common.select', 'Select') },
-                ...countries.map(c => ({ value: c.name, label: `${c.flag} ${c.name}` })),
-              ]} required />
-              <Field name="birth_region" label={t('fields.birthRegion', 'Place of birth (Region)')} type="select" value={formData.birth_region} onChange={handleChange} error={errors.birth_region} options={[
-                { value: '', label: t('common.select', 'Select') },
-                ...countries.filter(c => c.name === formData.nationality).flatMap(c => 
-                  FALLBACK_REGIONS[c.name] || []
-                ).map(r => ({ value: r, label: r }))
-              ]} />
-              <Field name="birth_city" label={t('fields.birthCity', 'City of birth')} type="select" value={formData.birth_city} onChange={handleChange} error={errors.birth_city} options={[
-                { value: '', label: t('common.select', 'Select') },
-                ...(formData.birth_region ? (FALLBACK_CITIES[formData.birth_region] || []).map(c => ({ value: c, label: c })) : [])
-              ]} />
-              <Field name="marital_status" label={t('fields.maritalStatus', 'Marital status')} type="select" value={formData.marital_status} onChange={handleChange} error={errors.marital_status} options={[
-                { value: '', label: t('common.select', 'Select') },
-                { value: 'Single', label: t('fields.marital.single', 'Single') },
-                { value: 'Married', label: t('fields.marital.married', 'Married') },
-                { value: 'Separated', label: t('fields.marital.separated', 'Separated') },
-                { value: 'Divorced', label: t('fields.marital.divorced', 'Divorced') },
-                { value: 'Widowed', label: t('fields.marital.widowed', 'Widowed') },
-              ]} required />
-              <Field name="address" label={t('fields.address', 'Residential address')} type="textarea" value={formData.address} onChange={handleChange} error={errors.address} required rows={2} />
-              <Field name="phone_numbers" label={t('fields.phone', 'Phone number(s)')} value={formData.phone_numbers} onChange={handleChange} error={errors.phone_numbers} required placeholder={`e.g. ${country?.calling_code?.replace('+', '') || ''} 00 000 000`} inputMode="tel" autoComplete="tel">
-                {country && (
-                  <div className="phone-pick">
-                    <span className="phone-prefix" aria-hidden="true">{country.calling_code}</span>
-                    <small className="phone-hint">{phoneHint}</small>
+                <div className="section-heading sub-heading">
+                  <span className="section-number">02</span>
+                  <div>
+                    <h3>{t('steps.personalData', "Applicant's Personal Data")}</h3>
+                    <p>{t('steps.personalDataDesc', 'Use the applicant\'s official identification details.')}</p>
                   </div>
-                )}
-              </Field>
-              <Field name="occupation" label={t('fields.occupation', 'Occupation')} value={formData.occupation} onChange={handleChange} error={errors.occupation} required />
-            </div>
-          </section>
+                </div>
 
-          {/* Step 2: Health */}
-          <section className={`form-panel${currentStep === 2 ? ' active' : ''}`} data-panel="2" role="tabpanel" aria-labelledby="step2-title" hidden={currentStep !== 2}>
-            <h2 id="step2-title" className="panel-title">
-              <span className="step-num-badge">02</span>
-              {t('steps.health', 'Health & Character')}
-              <p className="panel-desc">{t('steps.healthDesc', 'Health and character declarations.')}</p>
-            </h2>
+                <div className="form-grid">
+                  <Field name="surname" label={t('fields.surname', 'Surname')} value={formData.surname} onChange={handleChange} error={errors.surname} required />
+                  <Field name="other_names" label={t('fields.otherNames', 'Other names')} value={formData.other_names} onChange={handleChange} error={errors.other_names} required />
+                  <Field name="gender" label={t('fields.gender', 'Gender')} type="select" value={formData.gender} onChange={handleChange} error={errors.gender} required options={[
+                    { value: '', label: t('common.select', 'Select') },
+                    { value: 'male', label: t('fields.gender.male', 'Male') },
+                    { value: 'female', label: t('fields.gender.female', 'Female') },
+                    { value: 'other', label: t('fields.gender.other', 'Other') },
+                  ]} required />
+                  <Field name="date_of_birth" label={t('fields.dob', 'Date of birth')} type="date" value={formData.date_of_birth} onChange={handleChange} error={errors.date_of_birth} required />
+                  <Field name="nationality" label={t('fields.nationality', 'Nationality')} type="select" value={formData.nationality} onChange={handleChange} error={errors.nationality} required options={[
+                    { value: '', label: t('common.select', 'Select') },
+                    ...countries.map(c => ({ value: c.name, label: `${c.flag} ${c.name}` })),
+                  ]} required />
+                  <Field name="birth_region" label={t('fields.birthRegion', 'Place of birth (Region)')} type="select" value={formData.birth_region} onChange={handleChange} error={errors.birth_region} options={[
+                    { value: '', label: t('common.select', 'Select') },
+                    ...filteredRegions.map(r => ({ value: r.name, label: r.name })),
+                  ]} />
+                  <Field name="birth_city" label={t('fields.birthCity', 'City of birth')} type="select" value={formData.birth_city} onChange={handleChange} error={errors.birth_city} options={[
+                    { value: '', label: t('common.select', 'Select') },
+                    ...filteredCities.map(c => ({ value: c.name, label: c.name })),
+                  ]} />
+                  <Field name="marital_status" label={t('fields.maritalStatus', 'Marital status')} type="select" value={formData.marital_status} onChange={handleChange} error={errors.marital_status} options={[
+                    { value: '', label: t('common.select', 'Select') },
+                    { value: 'Single', label: t('fields.marital.single', 'Single') },
+                    { value: 'Married', label: t('fields.marital.married', 'Married') },
+                    { value: 'Separated', label: t('fields.marital.separated', 'Separated') },
+                    { value: 'Divorced', label: t('fields.marital.divorced', 'Divorced') },
+                    { value: 'Widowed', label: t('fields.marital.widowed', 'Widowed') },
+                  ]} required />
+                  <Field name="address" label={t('fields.address', 'Residential address')} type="textarea" value={formData.address} onChange={handleChange} error={errors.address} required rows={2} />
+                  <Field name="phone_numbers" label={t('fields.phone', 'Phone number(s)')} value={formData.phone_numbers} onChange={handleChange} error={errors.phone_numbers} required placeholder={`e.g. ${country?.calling_code?.replace('+', '') || ''} 00 000 000`} inputMode="tel" autoComplete="tel">
+                    {country && (
+                      <div className="phone-pick">
+                        <span className="phone-prefix" aria-hidden="true">{country.calling_code}</span>
+                        <small className="phone-hint">{phoneHint}</small>
+                      </div>
+                    )}
+                  </Field>
+                  <Field name="occupation" label={t('fields.occupation', 'Occupation')} value={formData.occupation} onChange={handleChange} error={errors.occupation} required />
+                </div>
+              </section>
 
-            <div className="question-list">
-              {[
-                { name: 'eye_problem', label: t('fields.eyeProblem', 'Problems with eyesight') },
-                { name: 'mental_illness', label: t('fields.mentalIllness', 'Mental illness') },
-                { name: 'severe_illness', label: t('fields.severeIllness', 'Severe physical illness') },
-                { name: 'invited_to_police', label: t('fields.invitedPolice', 'Ever invited to a police station') },
-                { name: 'arrested_by_police', label: t('fields.arrestedPolice', 'Ever arrested by the police') },
-                { name: 'detained', label: t('fields.detained', 'Ever detained') },
-                { name: 'charged_with_offence', label: t('fields.chargedOffence', 'Ever charged with an offence') },
-                { name: 'jailed', label: t('fields.jailed', 'Ever imprisoned') },
-              ].map(q => (
-                <label key={q.name} className="check-row">
-                  <input
-                    type="checkbox"
-                    name={q.name}
-                    checked={formData[q.name]}
-                    onChange={() => handleCheckboxChange(q.name)}
-                    aria-describedby={`${q.name}-hint`}
-                  />
-                  <span>{q.label}</span>
-                </label>
-              ))}
-            </div>
+              {/* Step 2: Health */}
+              <section className={`form-panel${currentStep === 2 ? ' active' : ''}`} data-panel="2" role="tabpanel" aria-labelledby="step2-title" hidden={currentStep !== 2}>
+                <h2 id="step2-title" className="panel-title">
+                  <span className="step-num-badge">02</span>
+                  {t('steps.health', 'Health & Character')}
+                  <p className="panel-desc">{t('steps.healthDesc', 'Health and character declarations.')}</p>
+                </h2>
 
-            <div className="form-grid compact">
-              <Field name="temperament" label={t('fields.temperament', 'Temperament')} value={formData.temperament} onChange={handleChange} error={errors.temperament} required />
-              <Field name="health_explanation" label={t('fields.healthExplanation', 'Explanation')} type="textarea" value={formData.health_explanation} onChange={handleChange} error={errors.health_explanation} rows={3} span2 />
-            </div>
-          </section>
+                <div className="question-list">
+                  {[
+                    { name: 'eye_problem', label: t('fields.eyeProblem', 'Problems with eyesight') },
+                    { name: 'mental_illness', label: t('fields.mentalIllness', 'Mental illness') },
+                    { name: 'severe_illness', label: t('fields.severeIllness', 'Severe physical illness') },
+                    { name: 'invited_to_police', label: t('fields.invitedPolice', 'Ever invited to a police station') },
+                    { name: 'arrested_by_police', label: t('fields.arrestedPolice', 'Ever arrested by the police') },
+                    { name: 'detained', label: t('fields.detained', 'Ever detained') },
+                    { name: 'charged_with_offence', label: t('fields.chargedOffence', 'Ever charged with an offence') },
+                    { name: 'jailed', label: t('fields.jailed', 'Ever imprisoned') },
+                  ].map(q => (
+                    <label key={q.name} className="check-row">
+                      <input
+                        type="checkbox"
+                        name={q.name}
+                        checked={formData[q.name]}
+                        onChange={() => handleCheckboxChange(q.name)}
+                        aria-describedby={`${q.name}-hint`}
+                      />
+                      <span>{q.label}</span>
+                    </label>
+                  ))}
+                </div>
 
-          {/* Step 3: Experience */}
-          <section className={`form-panel${currentStep === 3 ? ' active' : ''}`} data-panel="3" role="tabpanel" aria-labelledby="step3-title" hidden={currentStep !== 3}>
-            <h2 id="step3-title" className="panel-title">
-              <span className="step-num-badge">03</span>
-              {t('steps.experience', 'Driving Experience')}
-              <p className="panel-desc">{t('steps.experienceDesc', 'Tell us where the applicant is starting from.')}</p>
-            </h2>
+                <div className="form-grid compact">
+                  <Field name="temperament" label={t('fields.temperament', 'Temperament')} value={formData.temperament} onChange={handleChange} error={errors.temperament} required />
+                  <Field name="health_explanation" label={t('fields.healthExplanation', 'Explanation')} type="textarea" value={formData.health_explanation} onChange={handleChange} error={errors.health_explanation} rows={3} span2 />
+                </div>
+              </section>
 
-            <div className="question-list">
-              {[
-                { name: 'driven_before', label: t('fields.drivenBefore', 'Has driven a vehicle before') },
-                { name: 'ready_to_start', label: t('fields.readyToStart', 'Ready to start classes now') },
-                { name: 'accepts_other_class', label: t('fields.acceptsOtherClass', 'Accepts other vehicle classes') },
-              ].map(q => (
-                <label key={q.name} className="check-row">
-                  <input
-                    type="checkbox"
-                    name={q.name}
-                    checked={formData[q.name]}
-                    onChange={() => handleCheckboxChange(q.name)}
-                  />
-                  <span>{q.label}</span>
-                </label>
-              ))}
-            </div>
+              {/* Step 3: Experience */}
+              <section className={`form-panel${currentStep === 3 ? ' active' : ''}`} data-panel="3" role="tabpanel" aria-labelledby="step3-title" hidden={currentStep !== 3}>
+                <h2 id="step3-title" className="panel-title">
+                  <span className="step-num-badge">03</span>
+                  {t('steps.experience', 'Driving Experience')}
+                  <p className="panel-desc">{t('steps.experienceDesc', 'Tell us where the applicant is starting from.')}</p>
+                </h2>
 
-            <div className="form-grid compact">
-              <Field name="vehicle_class" label={t('fields.vehicleClass', 'Vehicle class')} type="select" value={formData.vehicle_class} onChange={handleChange} error={errors.vehicle_class} options={[
-                { value: '', label: t('common.select', 'Select') },
-                { value: 'A', label: t('fields.vehicleClass.A', 'A — Motorcycle') },
-                { value: 'B', label: t('fields.vehicleClass.B', 'B — Car/Light Van') },
-                { value: 'C', label: t('fields.vehicleClass.C', 'C — Medium Goods') },
-                { value: 'D', label: t('fields.vehicleClass.D', 'D — Bus') },
-                { value: 'E', label: t('fields.vehicleClass.E', 'E — Articulated') },
-                { value: 'F', label: t('fields.vehicleClass.F', 'F — Tractor') },
-              ]} />
-            </div>
-          </section>
+                <div className="question-list">
+                  {[
+                    { name: 'driven_before', label: t('fields.drivenBefore', 'Has driven a vehicle before') },
+                    { name: 'ready_to_start', label: t('fields.readyToStart', 'Ready to start classes now') },
+                    { name: 'accepts_other_class', label: t('fields.acceptsOtherClass', 'Accepts other vehicle classes') },
+                  ].map(q => (
+                    <label key={q.name} className="check-row">
+                      <input
+                        type="checkbox"
+                        name={q.name}
+                        checked={formData[q.name]}
+                        onChange={() => handleCheckboxChange(q.name)}
+                      />
+                      <span>{q.label}</span>
+                    </label>
+                  ))}
+                </div>
 
-          {/* Step 4: Training */}
-          <section className={`form-panel${currentStep === 4 ? ' active' : ''}`} data-panel="4" role="tabpanel" aria-labelledby="step4-title" hidden={currentStep !== 4}>
-            <h2 id="step4-title" className="panel-title">
-              <span className="step-num-badge">04</span>
-              {t('steps.training', 'Training Details')}
-              <p className="panel-desc">{t('steps.trainingDesc', 'Select the planned training package.')}</p>
-            </h2>
+                <div className="form-grid compact">
+                  <Field name="vehicle_class" label={t('fields.vehicleClass', 'Vehicle class')} type="select" value={formData.vehicle_class} onChange={handleChange} error={errors.vehicle_class} options={[
+                    { value: '', label: t('common.select', 'Select') },
+                    { value: 'A', label: t('fields.vehicleClass.A', 'A — Motorcycle') },
+                    { value: 'B', label: t('fields.vehicleClass.B', 'B — Car/Light Van') },
+                    { value: 'C', label: t('fields.vehicleClass.C', 'C — Medium Goods') },
+                    { value: 'D', label: t('fields.vehicleClass.D', 'D — Bus') },
+                    { value: 'E', label: t('fields.vehicleClass.E', 'E — Articulated') },
+                    { value: 'F', label: t('fields.vehicleClass.F', 'F — Tractor') },
+                  ]} />
+                </div>
+              </section>
 
-            <div className="form-grid compact">
-              <Field name="training_type" label={t('fields.trainingType', 'Training type')} type="select" value={formData.training_type} onChange={handleChange} error={errors.training_type} required options={[
-                { value: '', label: t('common.select', 'Select') },
-                ...courses.map(c => ({ value: c.title, label: `${c.flag || ''} ${c.title}` })),
-              ]} />
-              <Field name="training_duration" label={t('fields.duration', 'Duration')} type="select" value={formData.training_duration} onChange={handleChange} error={errors.training_duration} required options={[
-                { value: '', label: t('common.select', 'Select') },
-                ...(formData.training_type ? (courses.find(c => c.title === formData.training_type)?.duration ? [courses.find(c => c.title === formData.training_type).duration] : []) : []),
-                ...Array.from(new Set(courses.map(c => c.duration).filter(Boolean))).map(d => ({ value: d, label: d })),
-              ]} />
-              <Field name="cost" label={t('fields.cost', 'Cost (SLe)')} type="select" value={formData.cost} onChange={handleChange} error={errors.cost} required options={[
-                { value: '', label: t('common.select', 'Select') },
-                ...(formData.training_type ? (courses.find(c => c.title === formData.training_type)?.price ? [courses.find(c => c.title === formData.training_type).price] : []) : []),
-                ...Array.from(new Set(courses.map(c => c.price).filter(Boolean))).map(p => ({ value: p, label: `SLe ${p}` })),
-              ]} />
-              <Field name="applicant_choice" label={t('fields.applicantChoice', "Applicant's choice")} value={formData.applicant_choice} onChange={handleChange} error={errors.applicant_choice} />
-            </div>
-            <div id="program-lock" className="program-lock" hidden>Selected program summary</div>
-          </section>
+              {/* Step 4: Training */}
+              <section className={`form-panel${currentStep === 4 ? ' active' : ''}`} data-panel="4" role="tabpanel" aria-labelledby="step4-title" hidden={currentStep !== 4}>
+                <h2 id="step4-title" className="panel-title">
+                  <span className="step-num-badge">04</span>
+                  {t('steps.training', 'Training Details')}
+                  <p className="panel-desc">{t('steps.trainingDesc', 'Select the planned training package.')}</p>
+                </h2>
 
-          {/* Footer actions */}
-          <footer className="reg-footer">
-            <button type="button" className="btn btn-secondary" onClick={prevStep} disabled={currentStep === 1} hidden={currentStep === 1}>
-              <span className="material-icons">arrow_back</span> {t('common.back', 'Back')}
-            </button>
-            <span className="step-status">{t('steps.status', 'Step')} {currentStep} {t('steps.of', 'of')} 4</span>
-            <button type="button" className="btn btn-secondary" onClick={nextStep} disabled={currentStep === 4} hidden={currentStep === 4}>
-              {t('common.next', 'Continue')} <span className="material-icons">arrow_forward</span>
-            </button>
-            <button type="submit" className="btn btn-primary" disabled={submitting} hidden={currentStep !== 4}>
-              {submitting ? t('common.submitting', 'Submitting…') : t('common.submit', 'Submit Application')} <span className="material-icons">check_circle</span>
-            </button>
-          </footer>
-        </form>
+                <div className="form-grid compact">
+                  <Field name="training_type" label={t('fields.trainingType', 'Training type')} type="select" value={formData.training_type} onChange={handleChange} error={errors.training_type} required options={[
+                    { value: '', label: t('common.select', 'Select') },
+                    ...courses.map(c => ({ value: c.title, label: `${c.flag || ''} ${c.title}` })),
+                  ]} />
+                  <Field name="training_duration" label={t('fields.duration', 'Duration')} type="select" value={formData.training_duration} onChange={handleChange} error={errors.training_duration} required options={[
+                    { value: '', label: t('common.select', 'Select') },
+                    ...(formData.training_type ? (courses.find(c => c.title === formData.training_type)?.duration ? [courses.find(c => c.title === formData.training_type).duration] : []) : []),
+                    ...Array.from(new Set(courses.map(c => c.duration).filter(Boolean))).map(d => ({ value: d, label: d })),
+                  ]} />
+                  <Field name="cost" label={t('fields.cost', 'Cost (SLe)')} type="select" value={formData.cost} onChange={handleChange} error={errors.cost} required options={[
+                    { value: '', label: t('common.select', 'Select') },
+                    ...(formData.training_type ? (courses.find(c => c.title === formData.training_type)?.price ? [courses.find(c => c.title === formData.training_type).price] : []) : []),
+                    ...Array.from(new Set(courses.map(c => c.price).filter(Boolean))).map(p => ({ value: p, label: `SLe ${p}` })),
+                  ]} />
+                  <Field name="applicant_choice" label={t('fields.applicantChoice', "Applicant's choice")} value={formData.applicant_choice} onChange={handleChange} error={errors.applicant_choice} />
+                </div>
+              </section>
+
+              {/* Footer actions */}
+              <footer className="reg-footer">
+                <button type="button" className="btn btn-secondary" onClick={prevStep} disabled={currentStep === 1} hidden={currentStep === 1}>
+                  <span className="material-icons">arrow_back</span> {t('common.back', 'Back')}
+                </button>
+                <span className="step-status">{t('steps.status', 'Step')} {currentStep} {t('steps.of', 'of')} 4</span>
+                <button type="button" className="btn btn-secondary" onClick={nextStep} disabled={currentStep === 4} hidden={currentStep === 4}>
+                  {t('common.next', 'Continue')} <span className="material-icons">arrow_forward</span>
+                </button>
+                <button type="submit" className="btn btn-primary" disabled={submitting} hidden={currentStep !== 4}>
+                  {submitting ? t('common.submitting', 'Submitting…') : t('common.submit', 'Submit Application')} <span className="material-icons">check_circle</span>
+                </button>
+              </footer>
+            </form>
+          </>
+        )}
       </div>
     </section>
   )
@@ -668,3 +690,5 @@ const initialFormData = {
   training_type: '', training_duration: '', cost: '', applicant_choice: '',
   passport_photo: null,
 }
+
+export default RegistrationPage

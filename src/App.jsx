@@ -1,4 +1,4 @@
-import { Routes, Route } from 'react-router-dom'
+import { Routes, Route, Outlet } from 'react-router-dom'
 import Header from './components/Header'
 import Hero from './components/Hero'
 import Statistics from './components/Statistics'
@@ -18,21 +18,31 @@ import RegistrationPage from './components/RegistrationPage'
 import './styles/dark.css'
 import './styles/textsize.css'
 
+function MainLayout() {
+  return (
+    <>
+      <Header />
+      <main>
+        <Outlet />
+      </main>
+      <SiteFooter />
+    </>
+  )
+}
+
 function App() {
   return (
     <div className="app-shell">
-      <Header />
-      <main>
-        <Routes>
+      <Routes>
+        <Route element={<MainLayout />}>
           <Route path="/" element={<><Hero /><Statistics /><ProgramsPreview /><LandingMission /><StudentSuccess /><LandingContact /></>} />
           <Route path="/about" element={<About />} />
           <Route path="/programs" element={<Programs />} />
           <Route path="/contact" element={<Contact />} />
           <Route path="/gallery" element={<Gallery />} />
-          <Route path="/register" element={<RegistrationPage />} />
-        </Routes>
-      </main>
-      <SiteFooter />
+        </Route>
+        <Route path="/register" element={<RegistrationPage />} />
+      </Routes>
       <TextSize />
       <ThemeToggle />
       <ChatBot />
