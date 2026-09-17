@@ -17,6 +17,23 @@ import TextSize from './components/TextSize'
 import RegistrationPage from './components/RegistrationPage'
 import './styles/dark.css'
 import './styles/textsize.css'
+// Admin
+import { AuthProvider } from './admin/context/AuthContext'
+import AdminLayout from './admin/AdminLayout'
+import AdminLogin from './admin/pages/Login'
+import Dashboard from './admin/pages/Dashboard'
+import Courses from './admin/pages/Courses'
+import Inquiries from './admin/pages/Inquiries'
+import Students from './admin/pages/Students'
+import GalleryAdmin from './admin/pages/Gallery'
+import Banners from './admin/pages/Banners'
+import Testimonials from './admin/pages/Testimonials'
+import AboutEditor from './admin/pages/AboutEditor'
+import ContactEditor from './admin/pages/ContactEditor'
+import FooterEditor from './admin/pages/FooterEditor'
+import Languages from './admin/pages/Languages'
+import Users from './admin/pages/Users'
+import StatisticsPage from './admin/pages/Statistics'
 
 function MainLayout() {
   return (
@@ -32,21 +49,42 @@ function MainLayout() {
 
 function App() {
   return (
-    <div className="app-shell">
-      <Routes>
-        <Route element={<MainLayout />}>
-          <Route path="/" element={<><Hero /><Statistics /><ProgramsPreview /><LandingMission /><StudentSuccess /><LandingContact /></>} />
-          <Route path="/about" element={<About />} />
-          <Route path="/programs" element={<Programs />} />
-          <Route path="/contact" element={<Contact />} />
-          <Route path="/gallery" element={<Gallery />} />
-        </Route>
-        <Route path="/register" element={<RegistrationPage />} />
-      </Routes>
-      <TextSize />
-      <ThemeToggle />
-      <ChatBot />
-    </div>
+    <AuthProvider>
+      <div className="app-shell">
+        <Routes>
+          {/* Public site */}
+          <Route element={<MainLayout />}>
+            <Route path="/" element={<><Hero /><Statistics /><ProgramsPreview /><LandingMission /><StudentSuccess /><LandingContact /></>} />
+            <Route path="/about" element={<About />} />
+            <Route path="/programs" element={<Programs />} />
+            <Route path="/contact" element={<Contact />} />
+            <Route path="/gallery" element={<Gallery />} />
+          </Route>
+          <Route path="/register" element={<RegistrationPage />} />
+
+          {/* Admin - every page fully managed in React (Django remains as fallback) */}
+          <Route path="/admin/login" element={<AdminLogin />} />
+          <Route path="/admin" element={<AdminLayout />}>
+            <Route index element={<Dashboard />} />
+            <Route path="courses" element={<Courses />} />
+            <Route path="banners" element={<Banners />} />
+            <Route path="inquiries" element={<Inquiries />} />
+            <Route path="students" element={<Students />} />
+            <Route path="gallery" element={<GalleryAdmin />} />
+            <Route path="testimonials" element={<Testimonials />} />
+            <Route path="about" element={<AboutEditor />} />
+            <Route path="contact" element={<ContactEditor />} />
+            <Route path="footer" element={<FooterEditor />} />
+            <Route path="languages" element={<Languages />} />
+            <Route path="statistics" element={<StatisticsPage />} />
+            <Route path="users" element={<Users />} />
+          </Route>
+        </Routes>
+        <TextSize />
+        <ThemeToggle />
+        <ChatBot />
+      </div>
+    </AuthProvider>
   )
 }
 

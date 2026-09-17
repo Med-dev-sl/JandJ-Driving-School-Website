@@ -1,0 +1,232 @@
+import { motion, AnimatePresence } from 'framer-motion'
+import { useEffect, useState } from 'react'
+import { useOutletContext } from 'react-router-dom'
+import Topbar from '../components/Topbar'
+import { PageMotion } from '../components/Motion'
+import { safeGet } from '../api/client'
+
+const tabs = ['Hero','Form','Campus & Cards','Coverage','FAQs','CTA']
+
+export default function ContactEditor(){
+  const { setOpen } = useOutletContext()
+  const [tab, setTab] = useState('Hero')
+  const [page, setPage] = useState({
+    hero_title:'Get in Touch with J & J Driving School', hero_subtitle:'We reply within hours — visit, call or send an inquiry.', hero_image:null, call_btn_text:'Call 1-800-DRIVE-JJ', call_btn_phone:'1-800-DRIVE-JJ', consult_btn_text:'Book Consultation',
+    form_label:'INSTANT RESPONSE INTAKE', form_title:'Send an Inquiry or Schedule a Consultation', form_description:'Fill the form and we will call you back.', form_privacy:'We respect your privacy. No spam.', program_options:'Foundations Program\nComprehensive Mastery\nRefresher Course\nIntensive Bootcamp',
+    campus_label:'MAIN CAMPUS & DISPATCH', campus_title:'Walk-ins Welcome', campus_subtitle:'Brooklyn Operational Center', campus_description:'Corner of 74th & Ridge Boulevard.', campus_address_line1:'7420 Ridge Blvd', campus_address_line2:'Brooklyn, NY 11209', campus_directions_text:'Get Directions', campus_map_url:'https://maps.google.com',
+    desk_label:'DESK SERVICES AVAILABLE ON-SITE', desk_services:'License processing\nDocument verification\nPayment & receipts',
+    service_areas_title:'Door-to-Door Pickup', service_areas_description:'We provide complimentary pickup in:', service_areas:'Bay Ridge\nSunset Park\nBorough Park', service_areas_note:'+ Surrounding NYC Zones',
+    fleet_title:'Dual-Pedal Safety Fleet', fleet_description:'Brand-new, instructor-controlled vehicles.',
+    faq_label:'NEED QUICK CLARIFICATION?', faq_title:'Frequently Asked Questions', faq_description:'Quick answers about lessons, pickup and road tests.',
+    cta_label:'IMMEDIATE ASSISTANCE', cta_title:'Have an urgent scheduling request or road test this week?', cta_description:'Our team can help you this week.', cta_phone:'1-800-DRIVE-JJ', cta_map_text:'Directions to Campus',
+  })
+  const [cards, setCards] = useState([
+    { id:1, icon:'call', label:'HOTLINE', title:'Phone Inquiries', description:'Talk to our team', line1:'1-800-DRIVE-JJ', line2:'Mon–Sat 8am–7pm', order:0 },
+    { id:2, icon:'mail', label:'EMAIL', title:'Email Us', description:'We reply quickly', line1:'info@jjdrivingschool.com', line2:'', order:1 },
+    { id:3, icon:'location_on', label:'CAMPUS', title:'Visit Us', description:'Walk-ins welcome', line1:'7420 Ridge Blvd', line2:'Brooklyn, NY 11209', order:2 },
+  ])
+  const [faqs, setFaqs] = useState([
+    { id:1, question:'Do you offer door-to-door pickup?', answer:'Yes, we pick you up from home, school or work in our service areas.', order:0 },
+    { id:2, question:'What is the pass rate?', answer:'98% first-time pass rate with our certified instructors.', order:1 },
+  ])
+  const [cardForm, setCardForm] = useState(null)
+  const [faqForm, setFaqForm] = useState(null)
+  const [toast, setToast] = useState('')
+
+  useEffect(()=>{
+    safeGet('/api/cms/contact/', null).then(d=>{
+      if(!d) return
+      setPage(p=>({
+        ...p,
+        hero_title: d.hero?.title||p.hero_title, hero_subtitle: d.hero?.subtitle||p.hero_subtitle, hero_image: d.hero?.image||p.hero_image, call_btn_text: d.hero?.call_btn_text||p.call_btn_text, call_btn_phone: d.hero?.call_btn_phone||p.call_btn_phone, consult_btn_text: d.hero?.consult_btn_text||p.consult_btn_text,
+        form_label: d.form?.label||p.form_label, form_title: d.form?.title||p.form_title, form_description: d.form?.description||p.form_description, form_privacy: d.form?.privacy||p.form_privacy, program_options: (d.form?.program_options||[]).join('\n') || p.program_options,
+        campus_label: d.campus?.label||p.campus_label, campus_title: d.campus?.title||p.campus_title, campus_subtitle: d.campus?.subtitle||p.campus_subtitle, campus_description: d.campus?.description||p.campus_description, campus_address_line1: d.campus?.address_line1||p.campus_address_line1, campus_address_line2: d.campus?.address_line2||p.campus_address_line2, campus_directions_text: d.campus?.directions_text||p.campus_directions_text, campus_map_url: d.campus?.map_url||p.campus_map_url,
+        desk_label: d.desk?.label||p.desk_label, desk_services: (d.desk?.services||[]).join('\n') || p.desk_services,
+        service_areas_title: d.service_areas?.title||p.service_areas_title, service_areas_description: d.service_areas?.description||p.service_areas_description, service_areas: (d.service_areas?.areas||[]).join('\n') || p.service_areas, service_areas_note: d.service_areas?.note||p.service_areas_note,
+        fleet_title: d.fleet?.title||p.fleet_title, fleet_description: d.fleet?.description||p.fleet_description,
+        faq_label: d.faq?.label||p.faq_label, faq_title: d.faq?.title||p.faq_title, faq_description: d.faq?.description||p.faq_description,
+        cta_label: d.cta?.label||p.cta_label, cta_title: d.cta?.title||p.cta_title, cta_description: d.cta?.description||p.cta_description, cta_phone: d.cta?.phone||p.cta_phone, cta_map_text: d.cta?.map_text||p.cta_map_text,
+      }))
+      if(d.cards) setCards(d.cards.map((c,i)=>({ id:c.id||i, icon:c.icon, label:c.label, title:c.title, description:c.description, line1:c.line1, line2:c.line2, order:c.order??i })))
+      if(d.faq?.items) setFaqs(d.faq.items.map((f,i)=>({ id:f.id||i, question:f.question, answer:f.answer, order:f.order??i })))
+    })
+  },[])
+
+  const flash = (m)=>{ setToast(m); setTimeout(()=>setToast(''),2200)}
+  const save = (e)=>{ e?.preventDefault(); flash('Contact page saved (demo). Wire to PUT /api/cms/contact/') }
+
+  const addCard = ()=> setCardForm({ icon:'call', label:'', title:'', description:'', line1:'', line2:'', order: cards.length })
+  const saveCard = (e)=>{ e.preventDefault(); if(!cardForm.title) return flash('Title required'); if(cardForm.id){ setCards(l=> l.map(x=> x.id===cardForm.id ? { ...cardForm } : x)); flash('Card updated')} else { setCards(l=> [{ id:Date.now(), ...cardForm }, ...l]); flash('Card added')}; setCardForm(null)}
+  const addFaq = ()=> setFaqForm({ question:'', answer:'', order: faqs.length })
+  const saveFaq = (e)=>{ e.preventDefault(); if(!faqForm.question) return flash('Question required'); if(faqForm.id){ setFaqs(l=> l.map(x=> x.id===faqForm.id ? { ...faqForm } : x)); flash('FAQ updated')} else { setFaqs(l=> [{ id:Date.now(), ...faqForm }, ...l]); flash('FAQ added')}; setFaqForm(null)}
+
+  const Field = ({ label, value, onChange, textarea })=>(
+    <div className="admin-field"><label>{label}</label>{textarea ? <textarea value={value} onChange={e=>onChange(e.target.value)} /> : <input value={value} onChange={e=>onChange(e.target.value)} />}</div>
+  )
+
+  return (
+    <>
+      <Topbar title="Contact Page" subtitle="Edit every section of /contact — live preview via /api/cms/contact/" onMenu={()=>setOpen(v=>!v)} actions={<button className="admin-primary-btn" onClick={save}><span className="material-icons" style={{fontSize:18}}>save</span> Save all</button>} />
+      <PageMotion className="admin-content">
+        {toast && <div className="admin-alert success">{toast}</div>}
+        <div style={{ display:'flex', gap:8, marginBottom:14, flexWrap:'wrap' }}>
+          {tabs.map(t=> <button key={t} onClick={()=>setTab(t)} className={tab===t ? 'admin-btn primary' : 'admin-btn'}>{t}</button>)}
+          <a href="/api/cms/contact/" target="_blank" rel="noreferrer" className="admin-btn" style={{ textDecoration:'none', marginLeft:'auto' }}>View JSON</a>
+        </div>
+
+        {tab==='Hero' && (
+          <div className="admin-card"><div className="admin-card-header"><h2>Hero</h2></div>
+            <form onSubmit={save} className="admin-card-body">
+              <div className="admin-form-grid">
+                <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Hero title</label><input value={page.hero_title} onChange={e=>setPage({...page, hero_title:e.target.value})} /></div>
+                <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Subtitle</label><textarea value={page.hero_subtitle} onChange={e=>setPage({...page, hero_subtitle:e.target.value})} /></div>
+                <Field label="Call button text" value={page.call_btn_text} onChange={v=>setPage({...page, call_btn_text:v})} />
+                <Field label="Call phone" value={page.call_btn_phone} onChange={v=>setPage({...page, call_btn_phone:v})} />
+                <Field label="Consult button text" value={page.consult_btn_text} onChange={v=>setPage({...page, consult_btn_text:v})} />
+                <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Hero image</label><div style={{ height:110, border:'1px dashed #d9dce1', borderRadius:10, overflow:'hidden', display:'grid', placeItems:'center', background:'#fcfcfd' }}>{page.hero_image ? <img src={page.hero_image} alt="" style={{width:'100%',height:'100%',objectFit:'cover'}}/> : <span style={{fontSize:12,color:'#9aa1b1'}}>No image</span>}</div><label className="admin-btn" style={{cursor:'pointer', width:'fit-content', marginTop:8}}>Upload<input type="file" accept="image/*" style={{display:'none'}} onChange={e=>{ const f=e.target.files?.[0]; if(f) setPage({...page, hero_image: URL.createObjectURL(f)})}} /></label></div>
+              </div>
+              <div className="admin-form-actions"><button className="admin-btn primary" type="submit">Save hero</button></div>
+            </form>
+          </div>
+        )}
+
+        {tab==='Form' && (
+          <div className="admin-card"><div className="admin-card-header"><h2>Inquiry form</h2></div>
+            <form onSubmit={save} className="admin-card-body">
+              <div className="admin-form-grid">
+                <Field label="Eyebrow label" value={page.form_label} onChange={v=>setPage({...page, form_label:v})} />
+                <Field label="Title" value={page.form_title} onChange={v=>setPage({...page, form_title:v})} />
+                <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Description</label><textarea value={page.form_description} onChange={e=>setPage({...page, form_description:e.target.value})} /></div>
+                <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Program options (one per line)</label><textarea value={page.program_options} onChange={e=>setPage({...page, program_options:e.target.value})} style={{ minHeight:120 }} /></div>
+                <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Privacy line</label><input value={page.form_privacy} onChange={e=>setPage({...page, form_privacy:e.target.value})} /></div>
+              </div>
+              <div className="admin-form-actions"><button className="admin-btn primary" type="submit">Save form</button></div>
+            </form>
+          </div>
+        )}
+
+        {tab==='Campus & Cards' && (
+          <>
+            <div className="admin-card" style={{ marginBottom:14 }}><div className="admin-card-header"><h2>Campus section</h2></div>
+              <form onSubmit={save} className="admin-card-body">
+                <div className="admin-form-grid">
+                  <Field label="Label" value={page.campus_label} onChange={v=>setPage({...page, campus_label:v})} />
+                  <Field label="Title" value={page.campus_title} onChange={v=>setPage({...page, campus_title:v})} />
+                  <Field label="Subtitle" value={page.campus_subtitle} onChange={v=>setPage({...page, campus_subtitle:v})} />
+                  <Field label="Directions text" value={page.campus_directions_text} onChange={v=>setPage({...page, campus_directions_text:v})} />
+                  <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Description</label><textarea value={page.campus_description} onChange={e=>setPage({...page, campus_description:e.target.value})} /></div>
+                  <Field label="Address line 1" value={page.campus_address_line1} onChange={v=>setPage({...page, campus_address_line1:v})} />
+                  <Field label="Address line 2" value={page.campus_address_line2} onChange={v=>setPage({...page, campus_address_line2:v})} />
+                  <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Map URL</label><input value={page.campus_map_url} onChange={e=>setPage({...page, campus_map_url:e.target.value})} /></div>
+                  <Field label="Desk label" value={page.desk_label} onChange={v=>setPage({...page, desk_label:v})} />
+                  <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Desk services (one per line)</label><textarea value={page.desk_services} onChange={e=>setPage({...page, desk_services:e.target.value})} /></div>
+                  <Field label="Fleet title" value={page.fleet_title} onChange={v=>setPage({...page, fleet_title:v})} />
+                  <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Fleet description</label><textarea value={page.fleet_description} onChange={e=>setPage({...page, fleet_description:e.target.value})} /></div>
+                </div>
+                <div className="admin-form-actions"><button className="admin-btn primary" type="submit">Save campus</button></div>
+              </form>
+            </div>
+
+            <div className="admin-card" style={{ marginBottom:14 }}>
+              <div className="admin-card-header"><div><h2>Contact cards ({cards.length})</h2><p>Info cards in the campus section</p></div><button className="admin-primary-btn" onClick={addCard}><span className="material-icons" style={{fontSize:18}}>add</span> Add card</button></div>
+              {cardForm && (
+                <form onSubmit={saveCard} className="admin-card-body" style={{ borderBottom:'1px solid #e6e8ec' }}>
+                  <div className="admin-form-grid">
+                    <div className="admin-field"><label>Icon (Material)</label><input value={cardForm.icon} onChange={e=>setCardForm({...cardForm, icon:e.target.value})} placeholder="call" /></div>
+                    <div className="admin-field"><label>Label</label><input value={cardForm.label} onChange={e=>setCardForm({...cardForm, label:e.target.value})} placeholder="HOTLINE" /></div>
+                    <div className="admin-field"><label>Title</label><input required value={cardForm.title} onChange={e=>setCardForm({...cardForm, title:e.target.value})} /></div>
+                    <div className="admin-field"><label>Order</label><input type="number" value={cardForm.order} onChange={e=>setCardForm({...cardForm, order:Number(e.target.value)})} /></div>
+                    <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Description</label><input value={cardForm.description} onChange={e=>setCardForm({...cardForm, description:e.target.value})} /></div>
+                    <div className="admin-field"><label>Line 1</label><input value={cardForm.line1} onChange={e=>setCardForm({...cardForm, line1:e.target.value})} /></div>
+                    <div className="admin-field"><label>Line 2</label><input value={cardForm.line2} onChange={e=>setCardForm({...cardForm, line2:e.target.value})} /></div>
+                  </div>
+                  <div className="admin-form-actions"><button type="button" className="admin-btn" onClick={()=>setCardForm(null)}>Cancel</button><button className="admin-btn primary" type="submit">Save card</button></div>
+                </form>
+              )}
+              <div className="admin-table-wrap">
+                <table className="admin-table">
+                  <thead><tr><th>Icon</th><th>Title</th><th>Label</th><th>Order</th><th></th></tr></thead>
+                  <tbody>
+                    {cards.sort((a,b)=>a.order-b.order).map(c=>(
+                      <tr key={c.id}><td><span className="material-icons" style={{ color:'#f99652' }}>{c.icon}</span></td><td><strong>{c.title}</strong><div style={{fontSize:11,color:'#6b7280'}}>{c.line1} {c.line2}</div></td><td>{c.label}</td><td>{c.order}</td><td><div className="admin-actions-row"><button className="admin-btn-sm" onClick={()=>setCardForm(c)}>Edit</button><button className="admin-btn-sm danger" onClick={()=>setCards(l=>l.filter(x=>x.id!==c.id))}>Delete</button></div></td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </>
+        )}
+
+        {tab==='Coverage' && (
+          <div className="admin-card"><div className="admin-card-header"><h2>Service coverage</h2></div>
+            <form onSubmit={save} className="admin-card-body">
+              <div className="admin-form-grid">
+                <Field label="Service areas title" value={page.service_areas_title} onChange={v=>setPage({...page, service_areas_title:v})} />
+                <Field label="Note (+ zones)" value={page.service_areas_note} onChange={v=>setPage({...page, service_areas_note:v})} />
+                <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Description</label><textarea value={page.service_areas_description} onChange={e=>setPage({...page, service_areas_description:e.target.value})} /></div>
+                <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Areas (one per line)</label><textarea value={page.service_areas} onChange={e=>setPage({...page, service_areas:e.target.value})} style={{ minHeight:120 }} /></div>
+              </div>
+              <div className="admin-form-actions"><button className="admin-btn primary" type="submit">Save coverage</button></div>
+            </form>
+          </div>
+        )}
+
+        {tab==='FAQs' && (
+          <>
+            <div className="admin-card" style={{ marginBottom:14 }}>
+              <div className="admin-card-header"><div><h2>FAQ header</h2><p>Heading above FAQ list</p></div><button className="admin-primary-btn" onClick={addFaq}><span className="material-icons" style={{fontSize:18}}>add</span> Add FAQ</button></div>
+              <form onSubmit={save} className="admin-card-body">
+                <div className="admin-form-grid">
+                  <Field label="Label" value={page.faq_label} onChange={v=>setPage({...page, faq_label:v})} />
+                  <Field label="Title" value={page.faq_title} onChange={v=>setPage({...page, faq_title:v})} />
+                  <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Description</label><textarea value={page.faq_description} onChange={e=>setPage({...page, faq_description:e.target.value})} /></div>
+                </div>
+                <div className="admin-form-actions"><button className="admin-btn primary" type="submit">Save header</button></div>
+              </form>
+            </div>
+            {faqForm && (
+              <div className="admin-card" style={{ marginBottom:14 }}>
+                <div className="admin-card-header"><h2>{faqForm.id ? 'Edit FAQ' : 'New FAQ'}</h2><button className="admin-btn" onClick={()=>setFaqForm(null)}>Close</button></div>
+                <form onSubmit={saveFaq} className="admin-card-body">
+                  <div className="admin-form-grid">
+                    <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Question</label><input required value={faqForm.question} onChange={e=>setFaqForm({...faqForm, question:e.target.value})} /></div>
+                    <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Answer</label><textarea required value={faqForm.answer} onChange={e=>setFaqForm({...faqForm, answer:e.target.value})} /></div>
+                    <div className="admin-field"><label>Order</label><input type="number" value={faqForm.order} onChange={e=>setFaqForm({...faqForm, order:Number(e.target.value)})} /></div>
+                  </div>
+                  <div className="admin-form-actions"><button type="button" className="admin-btn" onClick={()=>setFaqForm(null)}>Cancel</button><button className="admin-btn primary" type="submit">Save</button></div>
+                </form>
+              </div>
+            )}
+            <div className="admin-card">
+              <div className="admin-table-wrap">
+                <table className="admin-table">
+                  <thead><tr><th>Question</th><th>Answer</th><th>Order</th><th></th></tr></thead>
+                  <tbody>
+                    {faqs.sort((a,b)=>a.order-b.order).map(f=>(
+                      <tr key={f.id}><td style={{ fontWeight:600, maxWidth:260 }}>{f.question}</td><td style={{ maxWidth:380, fontSize:12, color:'#475467', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }} title={f.answer}>{f.answer}</td><td>{f.order}</td><td><div className="admin-actions-row"><button className="admin-btn-sm" onClick={()=>setFaqForm(f)}>Edit</button><button className="admin-btn-sm danger" onClick={()=>setFaqs(l=>l.filter(x=>x.id!==f.id))}>Delete</button></div></td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </>
+        )}
+
+        {tab==='CTA' && (
+          <div className="admin-card"><div className="admin-card-header"><h2>Immediate assistance CTA</h2></div>
+            <form onSubmit={save} className="admin-card-body">
+              <div className="admin-form-grid">
+                <Field label="Label" value={page.cta_label} onChange={v=>setPage({...page, cta_label:v})} />
+                <Field label="Phone" value={page.cta_phone} onChange={v=>setPage({...page, cta_phone:v})} />
+                <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Title</label><input value={page.cta_title} onChange={e=>setPage({...page, cta_title:e.target.value})} /></div>
+                <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Description</label><textarea value={page.cta_description} onChange={e=>setPage({...page, cta_description:e.target.value})} /></div>
+                <Field label="Map button text" value={page.cta_map_text} onChange={v=>setPage({...page, cta_map_text:v})} />
+              </div>
+              <div className="admin-form-actions"><button className="admin-btn primary" type="submit">Save CTA</button></div>
+            </form>
+          </div>
+        )}
+      </PageMotion>
+    </>
+  )
+}
