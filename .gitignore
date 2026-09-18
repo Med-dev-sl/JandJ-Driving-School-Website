@@ -24,3 +24,5 @@ dist-ssr
 *.sw?
 file.txt
 file.txt.pub
+media/
+venv/
