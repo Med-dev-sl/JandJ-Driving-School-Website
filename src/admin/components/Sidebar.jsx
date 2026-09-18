@@ -1,6 +1,8 @@
-import { NavLink } from 'react-router-dom'
+import { useState } from 'react'
+import { NavLink, useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { useAuth } from '../context/AuthContext'
+import ConfirmModal from './ConfirmModal'
 import logo from '../../assets/logo.jpeg'
 
 const navGroups = [
@@ -36,7 +38,14 @@ const navGroups = [
 
 export default function Sidebar({ open, onClose }) {
   const { user, logout } = useAuth()
+  const navigate = useNavigate()
+  const [confirmOpen, setConfirmOpen] = useState(false)
   const initials = (user?.username?.[0] || 'A').toUpperCase()
+  const handleLogout = ()=>{
+    setConfirmOpen(false)
+    logout()
+    navigate('/admin/login', { replace: true })
+  }
   return (
     <motion.aside
       initial={{ x: 0 }}
@@ -77,7 +86,7 @@ export default function Sidebar({ open, onClose }) {
             <strong style={{ display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user?.username || 'Admin'}</strong>
             <span>{user?.role || 'Staff'}</span>
           </div>
-          <motion.button whileTap={{ scale:0.94 }} className="admin-icon-btn" style={{ background: '#fff', borderColor: '#e6e8ec' }} onClick={logout} title="Logout">
+          <motion.button whileTap={{ scale:0.94 }} className="admin-icon-btn" style={{ background: '#fff', borderColor: '#e6e8ec' }} onClick={()=>setConfirmOpen(true)} title="Logout">
             <span className="material-icons" style={{ fontSize: 18 }}>logout</span>
           </motion.button>
         </motion.div>
@@ -85,6 +94,16 @@ export default function Sidebar({ open, onClose }) {
           v1.1.0 • Portal
         </a>
       </motion.div>
+      <ConfirmModal
+        open={confirmOpen}
+        title="Confirm logout"
+        message="Are you sure you want to logout? You will be redirected to the login page."
+        confirmText="Yes, logout"
+        cancelText="No, stay"
+        onConfirm={handleLogout}
+        onCancel={()=>setConfirmOpen(false)}
+        variant="danger"
+      />
     </motion.aside>
   )
 }

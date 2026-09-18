@@ -274,6 +274,26 @@
 .admin-shimmer{ background: linear-gradient(90deg, #f2f3f5 25%, #e6e8ec 37%, #f2f3f5 63%); background-size:400% 100%; animation: adminShimmer 1.2s ease-in-out infinite; }
 .admin-float{ animation: adminFloat 4s ease-in-out infinite; }
 
+/* reusable feedback modal — straight corners, orange outline, left-aligned where needed */
+.admin-modal-overlay{
+  position:fixed; inset:0; background: rgba(15,17,21,0.44); backdrop-filter: blur(4px) saturate(1.1);
+  display:grid; place-items:center; z-index:100; padding:24px;
+}
+.admin-modal-card{
+  width: min(420px, 100%); background:#fff; border:2px solid var(--admin-accent); border-radius:0;
+  box-shadow: var(--admin-shadow-lg); padding:22px 22px 18px; text-align:center; position:relative;
+}
+.admin-modal-card::before{
+  content:""; position:absolute; inset:0; border-radius:0; pointer-events:none; opacity:0.5;
+  background: linear-gradient(180deg, rgba(249,150,82,0.10), transparent 60%);
+}
+.admin-modal-icon{ width:56px; height:56px; border-radius:0; display:grid; place-items:center; margin:0 auto 12px; font-size:30px; border:1.5px solid var(--admin-accent); }
+.admin-modal-icon.success{ background:#e8f5ee; color:#0f5132; border-color:#0f5132; }
+.admin-modal-icon.error{ background:#fef3f2; color:#b42318; border-color:#b42318; }
+.admin-modal-icon .material-icons{ font-size:30px }
+.admin-modal-title{ font-family:Fraunces, Georgia, serif; font-size:18px; font-weight:700; margin:0 0 6px; letter-spacing:-.01em; text-align:center; }
+.admin-modal-message{ font-size:13px; color:var(--admin-muted); margin:0; line-height:1.5; text-align:center; }
+
 /* page header pattern */
 .admin-page-pattern{ position:absolute; inset:0; pointer-events:none; opacity:.06; background: radial-gradient(1px 1px at 1px 1px, #f99652 1px, transparent 0); background-size: 18px 18px; }
 

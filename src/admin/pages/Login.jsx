@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import logo from '../../assets/logo.jpeg'
+import FeedbackModal from '../components/FeedbackModal'
 import '../styles/Admin.css'
 
 export default function AdminLogin() {
@@ -10,10 +11,17 @@ export default function AdminLogin() {
   const [form, setForm] = useState({ username: '', password: '' })
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [modal, setModal] = useState({ open:false, type:'success', title:'', message:'' })
 
   if (isAuthenticated) {
     // redirect if already logged in
     setTimeout(() => nav('/admin', { replace: true }), 0)
+  }
+
+  const closeModal = ()=>{
+    const wasSuccess = modal.type==='success'
+    setModal(m=>({ ...m, open:false }))
+    if(wasSuccess) nav('/admin', { replace: true })
   }
 
   const onSubmit = async (e) => {
@@ -22,9 +30,13 @@ export default function AdminLogin() {
     setLoading(true)
     try {
       await login(form)
-      nav('/admin', { replace: true })
+      setModal({ open:true, type:'success', title:'Login successful', message:`Welcome back, ${form.username || 'Admin'}! You will be redirected to the dashboard.` })
+      // auto-redirect after 1.4s if user doesn't close
+      setTimeout(()=>{ setModal(m=> m.open ? ({...m, open:false}) : m); nav('/admin', { replace: true }) }, 1400)
     } catch (err) {
-      setError(err.message || 'Invalid credentials. Please try again.')
+      const msg = err.message || 'Wrong password or username. Please check your credentials and try again.'
+      setError(msg)
+      setModal({ open:true, type:'error', title:'Login failed', message: msg.includes('Wrong') ? msg : `Wrong password. ${msg}` })
     } finally {
       setLoading(false)
     }
@@ -69,18 +81,19 @@ export default function AdminLogin() {
             <a href="/password-reset/" style={{ color:'#f99652', textDecoration:'none', fontWeight:700 }}>Forgot password?</a>
           </div>
 
-          <button className="admin-primary-btn" style={{ width:'100%', justifyContent:'center', padding:'12px' }} disabled={loading}>
+          <button className="admin-primary-btn" style={{ width:'100%', justifyContent:'center', padding:'12px', borderRadius:0, border:'1.5px solid #f99652' }} disabled={loading}>
             {loading ? 'Signing in…' : 'Sign in'}
             <span className="material-icons" style={{ fontSize: 18 }}>arrow_forward</span>
           </button>
-
-          <div style={{ textAlign:'center', marginTop:14, fontSize:12, color:'#6b7280' }}>
-            <Link to="/" style={{ color:'#6b7280', textDecoration:'none' }}>← Back to website</Link>
-            <span style={{ margin:'0 8px', opacity:.4 }}>•</span>
-            <a href="/admin/" style={{ color:'#6b7280', textDecoration:'none' }}>Django admin</a>
-          </div>
         </div>
       </form>
+      <FeedbackModal
+        open={modal.open}
+        type={modal.type}
+        title={modal.title}
+        message={modal.message}
+        onClose={closeModal}
+      />
     </div>
   )
 }
