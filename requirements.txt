@@ -7,3 +7,5 @@ djangorestframework==3.16.1
 Pillow==11.3.0
 sqlparse==0.5.5
 asgiref==3.11.1
+cloudinary==1.44.1
+django-cloudinary-storage==0.3.0

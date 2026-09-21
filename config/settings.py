@@ -188,8 +188,25 @@ WHITENOISE_USE_FINDERS = True
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
-# On Vercel filesystem is ephemeral — for persistent media use S3/R2 via django-storages
-# Example if AWS_* envs set: uncomment to use S3
+# --- Cloudinary for persistent media on Vercel (ephemeral filesystem) ---
+# Set CLOUDINARY_URL=cloudinary://<API_KEY>:<API_SECRET>@<CLOUD_NAME> in Vercel env
+# or set CLOUDINARY_CLOUD_NAME / CLOUDINARY_API_KEY / CLOUDINARY_API_SECRET
+if os.environ.get('CLOUDINARY_URL') or os.environ.get('CLOUDINARY_CLOUD_NAME'):
+    INSTALLED_APPS += ['cloudinary', 'cloudinary_storage']
+    # Django 4.2+: use STORAGES, keep fallback for DEFAULT_FILE_STORAGE
+    CLOUDINARY_STORAGE = {
+        'CLOUD_NAME': os.environ.get('CLOUDINARY_CLOUD_NAME', ''),
+        'API_KEY': os.environ.get('CLOUDINARY_API_KEY', ''),
+        'API_SECRET': os.environ.get('CLOUDINARY_API_SECRET', ''),
+    }
+    # If CLOUDINARY_URL is set, django-cloudinary-storage will parse it automatically
+    DEFAULT_FILE_STORAGE = 'cloudinary_storage.storage.MediaCloudinaryStorage'
+    # For Django 5+ STORAGES dict
+    STORAGES = {
+        "default": {"BACKEND": "cloudinary_storage.storage.MediaCloudinaryStorage"},
+        "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
+    }
+# Fallback: On Vercel filesystem is ephemeral — for S3/R2 via django-storages
 # if os.environ.get('AWS_STORAGE_BUCKET_NAME'):
 #     DEFAULT_FILE_STORAGE = 'storages.backends.s3boto3.S3Boto3Storage'
 
