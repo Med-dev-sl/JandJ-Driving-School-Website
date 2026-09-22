@@ -26,3 +26,6 @@ file.txt
 file.txt.pub
 media/
 venv/
+.vercel
+.env*
+staticfiles/
