@@ -19,10 +19,22 @@ from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib.auth import views as auth_views
+from django.http import JsonResponse
 from . import views
 from .admin_views import student_registration, student_registration_download, student_registration_preview
 
+def health(request):
+    return JsonResponse({
+        "ok": True,
+        "service": "jandj-backend",
+        "message": "J & J Driving School API is running",
+        "django_admin": "/django-admin/",
+        "api": "/api/cms/programs/",
+        "docs": "Use /api/cms/programs/, /api/cms/banner/, etc. Frontend is on Vercel.",
+    })
+
 urlpatterns = [
+    path('', health, name='health'),
     path('django-admin/registrations/new/', admin.site.admin_view(student_registration), name='admin-student-registration'),
     path('django-admin/registrations/<int:application_id>/preview/', admin.site.admin_view(student_registration_preview), name='admin-student-registration-preview'),
     path('django-admin/registrations/<int:application_id>/download/', admin.site.admin_view(student_registration_download), name='admin-student-registration-download'),
