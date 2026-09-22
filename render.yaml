@@ -1,0 +1,48 @@
+services:
+  - type: web
+    name: jandj-backend
+    env: python
+    region: frankfurt # closest to Sierra Leone / EU
+    plan: starter
+    branch: main
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate
+    startCommand: gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 3 --timeout 120
+    healthCheckPath: /api/cms/programs/
+    autoDeploy: true
+    envVars:
+      - key: DJANGO_DEBUG
+        value: False
+      - key: DJANGO_SETTINGS_MODULE
+        value: config.settings
+      - key: PYTHON_VERSION
+        value: 3.11.11
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: jandj-db
+          property: connectionString
+      - key: CLOUDINARY_URL
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: DJANGO_ALLOWED_HOSTS
+        value: .onrender.com
+      - key: CSRF_TRUSTED_ORIGINS
+        value: https://*.onrender.com,https://*.vercel.app
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://*.vercel.app
+      - key: DEFAULT_FROM_EMAIL
+        value: J & J Driving School <noreply@jandjdriving.com>
+
+databases:
+  - name: jandj-db
+    plan: starter
+    region: frankfurt
+    ipAllowList: [] # allow only internal Render services
