@@ -1,0 +1,955 @@
+"""
+CMS Admin API — authenticated CRUD for React admin UI.
+All routes are under /api/admin/cms/ and require staff login (session).
+Handles JSON + multipart (for images) and uses Cloudinary storage when CLOUDINARY_URL is set.
+CORS: mirrors cms/views._add_cors but allows credentials and PUT/PATCH/DELETE.
+"""
+import json
+from django.http import JsonResponse
+from django.views.decorators.csrf import csrf_exempt
+from django.conf import settings
+from .models import (
+    HomeBanner, HomeMission, TestimonialSection, Testimonial,
+    Statistic, Course, ProgramHero, WhyChooseReason,
+    AboutPage, AboutPillar, AboutMentor,
+    ContactPage, ContactCard, Faq, ContactInquiry,
+    SiteFooter, FooterLink, FooterSocial,
+    GalleryHero, GalleryItem, Language, Translation
+)
+
+# ── CORS + auth helpers ──────────────────────────────
+def _admin_cors(request):
+    origin = request.headers.get('Origin', '')
+    allowed = getattr(settings, 'CORS_ALLOWED_ORIGINS', [])
+    if origin in allowed:
+        return origin
+    # allow vercel preview origins that contain vercel.app
+    if origin and ('vercel.app' in origin or 'onrender.com' in origin):
+        return origin
+    return allowed[0] if allowed else '*'
+
+def _add_cors(resp, request):
+    resp['Access-Control-Allow-Origin'] = _admin_cors(request)
+    resp['Access-Control-Allow-Methods'] = 'GET, POST, PUT, PATCH, DELETE, OPTIONS'
+    resp['Access-Control-Allow-Headers'] = 'Content-Type, Authorization, X-CSRFToken'
+    resp['Access-Control-Allow-Credentials'] = 'true'
+    resp['Vary'] = 'Origin'
+    return resp
+
+def _require_staff(request):
+    if not request.user.is_authenticated:
+        return JsonResponse({'ok': False, 'error': 'Authentication required. POST to /login/ first.'}, status=401)
+    if not request.user.is_staff:
+        return JsonResponse({'ok': False, 'error': 'Staff permission required.'}, status=403)
+    return None
+
+def _parse(request):
+    """Return dict of fields (handles JSON or form-data). Files via request.FILES separately."""
+    if request.content_type and 'application/json' in request.content_type:
+        try:
+            return json.loads(request.body or '{}')
+        except json.JSONDecodeError:
+            return {}
+    # form-data / x-www-form
+    data = request.POST.dict()
+    # coerce booleans
+    for k in list(data.keys()):
+        if data[k] in ('true', 'false'):
+            data[k] = data[k] == 'true'
+        elif data[k] == 'on':
+            data[k] = True
+        elif data[k] == 'off' or data[k] == '':
+            # keep empty string for optional; booleans already handled
+            pass
+    return data
+
+def _abs(request, field):
+    return request.build_absolute_uri(field.url) if field and hasattr(field, 'url') else None
+
+def _bool(v, default=False):
+    if isinstance(v, bool):
+        return v
+    if isinstance(v, str):
+        return v.lower() in ('true', 'on', '1', 'yes')
+    return bool(v) if v is not None else default
+
+# ── generic OPTIONS ──────────────────────────────
+def _options(request):
+    resp = JsonResponse({})
+    return _add_cors(resp, request)
+
+# ════════════════════════════════════════════════════
+# Courses
+# ════════════════════════════════════════════════════
+@csrf_exempt
+def courses_admin(request, pk=None):
+    if request.method == 'OPTIONS':
+        return _options(request)
+    # GET list is public? keep staff for write, but allow staff to read all (including inactive)
+    if request.method == 'GET':
+        err = _require_staff(request)
+        if err:
+            return _add_cors(err, request)
+        qs = Course.objects.all().order_by('price')
+        data = [{
+            'id': c.id, 'title': c.title, 'slug': c.slug, 'description': c.description,
+            'short_description': c.short_description, 'duration': c.duration,
+            'price': str(c.price), 'tag': c.tag, 'tag_display': c.get_tag_display() if c.tag else '',
+            'image': _abs(request, c.image), 'is_active': c.is_active, 'created_at': c.created_at.isoformat() if c.created_at else None
+        } for c in qs]
+        resp = JsonResponse({'ok': True, 'items': data, 'count': len(data)})
+        return _add_cors(resp, request)
+
+    # POST create
+    if request.method == 'POST' and pk is None:
+        err = _require_staff(request)
+        if err:
+            return _add_cors(err, request)
+        data = _parse(request)
+        try:
+            c = Course(
+                title=data.get('title') or '',
+                slug=data.get('slug') or (data.get('title','').lower().replace(' ','-').replace('--','-')),
+                description=data.get('description') or '',
+                short_description=data.get('short_description') or '',
+                duration=data.get('duration') or '',
+                price=data.get('price') or 0,
+                tag=data.get('tag') or '',
+                is_active=_bool(data.get('is_active'), True),
+            )
+            if 'image' in request.FILES:
+                c.image = request.FILES['image']
+            c.save()
+            resp = JsonResponse({'ok': True, 'id': c.id})
+            return _add_cors(resp, request)
+        except Exception as e:
+            resp = JsonResponse({'ok': False, 'error': str(e)}, status=400)
+            return _add_cors(resp, request)
+
+    # Detail: PUT / PATCH / DELETE
+    if pk is not None:
+        err = _require_staff(request)
+        if err:
+            return _add_cors(err, request)
+        try:
+            c = Course.objects.get(pk=pk)
+        except Course.DoesNotExist:
+            resp = JsonResponse({'ok': False, 'error': 'Not found'}, status=404)
+            return _add_cors(resp, request)
+        if request.method in ('PUT', 'PATCH'):
+            data = _parse(request)
+            for field in ['title','slug','description','short_description','duration','price','tag']:
+                if field in data:
+                    setattr(c, field, data[field])
+            if 'is_active' in data:
+                c.is_active = _bool(data['is_active'], c.is_active)
+            if 'image' in request.FILES:
+                c.image = request.FILES['image']
+            elif data.get('image') == '' or data.get('remove_image'):
+                c.image = None
+            c.save()
+            resp = JsonResponse({'ok': True, 'id': c.id})
+            return _add_cors(resp, request)
+        if request.method == 'DELETE':
+            c.delete()
+            resp = JsonResponse({'ok': True})
+            return _add_cors(resp, request)
+
+    resp = JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405)
+    return _add_cors(resp, request)
+
+# ════════════════════════════════════════════════════
+# HomeBanner
+# ════════════════════════════════════════════════════
+@csrf_exempt
+def banners_admin(request, pk=None):
+    if request.method == 'OPTIONS':
+        return _options(request)
+    if request.method == 'GET':
+        # allow any staff to list; public single handled by separate GET api, this is admin list
+        err = _require_staff(request)
+        if err:
+            return _add_cors(err, request)
+        qs = HomeBanner.objects.all().order_by('-updated_at')
+        data = [{'id': b.id, 'title': b.title, 'subtitle': b.subtitle, 'announcement': b.announcement, 'image': _abs(request, b.image), 'is_active': b.is_active, 'updated_at': b.updated_at.isoformat() if b.updated_at else None} for b in qs]
+        return _add_cors(JsonResponse({'ok': True, 'items': data}), request)
+    if request.method == 'POST' and pk is None:
+        err = _require_staff(request)
+        if err:
+            return _add_cors(err, request)
+        d = _parse(request)
+        b = HomeBanner(title=d.get('title',''), subtitle=d.get('subtitle',''), announcement=d.get('announcement',''), is_active=_bool(d.get('is_active'), True))
+        if 'image' in request.FILES:
+            b.image = request.FILES['image']
+        b.save()
+        return _add_cors(JsonResponse({'ok': True, 'id': b.id}), request)
+    if pk is not None:
+        err = _require_staff(request)
+        if err:
+            return _add_cors(err, request)
+        try:
+            b = HomeBanner.objects.get(pk=pk)
+        except HomeBanner.DoesNotExist:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
+        if request.method in ('PUT','PATCH'):
+            d = _parse(request)
+            for f in ['title','subtitle','announcement']:
+                if f in d:
+                    setattr(b, f, d[f])
+            if 'is_active' in d:
+                b.is_active = _bool(d['is_active'], b.is_active)
+            if 'image' in request.FILES:
+                b.image = request.FILES['image']
+            b.save()
+            return _add_cors(JsonResponse({'ok': True}), request)
+        if request.method == 'DELETE':
+            b.delete()
+            return _add_cors(JsonResponse({'ok': True}), request)
+    return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
+
+# ════════════════════════════════════════════════════
+# Gallery
+# ════════════════════════════════════════════════════
+@csrf_exempt
+def gallery_admin(request, pk=None):
+    if request.method == 'OPTIONS':
+        return _options(request)
+    # pk is GalleryItem id; hero is separate endpoint
+    if request.method == 'GET' and pk is None:
+        err = _require_staff(request)
+        if err:
+            return _add_cors(err, request)
+        items = GalleryItem.objects.all().order_by('order','pk')
+        data = [{'id': i.id, 'category': i.category, 'title': i.title, 'description': i.description, 'alt': i.alt, 'image': _abs(request, i.image), 'is_video': i.is_video, 'video': _abs(request, i.video), 'video_url': i.video_url, 'duration': i.duration, 'order': i.order, 'is_active': i.is_active} for i in items]
+        return _add_cors(JsonResponse({'ok': True, 'items': data}), request)
+    if request.method == 'POST' and pk is None:
+        err = _require_staff(request)
+        if err:
+            return _add_cors(err, request)
+        d = _parse(request)
+        g = GalleryItem(
+            category=d.get('category') or 'trainers',
+            title=d.get('title') or '',
+            description=d.get('description') or '',
+            alt=d.get('alt') or '',
+            is_video=_bool(d.get('is_video'), False),
+            video_url=d.get('video_url') or '',
+            duration=d.get('duration') or '',
+            order=int(d.get('order') or 0),
+            is_active=_bool(d.get('is_active'), True),
+        )
+        if 'image' in request.FILES:
+            g.image = request.FILES['image']
+        if 'video' in request.FILES:
+            g.video = request.FILES['video']
+        g.save()
+        return _add_cors(JsonResponse({'ok': True, 'id': g.id}), request)
+    if pk is not None:
+        err = _require_staff(request)
+        if err:
+            return _add_cors(err, request)
+        try:
+            g = GalleryItem.objects.get(pk=pk)
+        except GalleryItem.DoesNotExist:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
+        if request.method in ('PUT','PATCH'):
+            d = _parse(request)
+            for f in ['category','title','description','alt','video_url','duration']:
+                if f in d:
+                    setattr(g, f, d[f])
+            for f in ['is_video','is_active']:
+                if f in d:
+                    setattr(g, f, _bool(d[f], getattr(g,f)))
+            if 'order' in d:
+                g.order = int(d['order'])
+            if 'image' in request.FILES:
+                g.image = request.FILES['image']
+            if 'video' in request.FILES:
+                g.video = request.FILES['video']
+            g.save()
+            return _add_cors(JsonResponse({'ok': True}), request)
+        if request.method == 'DELETE':
+            g.delete()
+            return _add_cors(JsonResponse({'ok': True}), request)
+    return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
+
+@csrf_exempt
+def gallery_hero_admin(request):
+    if request.method == 'OPTIONS':
+        return _options(request)
+    err = _require_staff(request)
+    if err:
+        return _add_cors(err, request)
+    hero = GalleryHero.objects.first()
+    if request.method == 'GET':
+        if not hero:
+            return _add_cors(JsonResponse({'ok': True, 'hero': None}), request)
+        return _add_cors(JsonResponse({'ok': True, 'hero': {'id': hero.id, 'label': hero.label, 'title': hero.title, 'description': hero.description, 'image': _abs(request, hero.image), 'is_active': hero.is_active}}), request)
+    if request.method in ('POST','PUT','PATCH'):
+        d = _parse(request)
+        if not hero:
+            hero = GalleryHero()
+        for f in ['label','title','description']:
+            if f in d:
+                setattr(hero, f, d[f])
+        if 'is_active' in d:
+            hero.is_active = _bool(d['is_active'], True)
+        if 'image' in request.FILES:
+            hero.image = request.FILES['image']
+        hero.save()
+        return _add_cors(JsonResponse({'ok': True, 'id': hero.id}), request)
+    return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
+
+# ════════════════════════════════════════════════════
+# Testimonials
+# ════════════════════════════════════════════════════
+@csrf_exempt
+def testimonials_admin(request, pk=None):
+    # pk is Testimonial id
+    if request.method == 'OPTIONS':
+        return _options(request)
+    if request.method == 'GET' and pk is None:
+        err = _require_staff(request)
+        if err:
+            return _add_cors(err, request)
+        sec = TestimonialSection.objects.first()
+        items = Testimonial.objects.all().order_by('order','pk') if sec else Testimonial.objects.all().order_by('order','pk')
+        data = [{'id': t.id, 'name': t.name, 'program': t.program, 'quote': t.quote, 'photo': _abs(request, t.photo), 'order': t.order, 'is_active': t.is_active, 'section': t.section_id} for t in items]
+        sec_data = {'id': sec.id, 'label': sec.label, 'title': sec.title, 'description': sec.description, 'is_active': sec.is_active} if sec else None
+        return _add_cors(JsonResponse({'ok': True, 'section': sec_data, 'items': data}), request)
+    if request.method == 'POST' and pk is None:
+        err = _require_staff(request)
+        if err:
+            return _add_cors(err, request)
+        d = _parse(request)
+        sec = TestimonialSection.objects.first()
+        if not sec:
+            sec = TestimonialSection.objects.create(label='STUDENT SUCCESS', title='Stories', description='')
+        t = Testimonial(section=sec, name=d.get('name',''), program=d.get('program',''), quote=d.get('quote',''), order=int(d.get('order') or 0), is_active=_bool(d.get('is_active'), True))
+        if 'photo' in request.FILES:
+            t.photo = request.FILES['photo']
+        t.save()
+        return _add_cors(JsonResponse({'ok': True, 'id': t.id}), request)
+    if pk is not None:
+        err = _require_staff(request)
+        if err:
+            return _add_cors(err, request)
+        try:
+            t = Testimonial.objects.get(pk=pk)
+        except Testimonial.DoesNotExist:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
+        if request.method in ('PUT','PATCH'):
+            d = _parse(request)
+            for f in ['name','program','quote']:
+                if f in d:
+                    setattr(t, f, d[f])
+            if 'order' in d:
+                t.order = int(d['order'])
+            if 'is_active' in d:
+                t.is_active = _bool(d['is_active'], t.is_active)
+            if 'photo' in request.FILES:
+                t.photo = request.FILES['photo']
+            t.save()
+            return _add_cors(JsonResponse({'ok': True}), request)
+        if request.method == 'DELETE':
+            t.delete()
+            return _add_cors(JsonResponse({'ok': True}), request)
+    return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
+
+@csrf_exempt
+def testimonial_section_admin(request):
+    if request.method == 'OPTIONS':
+        return _options(request)
+    err = _require_staff(request)
+    if err:
+        return _add_cors(err, request)
+    sec = TestimonialSection.objects.first()
+    if request.method == 'GET':
+        if not sec:
+            return _add_cors(JsonResponse({'ok': True, 'section': None}), request)
+        return _add_cors(JsonResponse({'ok': True, 'section': {'id': sec.id, 'label': sec.label, 'title': sec.title, 'description': sec.description, 'is_active': sec.is_active}}), request)
+    if request.method in ('POST','PUT','PATCH'):
+        d = _parse(request)
+        if not sec:
+            sec = TestimonialSection()
+        for f in ['label','title','description']:
+            if f in d:
+                setattr(sec, f, d[f])
+        if 'is_active' in d:
+            sec.is_active = _bool(d['is_active'], True)
+        sec.save()
+        return _add_cors(JsonResponse({'ok': True, 'id': sec.id}), request)
+    return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
+
+# ════════════════════════════════════════════════════
+# Statistic
+# ════════════════════════════════════════════════════
+@csrf_exempt
+def statistics_admin(request):
+    if request.method == 'OPTIONS':
+        return _options(request)
+    err = _require_staff(request)
+    if err:
+        return _add_cors(err, request)
+    stat = Statistic.objects.first()
+    if request.method == 'GET':
+        if not stat:
+            return _add_cors(JsonResponse({'ok': True, 'item': None}), request)
+        return _add_cors(JsonResponse({'ok': True, 'item': {'id': stat.id, 'first_time_pass_rate': stat.first_time_pass_rate, 'years_experience': stat.years_experience, 'confident_drivers': stat.confident_drivers, 'average_rating': float(stat.average_rating)}}), request)
+    if request.method in ('POST','PUT','PATCH'):
+        d = _parse(request)
+        if not stat:
+            stat = Statistic()
+        for f in ['first_time_pass_rate','years_experience','confident_drivers','average_rating']:
+            if f in d:
+                setattr(stat, f, d[f])
+        stat.save()
+        return _add_cors(JsonResponse({'ok': True, 'id': stat.id}), request)
+    return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
+
+# ════════════════════════════════════════════════════
+# About page + pillars + mentors (handles nested via separate endpoints for pillars/mentors)
+# ════════════════════════════════════════════════════
+@csrf_exempt
+def about_admin(request):
+    if request.method == 'OPTIONS':
+        return _options(request)
+    err = _require_staff(request)
+    if err:
+        return _add_cors(err, request)
+    page = AboutPage.objects.first()
+    if request.method == 'GET':
+        if not page:
+            return _add_cors(JsonResponse({'ok': True, 'page': None}), request)
+        return _add_cors(JsonResponse({'ok': True, 'page': {
+            'id': page.id, 'hero_title': page.hero_title, 'hero_subtitle': page.hero_subtitle, 'hero_image': _abs(request, page.hero_image),
+            'mission_watermark': page.mission_watermark, 'mission_title': page.mission_title, 'mission_description': page.mission_description, 'mission_image': _abs(request, page.mission_image),
+            'mission_stat1_value': page.mission_stat1_value, 'mission_stat1_label': page.mission_stat1_label, 'mission_stat2_value': page.mission_stat2_value, 'mission_stat2_label': page.mission_stat2_label,
+            'pillars_label': page.pillars_label, 'pillars_title': page.pillars_title,
+            'mentors_title': page.mentors_title, 'mentors_description': page.mentors_description, 'mentors_button_text': page.mentors_button_text,
+            'cta_title': page.cta_title, 'cta_subtitle': page.cta_subtitle, 'cta_primary_text': page.cta_primary_text, 'cta_secondary_text': page.cta_secondary_text,
+            'is_active': page.is_active
+        }}), request)
+    if request.method in ('POST','PUT','PATCH'):
+        d = _parse(request)
+        if not page:
+            page = AboutPage()
+        fields = ['hero_title','hero_subtitle','mission_watermark','mission_title','mission_description','mission_stat1_value','mission_stat1_label','mission_stat2_value','mission_stat2_label','pillars_label','pillars_title','mentors_title','mentors_description','mentors_button_text','cta_title','cta_subtitle','cta_primary_text','cta_secondary_text']
+        for f in fields:
+            if f in d:
+                setattr(page, f, d[f])
+        if 'is_active' in d:
+            page.is_active = _bool(d['is_active'], True)
+        if 'hero_image' in request.FILES:
+            page.hero_image = request.FILES['hero_image']
+        if 'mission_image' in request.FILES:
+            page.mission_image = request.FILES['mission_image']
+        page.save()
+        return _add_cors(JsonResponse({'ok': True, 'id': page.id}), request)
+    return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
+
+@csrf_exempt
+def about_pillars_admin(request, pk=None):
+    if request.method == 'OPTIONS':
+        return _options(request)
+    err = _require_staff(request)
+    if err:
+        return _add_cors(err, request)
+    page = AboutPage.objects.first()
+    if not page:
+        return _add_cors(JsonResponse({'ok': False, 'error': 'Create AboutPage first'}, status=400), request)
+    if request.method == 'GET':
+        items = AboutPillar.objects.filter(page=page).order_by('order')
+        return _add_cors(JsonResponse({'ok': True, 'items': [{'id': p.id, 'icon': p.icon, 'title': p.title, 'description': p.description, 'order': p.order} for p in items]}), request)
+    if request.method == 'POST' and pk is None:
+        d = _parse(request)
+        p = AboutPillar(page=page, icon=d.get('icon',''), title=d.get('title',''), description=d.get('description',''), order=int(d.get('order') or 0))
+        p.save()
+        return _add_cors(JsonResponse({'ok': True, 'id': p.id}), request)
+    if pk is not None:
+        try:
+            p = AboutPillar.objects.get(pk=pk, page=page)
+        except AboutPillar.DoesNotExist:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
+        if request.method in ('PUT','PATCH'):
+            d = _parse(request)
+            for f in ['icon','title','description']:
+                if f in d:
+                    setattr(p, f, d[f])
+            if 'order' in d:
+                p.order = int(d['order'])
+            p.save()
+            return _add_cors(JsonResponse({'ok': True}), request)
+        if request.method == 'DELETE':
+            p.delete()
+            return _add_cors(JsonResponse({'ok': True}), request)
+    return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
+
+@csrf_exempt
+def about_mentors_admin(request, pk=None):
+    if request.method == 'OPTIONS':
+        return _options(request)
+    err = _require_staff(request)
+    if err:
+        return _add_cors(err, request)
+    page = AboutPage.objects.first()
+    if not page:
+        return _add_cors(JsonResponse({'ok': False, 'error': 'Create AboutPage first'}, status=400), request)
+    if request.method == 'GET':
+        items = AboutMentor.objects.filter(page=page).order_by('order')
+        return _add_cors(JsonResponse({'ok': True, 'items': [{'id': m.id, 'name': m.name, 'role': m.role, 'badge': m.badge, 'photo': _abs(request, m.photo), 'order': m.order, 'is_active': m.is_active} for m in items]}), request)
+    if request.method == 'POST' and pk is None:
+        d = _parse(request)
+        m = AboutMentor(page=page, name=d.get('name',''), role=d.get('role',''), badge=d.get('badge',''), order=int(d.get('order') or 0), is_active=_bool(d.get('is_active'), True))
+        if 'photo' in request.FILES:
+            m.photo = request.FILES['photo']
+        m.save()
+        return _add_cors(JsonResponse({'ok': True, 'id': m.id}), request)
+    if pk is not None:
+        try:
+            m = AboutMentor.objects.get(pk=pk, page=page)
+        except AboutMentor.DoesNotExist:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
+        if request.method in ('PUT','PATCH'):
+            d = _parse(request)
+            for f in ['name','role','badge']:
+                if f in d:
+                    setattr(m, f, d[f])
+            if 'order' in d:
+                m.order = int(d['order'])
+            if 'is_active' in d:
+                m.is_active = _bool(d['is_active'], m.is_active)
+            if 'photo' in request.FILES:
+                m.photo = request.FILES['photo']
+            m.save()
+            return _add_cors(JsonResponse({'ok': True}), request)
+        if request.method == 'DELETE':
+            m.delete()
+            return _add_cors(JsonResponse({'ok': True}), request)
+    return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
+
+# ── HomeMission ──
+@csrf_exempt
+def home_mission_admin(request):
+    if request.method == 'OPTIONS':
+        return _options(request)
+    err = _require_staff(request)
+    if err:
+        return _add_cors(err, request)
+    obj = HomeMission.objects.first()
+    if request.method == 'GET':
+        if not obj:
+            return _add_cors(JsonResponse({'ok': True, 'item': None}), request)
+        return _add_cors(JsonResponse({'ok': True, 'item': {'id': obj.id, 'label': obj.label, 'title': obj.title, 'description': obj.description, 'description_2': obj.description_2, 'image': _abs(request, obj.image), 'image_alt': obj.image_alt, 'feature1_icon': obj.feature1_icon, 'feature1_title': obj.feature1_title, 'feature1_description': obj.feature1_description, 'feature2_icon': obj.feature2_icon, 'feature2_title': obj.feature2_title, 'feature2_description': obj.feature2_description, 'is_active': obj.is_active}}), request)
+    if request.method in ('POST','PUT','PATCH'):
+        d = _parse(request)
+        if not obj:
+            obj = HomeMission()
+        for f in ['label','title','description','description_2','image_alt','feature1_icon','feature1_title','feature1_description','feature2_icon','feature2_title','feature2_description']:
+            if f in d:
+                setattr(obj, f, d[f])
+        if 'is_active' in d:
+            obj.is_active = _bool(d['is_active'], True)
+        if 'image' in request.FILES:
+            obj.image = request.FILES['image']
+        obj.save()
+        return _add_cors(JsonResponse({'ok': True, 'id': obj.id}), request)
+    return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
+
+# ── ProgramHero + WhyChoose ──
+@csrf_exempt
+def program_hero_admin(request):
+    if request.method == 'OPTIONS':
+        return _options(request)
+    err = _require_staff(request)
+    if err:
+        return _add_cors(err, request)
+    hero = ProgramHero.objects.first()
+    if request.method == 'GET':
+        if not hero:
+            return _add_cors(JsonResponse({'ok': True, 'hero': None}), request)
+        return _add_cors(JsonResponse({'ok': True, 'hero': {'id': hero.id, 'title': hero.title, 'description': hero.description, 'banner_image': _abs(request, hero.banner_image), 'why_title': hero.why_title, 'why_description': hero.why_description, 'is_active': hero.is_active}}), request)
+    if request.method in ('POST','PUT','PATCH'):
+        d = _parse(request)
+        if not hero:
+            hero = ProgramHero()
+        for f in ['title','description','why_title','why_description']:
+            if f in d:
+                setattr(hero, f, d[f])
+        if 'is_active' in d:
+            hero.is_active = _bool(d['is_active'], True)
+        if 'banner_image' in request.FILES:
+            hero.banner_image = request.FILES['banner_image']
+        hero.save()
+        return _add_cors(JsonResponse({'ok': True, 'id': hero.id}), request)
+    return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
+
+@csrf_exempt
+def why_choose_admin(request, pk=None):
+    if request.method == 'OPTIONS':
+        return _options(request)
+    err = _require_staff(request)
+    if err:
+        return _add_cors(err, request)
+    hero = ProgramHero.objects.first()
+    if not hero:
+        return _add_cors(JsonResponse({'ok': False, 'error': 'Create ProgramHero first'}, status=400), request)
+    if request.method == 'GET':
+        items = WhyChooseReason.objects.filter(hero=hero).order_by('order')
+        return _add_cors(JsonResponse({'ok': True, 'items': [{'id': r.id, 'icon': r.icon, 'title': r.title, 'description': r.description, 'icon_color': r.icon_color, 'order': r.order} for r in items]}), request)
+    if request.method == 'POST' and pk is None:
+        d = _parse(request)
+        r = WhyChooseReason(hero=hero, icon=d.get('icon',''), title=d.get('title',''), description=d.get('description',''), icon_color=d.get('icon_color') or '#f99652', order=int(d.get('order') or 0))
+        r.save()
+        return _add_cors(JsonResponse({'ok': True, 'id': r.id}), request)
+    if pk is not None:
+        try:
+            r = WhyChooseReason.objects.get(pk=pk, hero=hero)
+        except WhyChooseReason.DoesNotExist:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
+        if request.method in ('PUT','PATCH'):
+            d = _parse(request)
+            for f in ['icon','title','description','icon_color']:
+                if f in d:
+                    setattr(r, f, d[f])
+            if 'order' in d:
+                r.order = int(d['order'])
+            r.save()
+            return _add_cors(JsonResponse({'ok': True}), request)
+        if request.method == 'DELETE':
+            r.delete()
+            return _add_cors(JsonResponse({'ok': True}), request)
+    return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
+
+# ── ContactPage + cards/faqs ──
+@csrf_exempt
+def contact_page_admin(request):
+    if request.method == 'OPTIONS':
+        return _options(request)
+    err = _require_staff(request)
+    if err:
+        return _add_cors(err, request)
+    page = ContactPage.objects.first()
+    if request.method == 'GET':
+        if not page:
+            return _add_cors(JsonResponse({'ok': True, 'page': None}), request)
+        # return all fields
+        fields = {f.name: getattr(page, f.name) for f in ContactPage._meta.fields if f.name not in ('id',)}
+        # convert FileField to url
+        if page.hero_image:
+            fields['hero_image'] = _abs(request, page.hero_image)
+        return _add_cors(JsonResponse({'ok': True, 'page': {k: (v.isoformat() if hasattr(v,'isoformat') else v) for k,v in fields.items()}}), request)
+    if request.method in ('POST','PUT','PATCH'):
+        d = _parse(request)
+        if not page:
+            page = ContactPage()
+        # all char/text fields
+        for field in ContactPage._meta.fields:
+            if field.name in ('id','hero_image'):
+                continue
+            if field.name in d:
+                setattr(page, field.name, d[field.name])
+        if 'hero_image' in request.FILES:
+            page.hero_image = request.FILES['hero_image']
+        page.save()
+        return _add_cors(JsonResponse({'ok': True, 'id': page.id}), request)
+    return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
+
+@csrf_exempt
+def contact_cards_admin(request, pk=None):
+    if request.method == 'OPTIONS':
+        return _options(request)
+    err = _require_staff(request)
+    if err:
+        return _add_cors(err, request)
+    page = ContactPage.objects.first()
+    if not page:
+        return _add_cors(JsonResponse({'ok': False, 'error': 'Create ContactPage first'}, status=400), request)
+    if request.method == 'GET':
+        items = ContactCard.objects.filter(page=page).order_by('order')
+        return _add_cors(JsonResponse({'ok': True, 'items': [{'id': c.id, 'icon': c.icon, 'label': c.label, 'title': c.title, 'description': c.description, 'line1': c.line1, 'line2': c.line2, 'order': c.order} for c in items]}), request)
+    if request.method == 'POST' and pk is None:
+        d = _parse(request)
+        c = ContactCard(page=page, icon=d.get('icon',''), label=d.get('label',''), title=d.get('title',''), description=d.get('description',''), line1=d.get('line1',''), line2=d.get('line2',''), order=int(d.get('order') or 0))
+        c.save()
+        return _add_cors(JsonResponse({'ok': True, 'id': c.id}), request)
+    if pk is not None:
+        try:
+            c = ContactCard.objects.get(pk=pk, page=page)
+        except ContactCard.DoesNotExist:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
+        if request.method in ('PUT','PATCH'):
+            d = _parse(request)
+            for f in ['icon','label','title','description','line1','line2']:
+                if f in d:
+                    setattr(c, f, d[f])
+            if 'order' in d:
+                c.order = int(d['order'])
+            c.save()
+            return _add_cors(JsonResponse({'ok': True}), request)
+        if request.method == 'DELETE':
+            c.delete()
+            return _add_cors(JsonResponse({'ok': True}), request)
+    return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
+
+@csrf_exempt
+def faqs_admin(request, pk=None):
+    if request.method == 'OPTIONS':
+        return _options(request)
+    err = _require_staff(request)
+    if err:
+        return _add_cors(err, request)
+    page = ContactPage.objects.first()
+    if not page:
+        return _add_cors(JsonResponse({'ok': False, 'error': 'Create ContactPage first'}, status=400), request)
+    if request.method == 'GET':
+        items = Faq.objects.filter(page=page).order_by('order')
+        return _add_cors(JsonResponse({'ok': True, 'items': [{'id': f.id, 'question': f.question, 'answer': f.answer, 'order': f.order} for f in items]}), request)
+    if request.method == 'POST' and pk is None:
+        d = _parse(request)
+        f = Faq(page=page, question=d.get('question',''), answer=d.get('answer',''), order=int(d.get('order') or 0))
+        f.save()
+        return _add_cors(JsonResponse({'ok': True, 'id': f.id}), request)
+    if pk is not None:
+        try:
+            f = Faq.objects.get(pk=pk, page=page)
+        except Faq.DoesNotExist:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
+        if request.method in ('PUT','PATCH'):
+            d = _parse(request)
+            for fld in ['question','answer']:
+                if fld in d:
+                    setattr(f, fld, d[fld])
+            if 'order' in d:
+                f.order = int(d['order'])
+            f.save()
+            return _add_cors(JsonResponse({'ok': True}), request)
+        if request.method == 'DELETE':
+            f.delete()
+            return _add_cors(JsonResponse({'ok': True}), request)
+    return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
+
+# ── SiteFooter ──
+@csrf_exempt
+def site_footer_admin(request):
+    if request.method == 'OPTIONS':
+        return _options(request)
+    err = _require_staff(request)
+    if err:
+        return _add_cors(err, request)
+    footer = SiteFooter.objects.first()
+    if request.method == 'GET':
+        if not footer:
+            return _add_cors(JsonResponse({'ok': True, 'footer': None}), request)
+        return _add_cors(JsonResponse({'ok': True, 'footer': {'id': footer.id, 'description': footer.description, 'logo': _abs(request, footer.logo), 'contact_title': footer.contact_title, 'phone': footer.phone, 'email': footer.email, 'address': footer.address, 'hours': footer.hours, 'quick_links_title': footer.quick_links_title, 'social_links_title': footer.social_links_title, 'bottom_text': footer.bottom_text, 'is_active': footer.is_active}}), request)
+    if request.method in ('POST','PUT','PATCH'):
+        d = _parse(request)
+        if not footer:
+            footer = SiteFooter()
+        for f in ['description','contact_title','phone','email','address','hours','quick_links_title','social_links_title','bottom_text']:
+            if f in d:
+                setattr(footer, f, d[f])
+        if 'is_active' in d:
+            footer.is_active = _bool(d['is_active'], True)
+        if 'logo' in request.FILES:
+            footer.logo = request.FILES['logo']
+        footer.save()
+        return _add_cors(JsonResponse({'ok': True, 'id': footer.id}), request)
+    return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
+
+@csrf_exempt
+def footer_links_admin(request, pk=None):
+    if request.method == 'OPTIONS':
+        return _options(request)
+    err = _require_staff(request)
+    if err:
+        return _add_cors(err, request)
+    footer = SiteFooter.objects.first()
+    if not footer:
+        return _add_cors(JsonResponse({'ok': False, 'error': 'Create footer first'}, status=400), request)
+    if request.method == 'GET':
+        items = FooterLink.objects.filter(footer=footer).order_by('order')
+        return _add_cors(JsonResponse({'ok': True, 'items': [{'id': l.id, 'title': l.title, 'url': l.url, 'order': l.order, 'is_active': l.is_active} for l in items]}), request)
+    if request.method == 'POST' and pk is None:
+        d = _parse(request)
+        l = FooterLink(footer=footer, title=d.get('title',''), url=d.get('url',''), order=int(d.get('order') or 0), is_active=_bool(d.get('is_active'), True))
+        l.save()
+        return _add_cors(JsonResponse({'ok': True, 'id': l.id}), request)
+    if pk is not None:
+        try:
+            l = FooterLink.objects.get(pk=pk, footer=footer)
+        except FooterLink.DoesNotExist:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
+        if request.method in ('PUT','PATCH'):
+            d = _parse(request)
+            for f in ['title','url']:
+                if f in d:
+                    setattr(l, f, d[f])
+            if 'order' in d:
+                l.order = int(d['order'])
+            if 'is_active' in d:
+                l.is_active = _bool(d['is_active'], l.is_active)
+            l.save()
+            return _add_cors(JsonResponse({'ok': True}), request)
+        if request.method == 'DELETE':
+            l.delete()
+            return _add_cors(JsonResponse({'ok': True}), request)
+    return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
+
+@csrf_exempt
+def footer_socials_admin(request, pk=None):
+    if request.method == 'OPTIONS':
+        return _options(request)
+    err = _require_staff(request)
+    if err:
+        return _add_cors(err, request)
+    footer = SiteFooter.objects.first()
+    if not footer:
+        return _add_cors(JsonResponse({'ok': False, 'error': 'Create footer first'}, status=400), request)
+    if request.method == 'GET':
+        items = FooterSocial.objects.filter(footer=footer).order_by('order')
+        return _add_cors(JsonResponse({'ok': True, 'items': [{'id': s.id, 'name': s.name, 'url': s.url, 'icon': _abs(request, s.icon), 'material_icon': s.material_icon, 'order': s.order, 'is_active': s.is_active} for s in items]}), request)
+    if request.method == 'POST' and pk is None:
+        d = _parse(request)
+        s = FooterSocial(footer=footer, name=d.get('name',''), url=d.get('url',''), material_icon=d.get('material_icon') or 'share', order=int(d.get('order') or 0), is_active=_bool(d.get('is_active'), True))
+        if 'icon' in request.FILES:
+            s.icon = request.FILES['icon']
+        s.save()
+        return _add_cors(JsonResponse({'ok': True, 'id': s.id}), request)
+    if pk is not None:
+        try:
+            s = FooterSocial.objects.get(pk=pk, footer=footer)
+        except FooterSocial.DoesNotExist:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
+        if request.method in ('PUT','PATCH'):
+            d = _parse(request)
+            for f in ['name','url','material_icon']:
+                if f in d:
+                    setattr(s, f, d[f])
+            if 'order' in d:
+                s.order = int(d['order'])
+            if 'is_active' in d:
+                s.is_active = _bool(d['is_active'], s.is_active)
+            if 'icon' in request.FILES:
+                s.icon = request.FILES['icon']
+            s.save()
+            return _add_cors(JsonResponse({'ok': True}), request)
+        if request.method == 'DELETE':
+            s.delete()
+            return _add_cors(JsonResponse({'ok': True}), request)
+    return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
+
+
+# ── Languages ──
+@csrf_exempt
+def languages_admin(request, pk=None):
+    # pk is code
+    if request.method == 'OPTIONS':
+        return _options(request)
+    if request.method == 'GET' and pk is None:
+        # list
+        # allow public? require staff for admin list
+        err = _require_staff(request)
+        if err:
+            return _add_cors(err, request)
+        qs = Language.objects.all().order_by('order','name')
+        data = [{'code': l.code, 'name': l.name, 'native_name': l.native_name, 'flag': l.flag, 'is_active': l.is_active, 'is_default': l.is_default, 'direction': l.direction, 'order': l.order} for l in qs]
+        return _add_cors(JsonResponse({'ok': True, 'items': data}), request)
+    if request.method == 'POST' and pk is None:
+        err = _require_staff(request)
+        if err:
+            return _add_cors(err, request)
+        d = _parse(request)
+        if not d.get('code') or not d.get('name'):
+            return _add_cors(JsonResponse({'ok': False, 'error': 'code and name required'}, status=400), request)
+        if Language.objects.filter(code=d['code']).exists():
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Code exists'}, status=400), request)
+        l = Language(code=d['code'], name=d.get('name',''), native_name=d.get('native_name',''), flag=d.get('flag',''), is_active=_bool(d.get('is_active'), True), is_default=_bool(d.get('is_default'), False), direction=d.get('direction') or 'ltr', order=int(d.get('order') or 0))
+        l.save()
+        return _add_cors(JsonResponse({'ok': True, 'code': l.code}), request)
+    if pk is not None:
+        err = _require_staff(request)
+        if err:
+            return _add_cors(err, request)
+        try:
+            l = Language.objects.get(code=pk)
+        except Language.DoesNotExist:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
+        if request.method in ('PUT','PATCH'):
+            d = _parse(request)
+            for f in ['name','native_name','flag','direction']:
+                if f in d:
+                    setattr(l, f, d[f])
+            for f in ['is_active','is_default']:
+                if f in d:
+                    setattr(l, f, _bool(d[f], getattr(l,f)))
+            if 'order' in d:
+                l.order = int(d['order'])
+            l.save()
+            return _add_cors(JsonResponse({'ok': True}), request)
+        if request.method == 'DELETE':
+            l.delete()
+            return _add_cors(JsonResponse({'ok': True}), request)
+        if request.method == 'GET':
+            return _add_cors(JsonResponse({'ok': True, 'item': {'code': l.code, 'name': l.name, 'native_name': l.native_name, 'flag': l.flag, 'is_active': l.is_active, 'is_default': l.is_default, 'direction': l.direction, 'order': l.order}}), request)
+    return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
+
+@csrf_exempt
+def translations_admin(request, pk=None):
+    if request.method == 'OPTIONS':
+        return _options(request)
+    if request.method == 'GET' and pk is None:
+        err = _require_staff(request)
+        if err:
+            return _add_cors(err, request)
+        qs = Translation.objects.select_related('language').all().order_by('language__code','namespace','key')[:500]
+        data = [{'id': t.id, 'language': t.language.code, 'namespace': t.namespace, 'key': t.key, 'value': t.value, 'is_auto': t.is_auto} for t in qs]
+        return _add_cors(JsonResponse({'ok': True, 'items': data}), request)
+    if request.method == 'POST' and pk is None:
+        err = _require_staff(request)
+        if err:
+            return _add_cors(err, request)
+        d = _parse(request)
+        if not d.get('language') or not d.get('key') or not d.get('value'):
+            return _add_cors(JsonResponse({'ok': False, 'error': 'language, key, value required'}, status=400), request)
+        try:
+            lang = Language.objects.get(code=d['language'])
+        except Language.DoesNotExist:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Language not found'}, status=404), request)
+        t = Translation(language=lang, namespace=d.get('namespace') or 'common', key=d['key'], value=d['value'], is_auto=_bool(d.get('is_auto'), False))
+        try:
+            t.save()
+        except Exception as e:
+            return _add_cors(JsonResponse({'ok': False, 'error': str(e)}, status=400), request)
+        return _add_cors(JsonResponse({'ok': True, 'id': t.id}), request)
+    if pk is not None:
+        err = _require_staff(request)
+        if err:
+            return _add_cors(err, request)
+        try:
+            t = Translation.objects.get(pk=pk)
+        except Translation.DoesNotExist:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
+        if request.method in ('PUT','PATCH'):
+            d = _parse(request)
+            if 'value' in d:
+                t.value = d['value']
+            if 'key' in d:
+                t.key = d['key']
+            if 'namespace' in d:
+                t.namespace = d['namespace']
+            if 'is_auto' in d:
+                t.is_auto = _bool(d['is_auto'], t.is_auto)
+            if 'language' in d:
+                try:
+                    t.language = Language.objects.get(code=d['language'])
+                except Language.DoesNotExist:
+                    return _add_cors(JsonResponse({'ok': False, 'error': 'Language not found'}, status=404), request)
+            t.save()
+            return _add_cors(JsonResponse({'ok': True}), request)
+        if request.method == 'DELETE':
+            t.delete()
+            return _add_cors(JsonResponse({'ok': True}), request)
+        if request.method == 'GET':
+            return _add_cors(JsonResponse({'ok': True, 'item': {'id': t.id, 'language': t.language.code, 'namespace': t.namespace, 'key': t.key, 'value': t.value, 'is_auto': t.is_auto}}), request)
+    return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)

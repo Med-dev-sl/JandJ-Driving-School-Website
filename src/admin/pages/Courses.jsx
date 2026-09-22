@@ -3,7 +3,7 @@ import { useOutletContext } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import Topbar from '../components/Topbar'
 import { Badge } from '../components/DataTable'
-import { safeGet } from '../api/client'
+import { api, safeGet } from '../api/client'
 import { PageMotion } from '../components/Motion'
 import { BarSimple, Donut } from '../components/Charts'
 
@@ -20,27 +20,79 @@ export default function Courses() {
   const [q, setQ] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState(null)
-  const [form, setForm] = useState({ title:'', slug:'', price:'', tag:'beginner', duration:'', short_description:'', is_active:true })
+  const [form, setForm] = useState({ title:'', slug:'', price:'', tag:'beginner', duration:'', short_description:'', is_active:true, image:null })
+  const [saving, setSaving] = useState(false)
+  const [toast, setToast] = useState('')
 
-  useEffect(() => {
-    safeGet('/api/cms/programs/', null).then(d => {
+  const loadCourses = async ()=>{
+    // try admin API first (includes inactive + images), fallback to public
+    try{
+      const data = await api.get('/api/admin/cms/courses/')
+      if(data?.ok && data.items) setCourses(data.items)
+    }catch{
+      const d = await safeGet('/api/cms/programs/', null)
       if (d?.programs) setCourses(d.programs.map(p => ({ ...p, price: p.price, is_active: true })))
-    })
-  }, [])
+    }
+  }
+  useEffect(() => { loadCourses() }, [])
 
   const filtered = courses.filter(c => (c.title + c.slug + c.tag).toLowerCase().includes(q.toLowerCase()))
 
-  const onSave = (e) => {
+  const onSave = async (e) => {
     e.preventDefault()
-    if (editing) {
-      setCourses(cs => cs.map(x => x.id === editing.id ? { ...x, ...form } : x))
-    } else {
-      setCourses(cs => [{ id: Date.now(), ...form }, ...cs])
+    setSaving(true)
+    try{
+      // build payload — use FormData if image present, else JSON
+      let payload, isForm=false
+      if(form.image){
+        payload = new FormData()
+        Object.entries(form).forEach(([k,v])=>{
+          if(k==='image' && v) payload.append('image', v)
+          else if(v!==null && v!==undefined) payload.append(k, String(v))
+        })
+        isForm=true
+      }else{
+        payload = { ...form }
+      }
+      if (editing) {
+        if(isForm) await api.put(`/api/admin/cms/courses/${editing.id}/`, payload, { isForm })
+        else await api.put(`/api/admin/cms/courses/${editing.id}/`, payload)
+        setToast('Program updated — live on frontend')
+      } else {
+        if(isForm) await api.post('/api/admin/cms/courses/', payload, { isForm })
+        else await api.post('/api/admin/cms/courses/', payload)
+        setToast('Program created — live on frontend')
+      }
+      await loadCourses()
+      setShowForm(false); setEditing(null); setForm({ title:'', slug:'', price:'', tag:'beginner', duration:'', short_description:'', is_active:true, image:null })
+      setTimeout(()=>setToast(''), 2500)
+    }catch(err){
+      // fallback to local demo if backend not reachable or auth missing
+      if (editing) {
+        setCourses(cs => cs.map(x => x.id === editing.id ? { ...x, ...form } : x))
+      } else {
+        setCourses(cs => [{ id: Date.now(), ...form }, ...cs])
+      }
+      setToast(err.message || 'Saved locally (demo) — login as staff to persist to production')
+      setTimeout(()=>setToast(''), 3000)
+      setShowForm(false); setEditing(null)
+    }finally{ setSaving(false) }
+  }
+  const onDelete = async (id)=>{
+    if(!confirm('Delete this program?')) return
+    try{
+      await api.del(`/api/admin/cms/courses/${id}/`)
+      setToast('Deleted — live')
+      await loadCourses()
+      setTimeout(()=>setToast(''), 2000)
+    }catch(err){
+      setCourses(cs=>cs.filter(x=>x.id!==id))
+      setToast('Deleted locally (demo)')
+      setTimeout(()=>setToast(''), 2000)
     }
-    setShowForm(false); setEditing(null); setForm({ title:'', slug:'', price:'', tag:'beginner', duration:'', short_description:'', is_active:true })
   }
 
-  const onEdit = (c) => { setEditing(c); setForm({ title:c.title, slug:c.slug, price:c.price, tag:(c.tag||'beginner').toLowerCase(), duration:c.duration, short_description:c.short_description, is_active: c.is_active !== false }); setShowForm(true) }
+  const onEdit = (c) => { setEditing(c); setForm({ title:c.title, slug:c.slug, price:c.price, tag:(c.tag||'beginner').toLowerCase(), duration:c.duration, short_description:c.short_description, is_active: c.is_active !== false, image:null }); setShowForm(true) }
 
   const priceData = filtered.map(c=>({ name:c.title.split(' ')[0], value: Number(c.price)||0 }))
   const tagCounts = filtered.reduce((acc,c)=>{ const k=c.tag||'Untagged'; acc[k]=(acc[k]||0)+1; return acc}, {})
@@ -50,6 +102,7 @@ export default function Courses() {
     <>
       <Topbar title="Programs / Courses" subtitle={`${filtered.length} programs • Manage pricing, tags and visibility`} onMenu={() => setOpen(v=>!v)} actions={<motion.button whileHover={{scale:1.03}} whileTap={{scale:0.97}} className="admin-primary-btn" onClick={()=>{ setEditing(null); setShowForm(true)}}><span className="material-icons" style={{fontSize:18}}>add</span> Add Program</motion.button>} />
       <PageMotion className="admin-content">
+        {toast && <div className="admin-alert success" style={{ marginBottom:12 }}>{toast}</div>}
         <div className="admin-chart-grid cols-2" style={{ marginBottom:14 }}>
           <motion.div className="admin-card admin-card--glass" initial={{opacity:0,y:10}} animate={{opacity:1,y:0}} transition={{delay:0.08}}>
             <div className="admin-card-header"><h2>Price distribution</h2><p>SLe per program</p></div>
@@ -80,9 +133,10 @@ export default function Courses() {
                 <div className="admin-field"><label>Tag</label><select value={form.tag} onChange={e=>setForm({...form, tag:e.target.value})}><option value="best">Best</option><option value="popular">Popular</option><option value="beginner">Beginner</option><option value="advanced">Advanced</option><option value="intensive">Intensive</option><option value="refresher">Refresher</option></select></div>
                 <div className="admin-field"><label>Duration</label><input value={form.duration} onChange={e=>setForm({...form, duration:e.target.value})} placeholder="4 weeks" /></div>
                 <div className="admin-field"><label>Active</label><select value={String(form.is_active)} onChange={e=>setForm({...form, is_active:e.target.value==='true'})}><option value="true">Active</option><option value="false">Inactive</option></select></div>
+                <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Image (→ Cloudinary)</label><input type="file" accept="image/*" onChange={e=> setForm({...form, image: e.target.files?.[0]||null})} />{form.image && <small style={{fontSize:11, color:'#6b7280'}}>{form.image.name || 'New image selected'}</small>}</div>
                 <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Short description</label><textarea value={form.short_description} onChange={e=>setForm({...form, short_description:e.target.value})} placeholder="Short card description…" /></div>
               </div>
-              <div className="admin-form-actions"><motion.button whileTap={{scale:0.96}} type="button" className="admin-btn" onClick={()=>setShowForm(false)}>Cancel</motion.button><motion.button whileHover={{scale:1.02}} whileTap={{scale:0.98}} className="admin-btn primary" type="submit">{editing ? 'Update' : 'Create'} Program</motion.button></div>
+              <div className="admin-form-actions"><motion.button whileTap={{scale:0.96}} type="button" className="admin-btn" onClick={()=>setShowForm(false)}>Cancel</motion.button><motion.button whileHover={{scale:1.02}} whileTap={{scale:0.98}} className="admin-btn primary" type="submit" disabled={saving}>{saving? 'Saving…': (editing ? 'Update' : 'Create')} Program</motion.button></div>
             </motion.form>
           </motion.div>
         )}
@@ -106,7 +160,7 @@ export default function Courses() {
                     <td>
                       <div className="admin-actions-row">
                         <motion.button whileTap={{scale:0.94}} className="admin-btn-sm" onClick={()=>onEdit(c)}>Edit</motion.button>
-                        <motion.button whileTap={{scale:0.94}} className="admin-btn-sm danger" onClick={()=>setCourses(cs=>cs.filter(x=>x.id!==c.id))}>Delete</motion.button>
+                        <motion.button whileTap={{scale:0.94}} className="admin-btn-sm danger" onClick={()=>onDelete(c.id)}>Delete</motion.button>
                       </div>
                     </td>
                   </motion.tr>

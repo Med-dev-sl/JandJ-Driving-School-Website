@@ -40,6 +40,7 @@ urlpatterns = [
     path('django-admin/registrations/<int:application_id>/download/', admin.site.admin_view(student_registration_download), name='admin-student-registration-download'),
     path('django-admin/', admin.site.urls),
     path('api/cms/', include('cms.urls')),
+    path('api/admin/cms/', include('cms.admin_urls')),
     path('login/', views.CustomLoginView.as_view(), name='login'),
     path('logout/', auth_views.LogoutView.as_view(next_page='login'), name='logout'),
     path('profile/', views.profile_view, name='profile'),
