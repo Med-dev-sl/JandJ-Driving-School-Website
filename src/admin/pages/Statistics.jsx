@@ -40,7 +40,7 @@ export default function StatisticsPage() {
               <div className="admin-field"><label>Average rating</label><input type="number" step="0.1" min="0" max="5" value={form.average_rating} onChange={e=>setForm({...form, average_rating: Number(e.target.value)})} /></div>
             </div>
             <div className="admin-form-actions">
-              <a href="/admin/cms/statistic/" className="admin-btn" style={{ textDecoration:'none' }}>Open Django</a>
+              <a href="/django-admin/cms/statistic/" className="admin-btn" style={{ textDecoration:'none' }}>Open Django</a>
               <button className="admin-btn primary" type="submit">Save changes</button>
             </div>
           </form>

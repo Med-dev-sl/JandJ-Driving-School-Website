@@ -13,7 +13,7 @@ export default function Generic({ title, subtitle, model, desc, iframe }) {
               <h2>{title}</h2>
               <p>{model ? `Model: ${model}` : ''} {desc}</p>
             </div>
-            <a href="/admin/" className="admin-btn" style={{ textDecoration:'none' }}>Open Django Admin</a>
+            <a href="/django-admin/" className="admin-btn" style={{ textDecoration:'none' }}>Open Django Admin</a>
           </div>
           <div className="admin-card-body">
             <div style={{ background:'#fff7ed', border:'1px solid #ffd7b8', borderRadius:10, padding:12, fontSize:13, color:'#7c2d12', marginBottom:12 }}>
@@ -26,7 +26,7 @@ export default function Generic({ title, subtitle, model, desc, iframe }) {
             ) : (
               <div style={{ display:'grid', gap:10 }}>
                 <div style={{ display:'flex', gap:8, flexWrap:'wrap' }}>
-                  <a href="/admin/" className="admin-btn primary" style={{ textDecoration:'none' }}>Go to Django Admin</a>
+                  <a href="/django-admin/" className="admin-btn primary" style={{ textDecoration:'none' }}>Go to Django Admin</a>
                   <a href="/api/cms/programs/" target="_blank" rel="noreferrer" className="admin-btn" style={{ textDecoration:'none' }}>View Public JSON</a>
                 </div>
                 <ul style={{ fontSize:13, color:'#475467', lineHeight:1.7 }}>

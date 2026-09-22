@@ -70,7 +70,7 @@
         <div class="nav-section">
           <h3 class="nav-section-title">Dashboard</h3>
           <ul>
-            <li><a href="{% url 'admin:index' %}" class="{% if request.path == '/admin/' %}active{% endif %}">
+            <li><a href="{% url 'admin:index' %}" class="{% if request.path == '/django-admin/' %}active{% endif %}">
               <span class="material-icons">dashboard</span> Home
             </a></li>
           </ul>
@@ -103,14 +103,14 @@
         <div class="nav-section">
           <h3 class="nav-section-title">Portal</h3>
           <ul>
-            <li><a href="{% url 'admin-student-registration' %}" class="{% if request.path == '/admin/registrations/new/' %}active{% endif %}"><span class="material-icons">school</span> New Student Registration</a></li>
-            <li><a href="{% url 'admin:config_studentapplication_changelist' %}" class="{% if '/admin/config/studentapplication' in request.path and not request.GET.status %}active{% endif %}"><span class="material-icons">assignment</span> Submitted Applications</a></li>
+            <li><a href="{% url 'admin-student-registration' %}" class="{% if request.path == '/django-admin/registrations/new/' %}active{% endif %}"><span class="material-icons">school</span> New Student Registration</a></li>
+            <li><a href="{% url 'admin:config_studentapplication_changelist' %}" class="{% if '/django-admin/config/studentapplication' in request.path and not request.GET.status %}active{% endif %}"><span class="material-icons">assignment</span> Submitted Applications</a></li>
             <li><a href="{% url 'admin:config_studentapplication_changelist' %}?status=approved" class="{% if request.GET.status == 'approved' %}active{% endif %}"><span class="material-icons">verified_user</span> Approved Applications</a></li>
             <li><a href="{% url 'admin:config_studentapplication_changelist' %}?status=rejected" class="{% if request.GET.status == 'rejected' %}active{% endif %}"><span class="material-icons">cancel</span> Rejected Applications</a></li>
-            <li><a href="{% url 'admin:config_letterheadsetting_changelist' %}" class="{% if '/admin/config/letterheadsetting' in request.path %}active{% endif %}"><span class="material-icons">branding_watermark</span> Letterhead Settings</a></li>
+            <li><a href="{% url 'admin:config_letterheadsetting_changelist' %}" class="{% if '/django-admin/config/letterheadsetting' in request.path %}active{% endif %}"><span class="material-icons">branding_watermark</span> Letterhead Settings</a></li>
             <li><a href="{% url 'admin:index' %}"><span class="material-icons">co_present</span> Instructors</a></li>
             <li>
-              <a href="/admin/cms/contactinquiry/" class="{% if request.path == '/admin/cms/contactinquiry/' %}active{% endif %}">
+              <a href="/django-admin/cms/contactinquiry/" class="{% if request.path == '/django-admin/cms/contactinquiry/' %}active{% endif %}">
                 <span class="material-icons">mail</span> Inquiries
                 {% if unread_inquiries %}<span class="nav-badge">{{ unread_inquiries }}</span>{% endif %}
               </a>
@@ -124,21 +124,21 @@
             <span class="material-icons chevron">expand_more</span>
           </button>
           <ul id="cms-menu" class="nav-submenu">
-            <li><a href="/admin/cms/homebanner/"><span class="material-icons">campaign</span> HomePage Banner / Announcement</a></li>
-            <li><a href="/admin/cms/homemission/" class="{% if request.path == '/admin/cms/homemission/' %}active{% endif %}"><span class="material-icons">flag</span> Home Mission / About-Us Section</a></li>
-            <li><a href="/admin/cms/testimonialsection/" class="{% if request.path == '/admin/cms/testimonialsection/' %}active{% endif %}"><span class="material-icons">star</span> Student Success / Testimonials</a></li>
-            <li><a href="/admin/cms/aboutpage/" class="{% if request.path == '/admin/cms/aboutpage/' %}active{% endif %}"><span class="material-icons">info</span> About Page / Hero, Mission, CTA</a></li>
-            <li><a href="/admin/cms/contactpage/" class="{% if request.path == '/admin/cms/contactpage/' %}active{% endif %}"><span class="material-icons">contact_page</span> Contact Page / Main Campus</a></li>
-            <li><a href="/admin/cms/contactinquiry/" class="{% if request.path == '/admin/cms/contactinquiry/' %}active{% endif %}"><span class="material-icons">mail</span> Contact Inquiries / Messages{% if unread_inquiries %} <span class="nav-badge">{{ unread_inquiries }}</span>{% endif %}</a></li>
-            <li><a href="/admin/cms/programhero/" class="{% if request.path == '/admin/cms/programhero/' %}active{% endif %}"><span class="material-icons">hero_video</span> Program Hero / Page Settings</a></li>
-            <li><a href="/admin/cms/course/"><span class="material-icons">menu_book</span> Programs</a></li>
-            <li><a href="/admin/cms/whychoosereason/" class="{% if request.path == '/admin/cms/whychoosereason/' %}active{% endif %}"><span class="material-icons">stars</span> Why Choose Us / Reasons</a></li>
-            <li><a href="/admin/cms/contactinfo/"><span class="material-icons">contact_mail</span> Contact Information</a></li>
-            <li><a href="/admin/cms/sitefooter/" class="{% if request.path == '/admin/cms/sitefooter/' %}active{% endif %}"><span class="material-icons">view_week</span> Footer / Sitewide</a></li>
-            <li><a href="/admin/cms/galleryhero/" class="{% if request.path == '/admin/cms/galleryhero/' %}active{% endif %}"><span class="material-icons">photo_library</span> Gallery Page / Media Uploads</a></li>
-            <li><a href="/admin/cms/galleryitem/" class="{% if request.path == '/admin/cms/galleryitem/' %}active{% endif %}"><span class="material-icons">collections</span> Gallery / Media Items</a></li>
-            <li><a href="/admin/cms/instructor/"><span class="material-icons">photo_library</span> Instructor Profile / Gallery</a></li>
-            <li><a href="/admin/cms/statistic/"><span class="material-icons">bar_chart</span> Statistics</a></li>
+            <li><a href="/django-admin/cms/homebanner/"><span class="material-icons">campaign</span> HomePage Banner / Announcement</a></li>
+            <li><a href="/django-admin/cms/homemission/" class="{% if request.path == '/django-admin/cms/homemission/' %}active{% endif %}"><span class="material-icons">flag</span> Home Mission / About-Us Section</a></li>
+            <li><a href="/django-admin/cms/testimonialsection/" class="{% if request.path == '/django-admin/cms/testimonialsection/' %}active{% endif %}"><span class="material-icons">star</span> Student Success / Testimonials</a></li>
+            <li><a href="/django-admin/cms/aboutpage/" class="{% if request.path == '/django-admin/cms/aboutpage/' %}active{% endif %}"><span class="material-icons">info</span> About Page / Hero, Mission, CTA</a></li>
+            <li><a href="/django-admin/cms/contactpage/" class="{% if request.path == '/django-admin/cms/contactpage/' %}active{% endif %}"><span class="material-icons">contact_page</span> Contact Page / Main Campus</a></li>
+            <li><a href="/django-admin/cms/contactinquiry/" class="{% if request.path == '/django-admin/cms/contactinquiry/' %}active{% endif %}"><span class="material-icons">mail</span> Contact Inquiries / Messages{% if unread_inquiries %} <span class="nav-badge">{{ unread_inquiries }}</span>{% endif %}</a></li>
+            <li><a href="/django-admin/cms/programhero/" class="{% if request.path == '/django-admin/cms/programhero/' %}active{% endif %}"><span class="material-icons">hero_video</span> Program Hero / Page Settings</a></li>
+            <li><a href="/django-admin/cms/course/"><span class="material-icons">menu_book</span> Programs</a></li>
+            <li><a href="/django-admin/cms/whychoosereason/" class="{% if request.path == '/django-admin/cms/whychoosereason/' %}active{% endif %}"><span class="material-icons">stars</span> Why Choose Us / Reasons</a></li>
+            <li><a href="/django-admin/cms/contactinfo/"><span class="material-icons">contact_mail</span> Contact Information</a></li>
+            <li><a href="/django-admin/cms/sitefooter/" class="{% if request.path == '/django-admin/cms/sitefooter/' %}active{% endif %}"><span class="material-icons">view_week</span> Footer / Sitewide</a></li>
+            <li><a href="/django-admin/cms/galleryhero/" class="{% if request.path == '/django-admin/cms/galleryhero/' %}active{% endif %}"><span class="material-icons">photo_library</span> Gallery Page / Media Uploads</a></li>
+            <li><a href="/django-admin/cms/galleryitem/" class="{% if request.path == '/django-admin/cms/galleryitem/' %}active{% endif %}"><span class="material-icons">collections</span> Gallery / Media Items</a></li>
+            <li><a href="/django-admin/cms/instructor/"><span class="material-icons">photo_library</span> Instructor Profile / Gallery</a></li>
+            <li><a href="/django-admin/cms/statistic/"><span class="material-icons">bar_chart</span> Statistics</a></li>
           </ul>
         </div>
 
@@ -149,9 +149,9 @@
           </button>
           <ul id="gov-menu" class="nav-submenu">
             <li><a href="{% url 'admin:auth_user_add' %}"><span class="material-icons">person_add</span> Add Users</a></li>
-            <li><a href="{% url 'admin:auth_user_changelist' %}" class="{% if request.path == '/admin/auth/user/' %}active{% endif %}"><span class="material-icons">manage_accounts</span> Manage Users</a></li>
+            <li><a href="{% url 'admin:auth_user_changelist' %}" class="{% if request.path == '/django-admin/auth/user/' %}active{% endif %}"><span class="material-icons">manage_accounts</span> Manage Users</a></li>
             <li><a href="{% url 'admin:auth_group_changelist' %}"><span class="material-icons">admin_panel_settings</span> Give Permissions</a></li>
-            <li><a href="/admin/admin/logentry/"><span class="material-icons">history_edu</span> Audit Logs</a></li>
+            <li><a href="/django-admin/admin/logentry/"><span class="material-icons">history_edu</span> Audit Logs</a></li>
           </ul>
         </div>
 

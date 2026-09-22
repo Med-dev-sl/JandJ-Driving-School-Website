@@ -15,10 +15,18 @@
   "routes": [
     { "src": "/static/(.*)", "dest": "/static/$1" },
     { "src": "/api/(.*)", "dest": "api/index.py" },
-    { "src": "/admin/(.*)", "dest": "api/index.py" },
+    { "src": "/django-admin/(.*)", "dest": "api/index.py" },
+    { "src": "/login", "dest": "api/index.py" },
+    { "src": "/login/(.*)", "dest": "api/index.py" },
+    { "src": "/logout", "dest": "api/index.py" },
+    { "src": "/logout/(.*)", "dest": "api/index.py" },
+    { "src": "/profile", "dest": "api/index.py" },
+    { "src": "/profile/(.*)", "dest": "api/index.py" },
+    { "src": "/password-reset/(.*)", "dest": "api/index.py" },
+    { "src": "/reset/(.*)", "dest": "api/index.py" },
     { "src": "/media/(.*)", "dest": "api/index.py" },
     { "handle": "filesystem" },
-    { "src": "/(.*)", "dest": "/dist/$1" }
+    { "src": "/(.*)", "dest": "/dist/index.html" }
   ],
   "env": {
     "DJANGO_SETTINGS_MODULE": "config.settings"

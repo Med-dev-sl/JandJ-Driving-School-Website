@@ -110,8 +110,8 @@ export default function Students() {
                 <div><strong>Status:</strong> <Badge tone={selected.status==='approved'?'success': selected.status==='rejected'?'danger':'warning'}>{selected.status}</Badge></div>
               </div>
               <div style={{ display:'flex', gap:8, alignItems:'start', flexWrap:'wrap' }}>
-                <a href={`/admin/registrations/${selected.id}/preview/`} className="admin-btn" style={{ textDecoration:'none' }}>Preview (Django)</a>
-                <a href={`/admin/registrations/${selected.id}/download/`} className="admin-btn primary" style={{ textDecoration:'none' }}>Download PDF</a>
+                <a href={`/django-admin/registrations/${selected.id}/preview/`} className="admin-btn" style={{ textDecoration:'none' }}>Preview (Django)</a>
+                <a href={`/django-admin/registrations/${selected.id}/download/`} className="admin-btn primary" style={{ textDecoration:'none' }}>Download PDF</a>
                 <button className="admin-btn primary" onClick={()=>updateStatus(selected.id,'approved')}>Approve</button>
                 <button className="admin-btn danger" onClick={()=>updateStatus(selected.id,'rejected')}>Reject</button>
               </div>

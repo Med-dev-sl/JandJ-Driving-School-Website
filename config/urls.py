@@ -23,10 +23,10 @@ from . import views
 from .admin_views import student_registration, student_registration_download, student_registration_preview
 
 urlpatterns = [
-    path('admin/registrations/new/', admin.site.admin_view(student_registration), name='admin-student-registration'),
-    path('admin/registrations/<int:application_id>/preview/', admin.site.admin_view(student_registration_preview), name='admin-student-registration-preview'),
-    path('admin/registrations/<int:application_id>/download/', admin.site.admin_view(student_registration_download), name='admin-student-registration-download'),
-    path('admin/', admin.site.urls),
+    path('django-admin/registrations/new/', admin.site.admin_view(student_registration), name='admin-student-registration'),
+    path('django-admin/registrations/<int:application_id>/preview/', admin.site.admin_view(student_registration_preview), name='admin-student-registration-preview'),
+    path('django-admin/registrations/<int:application_id>/download/', admin.site.admin_view(student_registration_download), name='admin-student-registration-download'),
+    path('django-admin/', admin.site.urls),
     path('api/cms/', include('cms.urls')),
     path('login/', views.CustomLoginView.as_view(), name='login'),
     path('logout/', auth_views.LogoutView.as_view(next_page='login'), name='logout'),

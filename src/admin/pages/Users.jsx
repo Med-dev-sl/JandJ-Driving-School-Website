@@ -325,7 +325,7 @@ export default function Users(){
                 <div><h2>Users — {filteredUsers.length} of {users.length}</h2><p>Click name to edit • checkboxes for bulk • Django parity</p></div>
                 <div style={{ display:'flex', gap:8, alignItems:'center' }}>
                   <span style={{ fontSize:11, color:'#6b7280' }}>{selectedIds.size ? `${selectedIds.size} selected` : ''}</span>
-                  <a href="/admin/auth/user/" className="admin-btn" style={{ textDecoration:'none' }}>Open Django →</a>
+                  <a href="/django-admin/auth/user/" className="admin-btn" style={{ textDecoration:'none' }}>Open Django →</a>
                 </div>
               </div>
               <div className="admin-table-wrap">
