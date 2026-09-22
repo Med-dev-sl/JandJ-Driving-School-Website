@@ -5,7 +5,7 @@ import Topbar from '../components/Topbar'
 import { Donut, BarSimple } from '../components/Charts'
 import { PageMotion } from '../components/Motion'
 import { Badge } from '../components/DataTable'
-import { safeGet } from '../api/client'
+import { api, safeGet } from '../api/client'
 
 export default function Testimonials() {
   const { setOpen } = useOutletContext()
@@ -16,45 +16,174 @@ export default function Testimonials() {
   ])
   const [editing, setEditing] = useState(null)
   const [form, setForm] = useState({ name:'', program:'', quote:'', order:0, is_active:true, photo:null })
+  const [photoFile, setPhotoFile] = useState(null)
   const [showForm, setShowForm] = useState(false)
   const [toast, setToast] = useState('')
+  const [toastTone, setToastTone] = useState('success')
+  const [saving, setSaving] = useState(false)
+  const [loading, setLoading] = useState(true)
+
+  const flash = (msg, tone='success')=>{ setToast(msg); setToastTone(tone); setTimeout(()=>setToast(''), 3000) }
+
+  // ── load helpers ──
+  const loadSection = async () => {
+    try{
+      const data = await api.get('/api/admin/cms/testimonial-section/')
+      const sec = data?.section
+      if(sec){
+        setSection(s=>({ ...s, label: sec.label ?? s.label, title: sec.title ?? s.title, description: sec.description ?? s.description, is_active: sec.is_active ?? s.is_active }))
+        return true
+      }
+    }catch(e){
+      if(e.status && ![401,403,404].includes(e.status)) console.warn('[Testimonials] admin testimonial-section load', e.message)
+    }
+    // fallback to public combined endpoint already handles label/title/description
+    return false
+  }
+
+  const loadItems = async () => {
+    try{
+      const data = await api.get('/api/admin/cms/testimonials/')
+      if(data?.ok){
+        if(data.section){
+          setSection(s=>({ ...s, label: data.section.label ?? s.label, title: data.section.title ?? s.title, description: data.section.description ?? s.description, is_active: data.section.is_active ?? s.is_active }))
+        }
+        if(Array.isArray(data.items)){
+          setItems(data.items.map((t,i)=>({ id:t.id||i, name:t.name, program:t.program, quote:t.quote, photo:t.photo, initials: t.name ? t.name.split(' ').map(p=>p[0]).join('').slice(0,2).toUpperCase() : '??', rating:5, order: t.order ?? i, is_active: t.is_active !== false })))
+        }
+        return true
+      }
+    }catch(e){
+      if(e.status && ![401,403,404].includes(e.status)) console.warn('[Testimonials] admin testimonials load', e.message)
+    }
+    // fallback to public testimonials
+    const d = await safeGet('/api/cms/testimonials/', null)
+    if(d){
+      if(d.label || d.title || d.description) setSection(s=>({ ...s, label: d.label||s.label, title: d.title||s.title, description: d.description||s.description }))
+      if(d.items?.length) setItems(d.items.map((t,i)=>({ id:t.id||i, name:t.name, program:t.program, quote:t.quote, photo:t.photo, initials:t.initials||t.name?.slice(0,2).toUpperCase(), rating:t.rating||5, order:t.order ?? i, is_active:t.is_active!==false })))
+    }
+    return false
+  }
 
   useEffect(()=>{
-    safeGet('/api/cms/testimonials/', null).then(d=>{
-      if(d){ setSection(s=>({ ...s, label:d.label||s.label, title:d.title||s.title, description:d.description||s.description })); if(d.items?.length) setItems(d.items.map((t,i)=>({ id:t.id||i, name:t.name, program:t.program, quote:t.quote, photo:t.photo, initials:t.initials||t.name?.slice(0,2).toUpperCase(), rating:t.rating||5, order:t.order||i, is_active:t.is_active!==false })))}
+    let cancelled=false
+    setLoading(true)
+    Promise.all([loadSection(), loadItems()]).finally(()=>{
+      if(!cancelled) setLoading(false)
     })
+    return()=>{ cancelled=true }
   },[])
 
-  const flash = (msg)=>{ setToast(msg); setTimeout(()=>setToast(''),2200) }
-
-  const onSaveSection = (e)=>{
+  const onSaveSection = async (e)=>{
     e.preventDefault()
-    // TODO: PUT /api/cms/testimonials/section/  or Django admin API
-    flash('Testimonials header saved (demo). Wire to PUT /api/cms/testimonials/')
+    setSaving(true)
+    try{
+      const payload = { label: section.label||'', title: section.title||'', description: section.description||'', is_active: section.is_active }
+      await api.post('/api/admin/cms/testimonial-section/', payload)
+      flash('Testimonials header saved — live on frontend')
+      await loadSection()
+    }catch(err){
+      const isAuth = err?.status===401 || err?.status===403
+      flash(isAuth ? 'Not staff — login at /login/ to persist (demo fallback)' : (err.message || 'Save failed'), isAuth ? 'warning' : 'error')
+    }finally{ setSaving(false) }
   }
 
-  const openAdd = ()=>{ setEditing(null); setForm({ name:'', program:'', quote:'', order: items.length, is_active:true, photo:null }); setShowForm(true)}
-  const openEdit = (it)=>{ setEditing(it); setForm({ name:it.name, program:it.program, quote:it.quote, order:it.order, is_active:it.is_active, photo:it.photo }); setShowForm(true)}
-  const onSaveItem = (e)=>{
+  const openAdd = ()=>{ setEditing(null); setForm({ name:'', program:'', quote:'', order: items.length, is_active:true, photo:null }); setPhotoFile(null); setShowForm(true)}
+  const openEdit = (it)=>{ setEditing(it); setForm({ name:it.name, program:it.program, quote:it.quote, order:it.order, is_active:it.is_active, photo:it.photo }); setPhotoFile(null); setShowForm(true)}
+
+  const onSaveItem = async (e)=>{
     e.preventDefault()
-    if(!form.name || !form.quote) return flash('Name and quote are required')
-    if(editing){
-      setItems(list=> list.map(x=> x.id===editing.id ? { ...x, ...form } : x))
-      flash('Testimonial updated')
-    } else {
-      setItems(list=> [{ id: Date.now(), ...form, initials: form.name.split(' ').map(p=>p[0]).join('').slice(0,2).toUpperCase(), rating:5 }, ...list])
-      flash('Testimonial added')
+    if(!form.name || !form.quote) return flash('Name and quote are required','error')
+    setSaving(true)
+    try{
+      const fd = new FormData()
+      fd.append('name', form.name||'')
+      fd.append('program', form.program||'')
+      fd.append('quote', form.quote||'')
+      fd.append('order', String(form.order ?? 0))
+      fd.append('is_active', String(form.is_active))
+      if(photoFile) fd.append('photo', photoFile)
+
+      if(editing){
+        await api.put(`/api/admin/cms/testimonials/${editing.id}/`, fd, { isForm: true })
+        flash('Testimonial updated — live')
+      } else {
+        const res = await api.post('/api/admin/cms/testimonials/', fd, { isForm: true })
+        flash('Testimonial added — live')
+        // res.id available but reload handles it
+      }
+      await loadItems()
+      setShowForm(false)
+      setEditing(null)
+      setPhotoFile(null)
+    }catch(err){
+      const isAuth = err?.status===401 || err?.status===403
+      if(isAuth){
+        // demo fallback to keep UX working when not staff
+        if(editing){
+          setItems(list=> list.map(x=> x.id===editing.id ? { ...x, ...form, photo: photoFile ? URL.createObjectURL(photoFile) : form.photo } : x))
+          flash('Testimonial updated (demo) — login as staff to persist','warning')
+        } else {
+          setItems(list=> [{ id: Date.now(), ...form, photo: photoFile ? URL.createObjectURL(photoFile) : form.photo, initials: form.name.split(' ').map(p=>p[0]).join('').slice(0,2).toUpperCase(), rating:5 }, ...list])
+          flash('Testimonial added (demo) — login as staff to persist','warning')
+        }
+        setShowForm(false)
+        setEditing(null)
+        setPhotoFile(null)
+      } else {
+        flash(err.message || 'Save failed','error')
+      }
+    }finally{ setSaving(false) }
+  }
+
+  const toggleActive = async (id)=>{
+    const target = items.find(x=> x.id===id)
+    if(!target) return
+    const next = !target.is_active
+    // optimistic
+    setItems(l=> l.map(x=> x.id===id ? { ...x, is_active: next } : x))
+    try{
+      await api.put(`/api/admin/cms/testimonials/${id}/`, { is_active: next })
+      flash(next ? 'Testimonial activated — live' : 'Testimonial hidden — live')
+      await loadItems()
+    }catch(err){
+      const isAuth = err?.status===401 || err?.status===403
+      if(isAuth){
+        flash('Toggled locally (demo) — login as staff to persist','warning')
+      } else {
+        // revert
+        setItems(l=> l.map(x=> x.id===id ? { ...x, is_active: !next } : x))
+        flash(err.message || 'Toggle failed','error')
+      }
     }
-    setShowForm(false)
   }
-  const toggleActive = (id)=> setItems(l=> l.map(x=> x.id===id ? { ...x, is_active: !x.is_active } : x))
-  const removeItem = (id)=> { if(confirm('Delete this testimonial?')) setItems(l=> l.filter(x=>x.id!==id)) }
+
+  const removeItem = async (id)=>{
+    if(!confirm('Delete this testimonial?')) return
+    // we keep backup for revert on non-auth error
+    const backup = items
+    setItems(l=> l.filter(x=>x.id!==id))
+    try{
+      await api.del(`/api/admin/cms/testimonials/${id}/`)
+      flash('Testimonial deleted — live')
+      await loadItems()
+    }catch(err){
+      const isAuth = err?.status===401 || err?.status===403
+      if(isAuth){
+        flash('Deleted locally (demo) — login as staff to persist','warning')
+      } else {
+        setItems(backup)
+        flash(err.message || 'Delete failed','error')
+      }
+    }
+  }
 
   return (
     <>
       <Topbar title="Testimonials" subtitle={`${items.length} stories • Manage Student Success section`} onMenu={()=>setOpen(v=>!v)} actions={<button className="admin-primary-btn" onClick={openAdd}><span className="material-icons" style={{fontSize:18}}>add</span> Add Story</button>} />
       <PageMotion className="admin-content">
-        {toast && <div className="admin-alert success">{toast}</div>}
+        {toast && <div className={`admin-alert ${toastTone==='error'?'error': toastTone==='warning'?'warning':'success'}`}>{toast}</div>}
+        {loading && <div style={{ fontSize:13, color:'#6b7280', marginBottom:10 }}>Loading live content…</div>}
         <div className="admin-chart-grid cols-2" style={{marginBottom:14}}>
           <motion.div className="admin-card admin-card--glass" initial={{opacity:0,y:10}} animate={{opacity:1,y:0}} transition={{delay:0.06}}>
             <div className="admin-card-header"><h2>Active vs Hidden</h2><p>{items.filter(i=>i.is_active).length} active • {items.filter(i=>!i.is_active).length} hidden</p></div>
@@ -67,7 +196,7 @@ export default function Testimonials() {
         </div>
 
         <div className="admin-card" style={{ marginBottom:16 }}>
-          <div className="admin-card-header"><h2>Section header</h2><p>cms.TestimonialSection • Controls the heading above the cards</p></div>
+          <div className="admin-card-header"><h2>Section header</h2><p>cms.TestimonialSection • Controls the heading above the cards • POST /api/admin/cms/testimonial-section/</p></div>
           <form onSubmit={onSaveSection} className="admin-card-body">
             <div className="admin-form-grid">
               <div className="admin-field"><label>Eyebrow label</label><input value={section.label} onChange={e=>setSection({...section, label:e.target.value})} placeholder="STUDENT SUCCESS" /></div>
@@ -75,13 +204,13 @@ export default function Testimonials() {
               <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Description</label><textarea value={section.description} onChange={e=>setSection({...section, description:e.target.value})} placeholder="Intro text above cards" /></div>
               <div className="admin-field"><label>Visible</label><select value={String(section.is_active)} onChange={e=>setSection({...section, is_active:e.target.value==='true'})}><option value="true">Visible</option><option value="false">Hidden</option></select></div>
             </div>
-            <div className="admin-form-actions"><button className="admin-btn primary" type="submit">Save header</button><a href="/api/cms/testimonials/" target="_blank" rel="noreferrer" className="admin-btn" style={{ textDecoration:'none' }}>View JSON</a></div>
+            <div className="admin-form-actions"><button className="admin-btn primary" type="submit" disabled={saving}>{saving?'Saving…':'Save header'}</button><a href="/api/cms/testimonials/" target="_blank" rel="noreferrer" className="admin-btn" style={{ textDecoration:'none' }}>View JSON</a></div>
           </form>
         </div>
 
         {showForm && (
           <div className="admin-card" style={{ marginBottom:16 }}>
-            <div className="admin-card-header"><h2>{editing ? 'Edit story' : 'New story'}</h2><button className="admin-btn" onClick={()=>setShowForm(false)}>Close</button></div>
+            <div className="admin-card-header"><h2>{editing ? 'Edit story' : 'New story'}</h2><button className="admin-btn" onClick={()=>{ setShowForm(false); setPhotoFile(null) }}>Close</button></div>
             <form onSubmit={onSaveItem} className="admin-card-body">
               <div className="admin-form-grid">
                 <div className="admin-field"><label>Student name</label><input required value={form.name} onChange={e=>setForm({...form, name:e.target.value})} placeholder="Fatmata Sesay" /></div>
@@ -96,20 +225,22 @@ export default function Testimonials() {
                     </div>
                     <label className="admin-btn" style={{ cursor:'pointer' }}>Upload
                       <input type="file" accept="image/*" style={{ display:'none' }} onChange={e=>{
-                        const f=e.target.files?.[0]; if(!f) return; const url=URL.createObjectURL(f); setForm({...form, photo:url})
+                        const f=e.target.files?.[0]; if(!f) return; setPhotoFile(f); const url=URL.createObjectURL(f); setForm({...form, photo:url})
                       }} />
                     </label>
-                    {form.photo && <button type="button" className="admin-btn" onClick={()=>setForm({...form, photo:null})}>Remove</button>}
+                    {photoFile && <span style={{ fontSize:11, color:'#0f62fe' }}>{photoFile.name}</span>}
+                    {form.photo && <button type="button" className="admin-btn" onClick={()=>{ setForm({...form, photo:null}); setPhotoFile(null)}}>Remove</button>}
                   </div>
+                  {photoFile && <small style={{ fontSize:11, color:'#6b7280', marginTop:4, display:'block' }}>Will upload as <code>photo</code> via FormData to /api/admin/cms/testimonials/</small>}
                 </div>
               </div>
-              <div className="admin-form-actions"><button type="button" className="admin-btn" onClick={()=>setShowForm(false)}>Cancel</button><button className="admin-btn primary" type="submit">{editing ? 'Update' : 'Add'} story</button></div>
+              <div className="admin-form-actions"><button type="button" className="admin-btn" onClick={()=>{ setShowForm(false); setPhotoFile(null)}} disabled={saving}>Cancel</button><button className="admin-btn primary" type="submit" disabled={saving}>{saving ? 'Saving…' : (editing ? 'Update' : 'Add')} story</button></div>
             </form>
           </div>
         )}
 
         <div className="admin-card">
-          <div className="admin-card-header"><h2>Stories ({items.length})</h2><p>Drag order field to reorder • is_active controls visibility</p></div>
+          <div className="admin-card-header"><h2>Stories ({items.length})</h2><p>Drag order field to reorder • is_active controls visibility • /api/admin/cms/testimonials/</p></div>
           <div className="admin-table-wrap">
             <table className="admin-table">
               <thead><tr><th>Student</th><th>Quote</th><th>Order</th><th>Status</th><th></th></tr></thead>
