@@ -43,6 +43,6 @@ services:
 
 databases:
   - name: jandj-db
-    plan: starter
+    plan: free # was 'starter' (legacy) — Render now uses free/basic/standard. Use free for dev or change to basic ($6) in Dashboard
     region: frankfurt
     ipAllowList: [] # allow only internal Render services
