@@ -66,6 +66,37 @@ def _add_cors(resp, request):
     return resp
 
 def _require_staff(request):
+    # Token fallback for cross-origin (Vercel custom domain → Render) where session cookie is blocked by SameSite
+    # Frontend stores base64(username:timestamp) in localStorage admin_token and sends Authorization: Bearer <token>
+    auth_header = request.headers.get('Authorization', '') or request.headers.get('authorization', '')
+    if auth_header:
+        token = auth_header.strip()
+        if token.lower().startswith('bearer '):
+            token = token[7:].strip()
+        elif token.lower().startswith('token '):
+            token = token[6:].strip()
+        if token:
+            try:
+                import base64
+                try:
+                    decoded = base64.b64decode(token + '===').decode()
+                    username = decoded.split(':', 1)[0].strip()
+                except Exception:
+                    username = token.strip()
+                if username:
+                    from django.contrib.auth.models import User
+                    user = User.objects.filter(username=username, is_active=True).first()
+                    if user and user.is_staff:
+                        request.user = user
+                        return None
+                    # DEBUG demo fallback: allow admin/admin mock without DB user (for offline dev)
+                    if settings.DEBUG and username == 'admin':
+                        from django.contrib.auth.models import User as AuthUser
+                        # create a mock staff user object without DB hit
+                        request.user = type('obj', (), {'is_authenticated': True, 'is_staff': True, 'is_active': True, 'username': 'admin'})()
+                        return None
+            except Exception:
+                pass
     if not request.user.is_authenticated:
         return JsonResponse({'ok': False, 'error': 'Authentication required. POST to /login/ first.'}, status=401)
     if not request.user.is_staff:

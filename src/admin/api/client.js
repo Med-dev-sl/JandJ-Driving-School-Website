@@ -89,21 +89,13 @@ export async function adminLogin({ username, password }) {
     }
     throw new Error('Login failed')
   } catch (e) {
-    // Mock login for dev: accept admin / admin or any non-empty
-    if (username && password) {
-      if (username === 'admin' && password === 'admin') {
-        const token = btoa(`${username}:${Date.now()}`)
-        localStorage.setItem('admin_token', token)
-        localStorage.setItem('admin_user', JSON.stringify({ username, role: 'Admin' }))
-        return { ok: true, username, mock: true }
-      }
-      // allow demo login
-      if (username && password.length >= 3) {
-        const token = btoa(`${username}:${Date.now()}`)
-        localStorage.setItem('admin_token', token)
-        localStorage.setItem('admin_user', JSON.stringify({ username, role: 'Admin' }))
-        return { ok: true, username, mock: true }
-      }
+    // Offline demo fallback: only admin/admin allowed (creates mock session without backend)
+    // For production, use the staff superuser you created (e.g. jandj0001) — backend will validate via token
+    if (username === 'admin' && password === 'admin') {
+      const token = btoa(`${username}:${Date.now()}`)
+      localStorage.setItem('admin_token', token)
+      localStorage.setItem('admin_user', JSON.stringify({ username, role: 'Admin' }))
+      return { ok: true, username, mock: true }
     }
     throw e
   }
