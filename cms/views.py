@@ -8,26 +8,63 @@ from .models import (HomeBanner, HomeMission, TestimonialSection, Testimonial, S
                      SiteFooter, FooterLink, FooterSocial, GalleryHero, GalleryItem)
 from .chat import answer as chatbot_answer
 
+def _origin_allowed(origin, patterns):
+    if not origin:
+        return False
+    for pat in patterns:
+        pat = pat.strip()
+        if not pat:
+            continue
+        if '*' in pat:
+            # handle wildcard like https://*.vercel.app
+            # convert to suffix check
+            suffix = pat.replace('https://*', '').replace('http://*', '').replace('*', '')
+            if origin.endswith(suffix):
+                return True
+            # also handle https://*.vercel.app matching https://www.jandjdrivingschool.org? no, that's separate
+        elif origin == pat:
+            return True
+    # also allow known suffixes even if not in list (for preview deploys)
+    if origin.endswith('.vercel.app') or origin.endswith('.onrender.com') or 'jandjdrivingschool.org' in origin or origin in ('https://www.jandjdrivingschool.org', 'https://jandjdrivingschool.org'):
+        return True
+    return False
+
 def _cors_headers(request):
-    # Restrict CORS to allowed origins; fallback to first allowed for simple GET
     origin = request.headers.get('Origin', '')
     allowed = getattr(settings, 'CORS_ALLOWED_ORIGINS', [])
-    # In DEBUG allow localhost:5173, else strict
-    if origin in allowed:
+    if not origin:
+        return allowed[0] if allowed else '*'
+    if origin in allowed or _origin_allowed(origin, allowed):
         return origin
-    # Public GET endpoints can allow * when not credentialed; prefer specific origin if provided
-    return allowed[0] if allowed else '*'
+    # allow vercel/onrender/custom domain even if not explicitly listed
+    if _origin_allowed(origin, allowed):
+        return origin
+    # fallback: if we have allowed list, return first, else * (but never return wildcard pattern like https://*.vercel.app)
+    for pat in allowed:
+        if '*' not in pat:
+            return pat
+    return origin if origin else '*'
 
 def _add_cors(resp, request):
     origin = _cors_headers(request)
+    # never return a wildcard pattern as header value
+    if '*' in origin and origin != '*':
+        origin = request.headers.get('Origin', '') or '*'
     resp['Access-Control-Allow-Origin'] = origin
-    resp['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS'
-    resp['Access-Control-Allow-Headers'] = 'Content-Type'
+    resp['Access-Control-Allow-Methods'] = 'GET, POST, PUT, PATCH, DELETE, OPTIONS'
+    resp['Access-Control-Allow-Headers'] = 'Content-Type, Authorization, X-CSRFToken, X-Requested-With'
+    resp['Access-Control-Allow-Credentials'] = 'true'
     resp['Vary'] = 'Origin'
     return resp
 
-@require_GET
+@csrf_exempt
 def home_banner_api(request):
+    if request.method == 'OPTIONS':
+        resp = JsonResponse({})
+        return _add_cors(resp, request)
+    if request.method != 'GET':
+        resp = JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405)
+        return _add_cors(resp, request)
     banner = HomeBanner.objects.filter(is_active=True).order_by('-updated_at').first()
     if not banner:
         banner = HomeBanner.objects.order_by('-updated_at').first()
@@ -39,8 +76,14 @@ def home_banner_api(request):
     resp = JsonResponse(data)
     return _add_cors(resp, request)
 
-@require_GET
+@csrf_exempt
 def statistics_api(request):
+    if request.method == 'OPTIONS':
+        resp = JsonResponse({})
+        return _add_cors(resp, request)
+    if request.method != 'GET':
+        resp = JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405)
+        return _add_cors(resp, request)
     stat = Statistic.objects.order_by('-updated_at').first()
     if not stat:
         stat = Statistic(first_time_pass_rate=98, years_experience=15, confident_drivers=5000, average_rating=5.0)
@@ -54,8 +97,14 @@ def statistics_api(request):
     resp = JsonResponse(data)
     return _add_cors(resp, request)
 
-@require_GET
+@csrf_exempt
 def about_api(request):
+    if request.method == 'OPTIONS':
+        resp = JsonResponse({})
+        return _add_cors(resp, request)
+    if request.method != 'GET':
+        resp = JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405)
+        return _add_cors(resp, request)
     page = AboutPage.objects.filter(is_active=True).order_by('-updated_at').first()
     pages = AboutPage.objects.order_by('-updated_at').first()
     page = page or pages
@@ -123,8 +172,14 @@ def about_api(request):
     resp = JsonResponse(data)
     return _add_cors(resp, request)
 
-@require_GET
+@csrf_exempt
 def mission_api(request):
+    if request.method == 'OPTIONS':
+        resp = JsonResponse({})
+        return _add_cors(resp, request)
+    if request.method != 'GET':
+        resp = JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405)
+        return _add_cors(resp, request)
     obj = HomeMission.objects.filter(is_active=True).order_by('-updated_at').first()
     objs = HomeMission.objects.order_by('-updated_at').first()
     obj = obj or objs
@@ -161,8 +216,14 @@ def initials_from_name(name):
     parts = [p for p in name.strip().split()]
     return ''.join(p[0].upper() for p in parts[:2]) or '??'
 
-@require_GET
+@csrf_exempt
 def contact_api(request):
+    if request.method == 'OPTIONS':
+        resp = JsonResponse({})
+        return _add_cors(resp, request)
+    if request.method != 'GET':
+        resp = JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405)
+        return _add_cors(resp, request)
     page = ContactPage.objects.filter(is_active=True).order_by('-updated_at').first()
     pages = ContactPage.objects.order_by('-updated_at').first()
     page = page or pages
@@ -310,8 +371,14 @@ def chat_api(request):
     resp = JsonResponse(data)
     return _add_cors(resp, request)
 
-@require_GET
+@csrf_exempt
 def gallery_api(request):
+    if request.method == 'OPTIONS':
+        resp = JsonResponse({})
+        return _add_cors(resp, request)
+    if request.method != 'GET':
+        resp = JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405)
+        return _add_cors(resp, request)
     hero = GalleryHero.objects.filter(is_active=True).order_by('-updated_at').first()
     hero = hero or GalleryHero.objects.order_by('-updated_at').first()
 
@@ -347,8 +414,14 @@ def gallery_api(request):
     resp = JsonResponse(data)
     return _add_cors(resp, request)
 
-@require_GET
+@csrf_exempt
 def footer_api(request):
+    if request.method == 'OPTIONS':
+        resp = JsonResponse({})
+        return _add_cors(resp, request)
+    if request.method != 'GET':
+        resp = JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405)
+        return _add_cors(resp, request)
     footer = SiteFooter.objects.filter(is_active=True).order_by('-updated_at').first()
     footer = footer or SiteFooter.objects.order_by('-updated_at').first()
 
@@ -394,8 +467,14 @@ def footer_api(request):
     resp = JsonResponse(data)
     return _add_cors(resp, request)
 
-@require_GET
+@csrf_exempt
 def languages_api(request):
+    if request.method == 'OPTIONS':
+        resp = JsonResponse({})
+        return _add_cors(resp, request)
+    if request.method != 'GET':
+        resp = JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405)
+        return _add_cors(resp, request)
     from .models import Language
     langs = Language.objects.filter(is_active=True).order_by('order', 'name')
     default = langs.filter(is_default=True).first() or langs.first()
@@ -410,8 +489,14 @@ def languages_api(request):
     return _add_cors(resp, request)
 
 
-@require_GET
+@csrf_exempt
 def translations_api(request):
+    if request.method == 'OPTIONS':
+        resp = JsonResponse({})
+        return _add_cors(resp, request)
+    if request.method != 'GET':
+        resp = JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405)
+        return _add_cors(resp, request)
     from .models import Language, Translation
     lang = (request.GET.get('lang') or request.GET.get('code') or 'en').strip().lower()
     # support ?lang=fr or path param via query
@@ -444,8 +529,14 @@ def translations_api(request):
     return _add_cors(resp, request)
 
 
-@require_GET
+@csrf_exempt
 def countries_api(request):
+    if request.method == 'OPTIONS':
+        resp = JsonResponse({})
+        return _add_cors(resp, request)
+    if request.method != 'GET':
+        resp = JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405)
+        return _add_cors(resp, request)
     from config.models import Country
     qs = Country.objects.filter(is_active=True).order_by('name')
     data = [{'name': c.name, 'iso2': c.iso2, 'flag': c.flag, 'calling_code': c.calling_code, 'national_digits': c.national_digits} for c in qs]
@@ -453,8 +544,14 @@ def countries_api(request):
     return _add_cors(resp, request)
 
 
-@require_GET
+@csrf_exempt
 def regions_api(request):
+    if request.method == 'OPTIONS':
+        resp = JsonResponse({})
+        return _add_cors(resp, request)
+    if request.method != 'GET':
+        resp = JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405)
+        return _add_cors(resp, request)
     from config.models import Region
     country = (request.GET.get('country') or '').strip()
     qs = Region.objects.filter(is_active=True).select_related('country')
@@ -466,8 +563,14 @@ def regions_api(request):
     return _add_cors(resp, request)
 
 
-@require_GET
+@csrf_exempt
 def cities_api(request):
+    if request.method == 'OPTIONS':
+        resp = JsonResponse({})
+        return _add_cors(resp, request)
+    if request.method != 'GET':
+        resp = JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405)
+        return _add_cors(resp, request)
     from config.models import City
     country = (request.GET.get('country') or '').strip()
     region = (request.GET.get('region') or '').strip()
@@ -506,8 +609,14 @@ def public_registration_api(request):
     return _add_cors(resp, request)
 
 
-@require_GET
+@csrf_exempt
 def testimonials_api(request):
+    if request.method == 'OPTIONS':
+        resp = JsonResponse({})
+        return _add_cors(resp, request)
+    if request.method != 'GET':
+        resp = JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405)
+        return _add_cors(resp, request)
     sec = TestimonialSection.objects.filter(is_active=True).order_by('-updated_at').first()
     section = TestimonialSection.objects.order_by('-updated_at').first()
     sec = sec or section
@@ -535,8 +644,14 @@ def testimonials_api(request):
     resp = JsonResponse(data)
     return _add_cors(resp, request)
 
-@require_GET
+@csrf_exempt
 def programs_api(request):
+    if request.method == 'OPTIONS':
+        resp = JsonResponse({})
+        return _add_cors(resp, request)
+    if request.method != 'GET':
+        resp = JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405)
+        return _add_cors(resp, request)
     hero = ProgramHero.objects.filter(is_active=True).order_by('-updated_at').first()
     heroes = ProgramHero.objects.order_by('-updated_at').first()
     hero = hero or heroes

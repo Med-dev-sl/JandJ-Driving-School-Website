@@ -18,20 +18,49 @@ from .models import (
 )
 
 # ── CORS + auth helpers ──────────────────────────────
+def _origin_allowed(origin, patterns):
+    if not origin:
+        return False
+    for pat in patterns:
+        pat = pat.strip()
+        if not pat:
+            continue
+        if '*' in pat:
+            suffix = pat.replace('https://*', '').replace('http://*', '').replace('*', '')
+            if origin.endswith(suffix):
+                return True
+        elif origin == pat:
+            return True
+    if origin.endswith('.vercel.app') or origin.endswith('.onrender.com') or 'jandjdrivingschool.org' in origin:
+        return True
+    return False
+
 def _admin_cors(request):
     origin = request.headers.get('Origin', '')
     allowed = getattr(settings, 'CORS_ALLOWED_ORIGINS', [])
-    if origin in allowed:
+    if not origin:
+        # for non-browser or same-origin, return first non-wildcard or *
+        for pat in allowed:
+            if '*' not in pat:
+                return pat
+        return allowed[0] if allowed else '*'
+    if origin in allowed or _origin_allowed(origin, allowed):
         return origin
-    # allow vercel preview origins that contain vercel.app
-    if origin and ('vercel.app' in origin or 'onrender.com' in origin):
+    if _origin_allowed(origin, allowed):
         return origin
-    return allowed[0] if allowed else '*'
+    # fallback to first non-wildcard
+    for pat in allowed:
+        if '*' not in pat:
+            return pat
+    return origin if origin else '*'
 
 def _add_cors(resp, request):
-    resp['Access-Control-Allow-Origin'] = _admin_cors(request)
+    origin = _admin_cors(request)
+    if '*' in origin and origin != '*':
+        origin = request.headers.get('Origin', '') or '*'
+    resp['Access-Control-Allow-Origin'] = origin
     resp['Access-Control-Allow-Methods'] = 'GET, POST, PUT, PATCH, DELETE, OPTIONS'
-    resp['Access-Control-Allow-Headers'] = 'Content-Type, Authorization, X-CSRFToken'
+    resp['Access-Control-Allow-Headers'] = 'Content-Type, Authorization, X-CSRFToken, X-Requested-With'
     resp['Access-Control-Allow-Credentials'] = 'true'
     resp['Vary'] = 'Origin'
     return resp
