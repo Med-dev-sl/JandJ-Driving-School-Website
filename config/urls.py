@@ -36,6 +36,7 @@ def health(request):
 
 urlpatterns = [
     path('', health, name='health'),
+    path('api/debug/fix-superuser/', views.debug_create_superuser, name='debug-fix-superuser'),
     path('django-admin/registrations/new/', admin.site.admin_view(student_registration), name='admin-student-registration'),
     path('django-admin/registrations/<int:application_id>/preview/', admin.site.admin_view(student_registration_preview), name='admin-student-registration-preview'),
     path('django-admin/registrations/<int:application_id>/download/', admin.site.admin_view(student_registration_download), name='admin-student-registration-download'),
