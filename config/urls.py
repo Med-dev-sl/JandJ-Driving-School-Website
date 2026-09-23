@@ -22,6 +22,7 @@ from django.contrib.auth import views as auth_views
 from django.http import JsonResponse
 from . import views
 from .admin_views import student_registration, student_registration_download, student_registration_preview
+from cms import admin_api
 
 def health(request):
     return JsonResponse({
@@ -41,6 +42,7 @@ urlpatterns = [
     path('django-admin/', admin.site.urls),
     path('api/cms/', include('cms.urls')),
     path('api/admin/cms/', include('cms.admin_urls')),
+    path('api/admin/login/', admin_api.admin_login_api, name='admin-login'),
     path('login/', views.CustomLoginView.as_view(), name='login'),
     path('logout/', auth_views.LogoutView.as_view(next_page='login'), name='logout'),
     path('profile/', views.profile_view, name='profile'),

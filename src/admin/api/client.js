@@ -64,33 +64,25 @@ export async function safeGet(path, fallback) {
   }
 }
 
-// Auth helpers
+// Auth helpers — uses new JSON API at /api/admin/login/ (cross-origin, no CSRF, sets session + returns token)
 export async function adminLogin({ username, password }) {
-  // Try Django session login first: POST to /admin/login/ or /login/
-  // Fallback to mock token if backend not reachable
   try {
-    const form = new FormData()
-    form.append('username', username)
-    form.append('password', password)
-    // fetch login page to get csrf
-    await fetch(`${API_BASE}/login/`, { credentials: 'include' })
-    const csrf = getCsrf()
-    const res = await fetch(`${API_BASE}/login/`, {
+    const res = await fetch(`${API_BASE}/api/admin/login/`, {
       method: 'POST',
-      body: form,
-      headers: csrf ? { 'X-CSRFToken': csrf } : {},
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password }),
       credentials: 'include',
     })
-    if (res.ok || res.redirected) {
-      const token = btoa(`${username}:${Date.now()}`)
+    const data = await res.json().catch(()=> ({}))
+    if (res.ok && data.ok) {
+      const token = data.token || btoa(`${data.username || username}:${Date.now()}`)
       localStorage.setItem('admin_token', token)
-      localStorage.setItem('admin_user', JSON.stringify({ username, role: 'Admin' }))
-      return { ok: true, username }
+      localStorage.setItem('admin_user', JSON.stringify({ username: data.username || username, role: data.is_superuser ? 'Admin' : 'Staff', email: data.email || '' }))
+      return { ok: true, username: data.username || username, token }
     }
-    throw new Error('Login failed')
+    throw new Error(data.error || 'Invalid credentials')
   } catch (e) {
-    // Offline demo fallback: only admin/admin allowed (creates mock session without backend)
-    // For production, use the staff superuser you created (e.g. jandj0001) — backend will validate via token
+    // Offline demo fallback: only admin/admin allowed
     if (username === 'admin' && password === 'admin') {
       const token = btoa(`${username}:${Date.now()}`)
       localStorage.setItem('admin_token', token)

@@ -17,6 +17,47 @@ from .models import (
     GalleryHero, GalleryItem, Language, Translation
 )
 
+# ── Admin login (cross-origin, JSON, csrf_exempt) ──
+@csrf_exempt
+def admin_login_api(request):
+    if request.method == 'OPTIONS':
+        return _options(request)
+    if request.method != 'POST':
+        resp = JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405)
+        return _add_cors(resp, request)
+    try:
+        data = json.loads(request.body or '{}')
+    except json.JSONDecodeError:
+        data = request.POST.dict()
+    username = (data.get('username') or data.get('email') or '').strip()
+    password = (data.get('password') or '').strip()
+    if not username or not password:
+        resp = JsonResponse({'ok': False, 'error': 'Username and password required'}, status=400)
+        return _add_cors(resp, request)
+    from django.contrib.auth import authenticate, login as auth_login
+    # allow login via email as well
+    user = authenticate(request, username=username, password=password)
+    if user is None:
+        # try email lookup
+        try:
+            from django.contrib.auth.models import User
+            u = User.objects.filter(email__iexact=username).first()
+            if u:
+                user = authenticate(request, username=u.username, password=password)
+        except Exception:
+            pass
+    if user is None or not user.is_active:
+        resp = JsonResponse({'ok': False, 'error': 'Invalid credentials'}, status=401)
+        return _add_cors(resp, request)
+    if not user.is_staff:
+        resp = JsonResponse({'ok': False, 'error': 'Staff permission required'}, status=403)
+        return _add_cors(resp, request)
+    auth_login(request, user)
+    import base64, time
+    token = base64.b64encode(f"{user.username}:{int(time.time())}".encode()).decode()
+    resp = JsonResponse({'ok': True, 'username': user.username, 'email': user.email, 'token': token, 'is_staff': user.is_staff, 'is_superuser': user.is_superuser})
+    return _add_cors(resp, request)
+
 # ── CORS + auth helpers ──────────────────────────────
 def _origin_allowed(origin, patterns):
     if not origin:
