@@ -62,12 +62,21 @@ else:
     SECURE_HSTS_SECONDS = 0
 
 SESSION_COOKIE_HTTPONLY = True
-CSRF_COOKIE_HTTPONLY = True
-SESSION_COOKIE_SAMESITE = 'Lax'
-CSRF_COOKIE_SAMESITE = 'Lax'
+# CSRF cookie must be readable by JS for React admin (fetch X-CSRFToken)
+CSRF_COOKIE_HTTPONLY = False
+# SameSite=None required for cross-origin frontend (Vercel *.vercel.app + custom jandjdrivingschool.org) → backend on Render *.onrender.com
+if not DEBUG:
+    SESSION_COOKIE_SAMESITE = 'None'
+    CSRF_COOKIE_SAMESITE = 'None'
+else:
+    SESSION_COOKIE_SAMESITE = 'Lax'
+    CSRF_COOKIE_SAMESITE = 'Lax'
 # Session expiry: 2 weeks if remember_me, else browser-close (handled in view)
 SESSION_COOKIE_AGE = 1209600
-CSRF_TRUSTED_ORIGINS = os.environ.get('CSRF_TRUSTED_ORIGINS', 'http://127.0.0.1:8000,http://localhost:5173').split(',')
+# Allow frontend origins for CSRF + session cookie (must be exact https origins, not wildcard)
+# Render will inject via env: CSRF_TRUSTED_ORIGINS=https://www.jandjdrivingschool.org,https://jand-j-driving-school-website.vercel.app
+_csrf_default = 'http://127.0.0.1:8000,http://localhost:5173,https://www.jandjdrivingschool.org,https://jandjdrivingschool.org,https://jand-j-driving-school-website.vercel.app,https://*.vercel.app,https://*.onrender.com'
+CSRF_TRUSTED_ORIGINS = [o.strip() for o in os.environ.get('CSRF_TRUSTED_ORIGINS', _csrf_default).split(',') if o.strip()]
 
 
 # Application definition
@@ -79,11 +88,13 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'corsheaders',
     'config.apps.ConfigConfig',
     'cms',
 ]
 
 MIDDLEWARE = [
+    'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'config.middleware.SecurityHeadersMiddleware',
@@ -248,7 +259,13 @@ CACHES = {
 DATA_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024  # 5 MB
 FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
 # CORS — restrict to frontend origin (strict even in DEBUG for pen test)
-CORS_ALLOWED_ORIGINS = [o.strip() for o in os.environ.get('CORS_ALLOWED_ORIGINS', 'http://localhost:5173,http://127.0.0.1:5173').split(',') if o.strip()]
+_cors_default = 'http://localhost:5173,http://127.0.0.1:5173,https://www.jandjdrivingschool.org,https://jandjdrivingschool.org,https://jand-j-driving-school-website.vercel.app'
+CORS_ALLOWED_ORIGINS = [o.strip() for o in os.environ.get('CORS_ALLOWED_ORIGINS', _cors_default).split(',') if o.strip() if '*' not in o.strip()]
+# Wildcard preview deploys: *.vercel.app, *.onrender.com
+CORS_ALLOWED_ORIGIN_REGEXES = [r"^https://.*\.vercel\.app$", r"^https://.*\.onrender\.com$"]
+CORS_ALLOW_CREDENTIALS = True
+CORS_ALLOW_HEADERS = ['content-type', 'authorization', 'x-csrftoken', 'x-requested-with', 'accept', 'origin']
+CORS_ALLOW_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']
 # Logging
 LOGGING = {
     'version': 1,
