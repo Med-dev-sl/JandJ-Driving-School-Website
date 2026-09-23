@@ -27,7 +27,7 @@ services:
       - key: DJANGO_SUPERUSER_EMAIL
         value: info@jandjdriving.org
       - key: DJANGO_SUPERUSER_PASSWORD
-        value: JandJ@2026
+        sync: false
       - key: CLOUDINARY_URL
         sync: false
       - key: CLOUDINARY_CLOUD_NAME
