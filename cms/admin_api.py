@@ -694,7 +694,8 @@ def why_choose_admin(request, pk=None):
         return _add_cors(err, request)
     hero = ProgramHero.objects.first()
     if not hero:
-        return _add_cors(JsonResponse({'ok': False, 'error': 'Create ProgramHero first'}, status=400), request)
+        # Auto-create hero so admin can add reasons without manual step
+        hero = ProgramHero.objects.create(title='Our Programs', description='Flexible courses for every driver', why_title='Why Choose Us', why_description='')
     if request.method == 'GET':
         items = WhyChooseReason.objects.filter(hero=hero).order_by('order')
         return _add_cors(JsonResponse({'ok': True, 'items': [{'id': r.id, 'icon': r.icon, 'title': r.title, 'description': r.description, 'icon_color': r.icon_color, 'order': r.order} for r in items]}), request)
