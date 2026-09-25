@@ -292,7 +292,7 @@ def banners_admin(request, pk=None):
             b = HomeBanner.objects.get(pk=pk)
         except HomeBanner.DoesNotExist:
             return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
-        if request.method in ('PUT','PATCH'):
+        if request.method in ('POST','PUT','PATCH'):
             d = _parse(request)
             for f in ['title','subtitle','announcement']:
                 if f in d:
@@ -353,7 +353,7 @@ def gallery_admin(request, pk=None):
             g = GalleryItem.objects.get(pk=pk)
         except GalleryItem.DoesNotExist:
             return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
-        if request.method in ('PUT','PATCH'):
+        if request.method in ('POST','PUT','PATCH'):
             d = _parse(request)
             for f in ['category','title','description','alt','video_url','duration']:
                 if f in d:
@@ -439,7 +439,7 @@ def testimonials_admin(request, pk=None):
             t = Testimonial.objects.get(pk=pk)
         except Testimonial.DoesNotExist:
             return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
-        if request.method in ('PUT','PATCH'):
+        if request.method in ('POST','PUT','PATCH'):
             d = _parse(request)
             for f in ['name','program','quote']:
                 if f in d:
@@ -572,7 +572,7 @@ def about_pillars_admin(request, pk=None):
             p = AboutPillar.objects.get(pk=pk, page=page)
         except AboutPillar.DoesNotExist:
             return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
-        if request.method in ('PUT','PATCH'):
+        if request.method in ('POST','PUT','PATCH'):
             d = _parse(request)
             for f in ['icon','title','description']:
                 if f in d:
@@ -611,7 +611,7 @@ def about_mentors_admin(request, pk=None):
             m = AboutMentor.objects.get(pk=pk, page=page)
         except AboutMentor.DoesNotExist:
             return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
-        if request.method in ('PUT','PATCH'):
+        if request.method in ('POST','PUT','PATCH'):
             d = _parse(request)
             for f in ['name','role','badge']:
                 if f in d:
@@ -709,7 +709,7 @@ def why_choose_admin(request, pk=None):
             r = WhyChooseReason.objects.get(pk=pk, hero=hero)
         except WhyChooseReason.DoesNotExist:
             return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
-        if request.method in ('PUT','PATCH'):
+        if request.method in ('POST','PUT','PATCH'):
             d = _parse(request)
             for f in ['icon','title','description','icon_color']:
                 if f in d:
@@ -780,7 +780,7 @@ def contact_cards_admin(request, pk=None):
             c = ContactCard.objects.get(pk=pk, page=page)
         except ContactCard.DoesNotExist:
             return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
-        if request.method in ('PUT','PATCH'):
+        if request.method in ('POST','PUT','PATCH'):
             d = _parse(request)
             for f in ['icon','label','title','description','line1','line2']:
                 if f in d:
@@ -817,7 +817,7 @@ def faqs_admin(request, pk=None):
             f = Faq.objects.get(pk=pk, page=page)
         except Faq.DoesNotExist:
             return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
-        if request.method in ('PUT','PATCH'):
+        if request.method in ('POST','PUT','PATCH'):
             d = _parse(request)
             for fld in ['question','answer']:
                 if fld in d:
@@ -935,7 +935,7 @@ def footer_links_admin(request, pk=None):
             l = FooterLink.objects.get(pk=pk, footer=footer)
         except FooterLink.DoesNotExist:
             return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
-        if request.method in ('PUT','PATCH'):
+        if request.method in ('POST','PUT','PATCH'):
             d = _parse(request)
             for f in ['title','url']:
                 if f in d:
@@ -976,7 +976,7 @@ def footer_socials_admin(request, pk=None):
             s = FooterSocial.objects.get(pk=pk, footer=footer)
         except FooterSocial.DoesNotExist:
             return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
-        if request.method in ('PUT','PATCH'):
+        if request.method in ('POST','PUT','PATCH'):
             d = _parse(request)
             for f in ['name','url','material_icon']:
                 if f in d:
@@ -1030,7 +1030,7 @@ def languages_admin(request, pk=None):
             l = Language.objects.get(code=pk)
         except Language.DoesNotExist:
             return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
-        if request.method in ('PUT','PATCH'):
+        if request.method in ('POST','PUT','PATCH'):
             d = _parse(request)
             for f in ['name','native_name','flag','direction']:
                 if f in d:
@@ -1085,7 +1085,7 @@ def translations_admin(request, pk=None):
             t = Translation.objects.get(pk=pk)
         except Translation.DoesNotExist:
             return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
-        if request.method in ('PUT','PATCH'):
+        if request.method in ('POST','PUT','PATCH'):
             d = _parse(request)
             if 'value' in d:
                 t.value = d['value']

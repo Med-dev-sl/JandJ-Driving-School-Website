@@ -69,8 +69,8 @@ export default function Courses() {
           else if(v!==null && v!==undefined) fd.append(k, String(v))
         })
         const path = editing ? `/api/admin/cms/courses/${editing.id}/` : '/api/admin/cms/courses/'
-        const method = editing ? 'PUT' : 'POST'
-        res = await uploadWithProgress(path, fd, setProgress, method)
+        // Use POST for FormData even on update — PUT multipart is not parsed by Django's request.FILES
+        res = await uploadWithProgress(path, fd, setProgress, 'POST')
       }else{
         const payload={...form}; delete payload.image
         if (editing) res = await api.put(`/api/admin/cms/courses/${editing.id}/`, payload)
