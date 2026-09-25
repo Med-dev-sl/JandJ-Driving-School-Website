@@ -238,25 +238,31 @@ def courses_admin(request, pk=None):
             resp = JsonResponse({'ok': False, 'error': 'Not found'}, status=404)
             return _add_cors(resp, request)
         if request.method in ('POST','PUT','PATCH'):
-            data = _parse(request)
-            for field in ['title','slug','description','short_description','duration','price','tag']:
-                if field in data:
-                    setattr(c, field, data[field])
-            if 'is_active' in data:
-                c.is_active = _bool(data['is_active'], c.is_active)
-            if 'image' in request.FILES:
-                c.image = request.FILES['image']
-            elif data.get('image') == '' or data.get('remove_image'):
-                c.image = None
             try:
+                data = _parse(request)
+                for field in ['title','slug','description','short_description','duration','price','tag']:
+                    if field in data:
+                        setattr(c, field, data[field])
+                if 'is_active' in data:
+                    c.is_active = _bool(data['is_active'], c.is_active)
+                if 'image' in request.FILES:
+                    c.image = request.FILES['image']
+                elif data.get('image') == '' or data.get('remove_image'):
+                    c.image = None
                 c.save()
             except Exception as e:
-                resp = JsonResponse({'ok': False, 'error': f'Image save failed: {e}. Check Cloudinary CLOUDINARY_URL on Render.'}, status=400)
+                import traceback
+                traceback.print_exc()
+                resp = JsonResponse({'ok': False, 'error': f'Save failed: {e}. Check Cloudinary CLOUDINARY_URL on Render (current key may be mismatched).'}, status=400)
                 return _add_cors(resp, request)
             resp = JsonResponse({'ok': True, 'id': c.id})
             return _add_cors(resp, request)
         if request.method == 'DELETE':
-            c.delete()
+            try:
+                c.delete()
+            except Exception as e:
+                resp = JsonResponse({'ok': False, 'error': str(e)}, status=400)
+                return _add_cors(resp, request)
             resp = JsonResponse({'ok': True})
             return _add_cors(resp, request)
 
