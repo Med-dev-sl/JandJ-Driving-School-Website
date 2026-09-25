@@ -237,7 +237,7 @@ def courses_admin(request, pk=None):
         except Course.DoesNotExist:
             resp = JsonResponse({'ok': False, 'error': 'Not found'}, status=404)
             return _add_cors(resp, request)
-        if request.method in ('PUT', 'PATCH'):
+        if request.method in ('POST','PUT','PATCH'):
             data = _parse(request)
             for field in ['title','slug','description','short_description','duration','price','tag']:
                 if field in data:
@@ -861,7 +861,7 @@ def inquiries_admin(request, pk=None):
                 'message': obj.message, 'has_learner_permit': obj.has_learner_permit, 'permit': obj.has_learner_permit,
                 'is_read': obj.is_read, 'created_at': obj.created_at.isoformat() if obj.created_at else None
             }}), request)
-        if request.method in ('PUT', 'PATCH'):
+        if request.method in ('POST','PUT','PATCH'):
             d = _parse(request)
             if 'is_read' in d:
                 obj.is_read = _bool(d['is_read'], obj.is_read)
