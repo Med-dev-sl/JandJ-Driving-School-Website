@@ -54,6 +54,32 @@ export const api = {
   upload: (p, formData, opts) => request(p, { ...opts, method: 'POST', body: formData, isForm: true }),
 }
 
+// Upload with progress (for image previews + percentage bar) — uses XHR to track upload
+export function uploadWithProgress(path, formData, onProgress, method='POST'){
+  const url = path.startsWith('http') ? path : `${API_BASE}${path}`
+  const authHeaders = getAuthHeader()
+  return new Promise((resolve, reject)=>{
+    const xhr = new XMLHttpRequest()
+    xhr.open(method, url, true)
+    xhr.withCredentials = true
+    Object.entries(authHeaders).forEach(([k,v])=> xhr.setRequestHeader(k, v))
+    // Don't set Content-Type for FormData — browser sets boundary
+    if(onProgress) xhr.upload.onprogress = e=>{ if(e.lengthComputable) onProgress(Math.round(e.loaded/e.total*100)) }
+    xhr.onload = ()=>{
+      const text = xhr.responseText
+      let data
+      try{ data = text ? JSON.parse(text) : null }catch{ data = text }
+      if(xhr.status>=200 && xhr.status<300) resolve(data)
+      else {
+        const msg = data?.error || data?.detail || `Request failed (${xhr.status})`
+        const err = new Error(msg); err.status=xhr.status; err.data=data; reject(err)
+      }
+    }
+    xhr.onerror = ()=> reject(new Error('Network error'))
+    xhr.send(formData)
+  })
+}
+
 // Mock helpers for frontend-only development when backend is unavailable
 export async function safeGet(path, fallback) {
   try {

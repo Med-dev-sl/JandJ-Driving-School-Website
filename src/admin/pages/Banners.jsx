@@ -4,7 +4,9 @@ import { useOutletContext } from 'react-router-dom'
 import Topbar from '../components/Topbar'
 import { Donut, BarSimple } from '../components/Charts'
 import { PageMotion } from '../components/Motion'
-import { api, safeGet } from '../api/client'
+import { api, safeGet, uploadWithProgress } from '../api/client'
+import AdminModal from '../components/AdminModal'
+import FeedbackModal from '../components/FeedbackModal'
 
 const heroTabs = ['Home Banner','Home Mission','Program Hero','Gallery Hero']
 
@@ -29,6 +31,9 @@ export default function Banners() {
   const [reasonForm, setReasonForm] = useState(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [progress, setProgress] = useState(0)
+  const [feedback, setFeedback] = useState({ open:false, type:'success', title:'', message:'' })
+  const [confirmDelete, setConfirmDelete] = useState(null)
 
   const flash = (m, tone='success')=>{ setToast(m); setToastTone(tone); setTimeout(()=>setToast(''), 3000) }
 
@@ -43,7 +48,6 @@ export default function Banners() {
         return
       }
     }catch(e){
-      // 401/403 will fall through to public fallback
       if(e.status && ![401,403,404].includes(e.status)) console.warn('[Banners] admin banners load', e.message)
     }
     const d = await safeGet('/api/cms/banner/', null)
@@ -83,7 +87,6 @@ export default function Banners() {
         setProgramHero(prev=>({ ...prev, title:h.title ?? prev.title, description:h.description ?? prev.description, banner_image:h.banner_image ?? prev.banner_image, why_title:h.why_title ?? prev.why_title, why_description:h.why_description ?? prev.why_description, is_active:h.is_active ?? prev.is_active }))
       }
     }catch(e){ if(e.status && ![401,403,404].includes(e.status)) console.warn('[Banners] admin program-hero load', e.message) }
-    // also fallback to public + reasons in one shot
     const d = await safeGet('/api/cms/programs/', null)
     if(d?.hero) setProgramHero(p=>({ ...p, title:d.hero.title||p.title, description:d.hero.description||p.description, banner_image:d.hero.banner_image||p.banner_image, why_title:d.hero.why_title||p.why_title, why_description:d.hero.why_description||p.why_description }))
     if(d?.reasons) setReasons(d.reasons.map((r,i)=>({ id:r.id||i, icon:r.icon, title:r.title, description:r.description, icon_color:r.icon_color||'#f99652', order:r.order??i })))
@@ -124,7 +127,7 @@ export default function Banners() {
 
   const saveCurrent = async (e)=>{
     e?.preventDefault()
-    setSaving(true)
+    setSaving(true); setProgress(0)
     try{
       if(tab==='Home Banner'){
         const fd = new FormData()
@@ -135,12 +138,13 @@ export default function Banners() {
         if(bannerFile) fd.append('image', bannerFile)
         let res
         if(bannerId){
-          res = await api.put(`/api/admin/cms/banners/${bannerId}/`, fd, { isForm: true })
+          res = await uploadWithProgress(`/api/admin/cms/banners/${bannerId}/`, fd, setProgress, 'PUT')
         }else{
-          res = await api.post('/api/admin/cms/banners/', fd, { isForm: true })
+          res = await uploadWithProgress('/api/admin/cms/banners/', fd, setProgress, 'POST')
           if(res?.id) setBannerId(res.id)
         }
         flash('Home Banner saved — live on frontend')
+        setFeedback({ open:true, type:'success', title:'Home Banner saved', message:'Home Banner saved — live on frontend' })
         setBannerFile(null)
         await loadBanner()
       }else if(tab==='Home Mission'){
@@ -158,8 +162,9 @@ export default function Banners() {
         fd.append('feature2_description', mission.feature2_description||'')
         fd.append('is_active', String(mission.is_active))
         if(missionFile) fd.append('image', missionFile)
-        await api.post('/api/admin/cms/home-mission/', fd, { isForm: true })
+        await uploadWithProgress('/api/admin/cms/home-mission/', fd, setProgress, 'POST')
         flash('Home Mission saved — live on frontend')
+        setFeedback({ open:true, type:'success', title:'Home Mission saved', message:'Home Mission saved — live on frontend' })
         setMissionFile(null)
         await loadMission()
       }else if(tab==='Program Hero'){
@@ -170,8 +175,9 @@ export default function Banners() {
         fd.append('why_description', programHero.why_description||'')
         fd.append('is_active', String(programHero.is_active))
         if(programHeroFile) fd.append('banner_image', programHeroFile)
-        await api.post('/api/admin/cms/program-hero/', fd, { isForm: true })
+        await uploadWithProgress('/api/admin/cms/program-hero/', fd, setProgress, 'POST')
         flash('Program Hero saved — live on frontend')
+        setFeedback({ open:true, type:'success', title:'Program Hero saved', message:'Program Hero saved — live on frontend' })
         setProgramHeroFile(null)
         await loadProgramHero()
       }else if(tab==='Gallery Hero'){
@@ -181,28 +187,34 @@ export default function Banners() {
         fd.append('description', galleryHero.description||'')
         fd.append('is_active', String(galleryHero.is_active))
         if(galleryFile) fd.append('image', galleryFile)
-        await api.post('/api/admin/cms/gallery/hero/', fd, { isForm: true })
+        await uploadWithProgress('/api/admin/cms/gallery/hero/', fd, setProgress, 'POST')
         flash('Gallery Hero saved — live on frontend')
+        setFeedback({ open:true, type:'success', title:'Gallery Hero saved', message:'Gallery Hero saved — live on frontend' })
         setGalleryFile(null)
         await loadGalleryHero()
       }
     }catch(err){
       const isAuth = err?.status===401 || err?.status===403
-      flash(isAuth ? 'Not staff — login at /login/ to persist (demo fallback)' : (err.message || 'Save failed'), isAuth ? 'warning' : 'error')
-    }finally{ setSaving(false) }
+      const msg = isAuth ? 'Not staff — login at /login/ to persist (demo fallback)' : (err.message || 'Save failed')
+      flash(msg, isAuth ? 'warning' : 'error')
+      setFeedback({ open:true, type:'error', title: isAuth ? 'Not authorized' : 'Save failed', message: msg })
+    }finally{ setSaving(false); setProgress(0) }
   }
 
   const saveReason = async (e)=>{
     e.preventDefault()
-    if(!reasonForm.title) return flash('Title required','error')
+    if(!reasonForm.title) {
+      setFeedback({ open:true, type:'error', title:'Validation', message:'Title required' })
+      return flash('Title required','error')
+    }
     setSaving(true)
     try{
       const payload = { icon: reasonForm.icon, title: reasonForm.title, description: reasonForm.description, icon_color: reasonForm.icon_color||'#f99652', order: Number(reasonForm.order)||0 }
       if(reasonForm.id && !String(reasonForm.id).startsWith('tmp')){
         await api.put(`/api/admin/cms/why-choose/${reasonForm.id}/`, payload)
         flash('Reason updated — live')
+        setFeedback({ open:true, type:'success', title:'Reason updated', message:'Reason updated — live' })
       }else{
-        // ensure ProgramHero exists first — backend returns 400 if missing
         try{ await api.post('/api/admin/cms/why-choose/', payload) }
         catch(err){
           if(err.data?.error?.includes('Create ProgramHero first')){
@@ -211,187 +223,234 @@ export default function Banners() {
             fd.append('description', programHero.description||'')
             fd.append('why_title', programHero.why_title||'Why Choose Us')
             fd.append('why_description', programHero.why_description||'')
-            await api.post('/api/admin/cms/program-hero/', fd, { isForm: true })
+            await uploadWithProgress('/api/admin/cms/program-hero/', fd, setProgress, 'POST')
             await api.post('/api/admin/cms/why-choose/', payload)
           } else throw err
         }
         flash('Reason added — live')
+        setFeedback({ open:true, type:'success', title:'Reason added', message:'Reason added — live' })
       }
       await loadReasons()
       setReasonForm(null)
     }catch(err){
       const isAuth = err?.status===401 || err?.status===403
       if(isAuth){
-        // demo fallback
         if(reasonForm.id){ setReasons(l=> l.map(x=> x.id===reasonForm.id ? { ...reasonForm } : x)); flash('Reason updated (demo) — login as staff to persist','warning')}
         else { setReasons(l=> [{ id:Date.now(), ...reasonForm }, ...l]); flash('Reason added (demo)','warning')}
+        setFeedback({ open:true, type:'error', title:'Not staff — demo save', message:'Not staff — login at /login/ to persist (demo fallback). Saved locally.' })
         setReasonForm(null)
-      } else flash(err.message || 'Save failed','error')
+      } else {
+        flash(err.message || 'Save failed','error')
+        setFeedback({ open:true, type:'error', title:'Save failed', message: err.message || 'Save failed' })
+      }
     }finally{ setSaving(false) }
   }
 
-  const deleteReason = async (id)=>{
-    if(!confirm('Delete this reason?')) return
+  const deleteReason = async ()=>{
+    if(!confirmDelete) return
+    const id = confirmDelete
     setSaving(true)
     try{
       await api.del(`/api/admin/cms/why-choose/${id}/`)
       flash('Reason deleted — live')
+      setFeedback({ open:true, type:'success', title:'Deleted', message:'Reason deleted — live' })
       await loadReasons()
     }catch(err){
       const isAuth = err?.status===401 || err?.status===403
       if(isAuth){
         setReasons(l=>l.filter(x=>x.id!==id))
         flash('Deleted locally (demo) — login as staff to persist','warning')
-      } else flash(err.message || 'Delete failed','error')
-    }finally{ setSaving(false) }
+        setFeedback({ open:true, type:'error', title:'Deleted locally', message:'Deleted locally (demo) — login as staff to persist' })
+      } else {
+        flash(err.message || 'Delete failed','error')
+        setFeedback({ open:true, type:'error', title:'Delete failed', message: err.message || 'Delete failed' })
+      }
+    }finally{ setSaving(false); setConfirmDelete(null) }
   }
 
   return (
     <>
-      <Topbar title="Banners & Heroes" subtitle="All hero sections across the site — editable live via Django admin API" onMenu={()=>setOpen(v=>!v)} actions={<button className="admin-primary-btn" onClick={saveCurrent} disabled={saving || loading} style={{opacity: saving||loading?0.7:1}}><span className="material-icons" style={{fontSize:18}}>{saving?'hourglass_empty':'save'}</span> {saving? 'Saving…':`Save ${tab}`}</button>} />
+      <Topbar title="Banners & Heroes" subtitle="All hero sections across the site — editable live via Django admin API" onMenu={()=>setOpen(v=>!v)} actions={<button className="admin-primary-btn" onClick={saveCurrent} disabled={saving || loading} style={{opacity: saving||loading?0.7:1, borderRadius:0, border:'1.5px solid #f99652'}}><span className="material-icons" style={{fontSize:18}}>{saving?'hourglass_empty':'save'}</span> {saving? `Saving ${progress>0?progress+'%…':'…'}`:`Save ${tab}`}</button>} />
       <PageMotion className="admin-content">
         {toast && <div className={`admin-alert ${toastTone==='error'?'error': toastTone==='warning'?'warning':'success'}`}>{toast}</div>}
         {loading && <div style={{ fontSize:13, color:'#6b7280', marginBottom:10 }}>Loading live content…</div>}
         <div style={{ display:'flex', gap:8, marginBottom:14, flexWrap:'wrap' }}>
-          {heroTabs.map(t=> <button key={t} onClick={()=>setTab(t)} className={tab===t ? 'admin-btn primary' : 'admin-btn'}>{t}</button>)}
+          {heroTabs.map(t=> <button key={t} onClick={()=>setTab(t)} className={tab===t ? 'admin-btn primary' : 'admin-btn'} style={{ borderRadius:0, border: tab===t ? '1.5px solid #f99652' : '1.5px solid #e6e8ec' }}>{t}</button>)}
           <span style={{ marginLeft:'auto', fontSize:11, color:'#9aa1b1', alignSelf:'center' }}>React-managed • Live Django API at /api/admin/cms/…</span>
         </div>
 
+        {saving && progress>0 && (
+          <div style={{ marginBottom:12 }}>
+            <div style={{ height:6, background:'#f2f3f5', borderRadius:0, overflow:'hidden', border:'1px solid #ffd7b8' }}><div style={{ width:`${progress}%`, height:'100%', background:'#f99652', transition:'width 0.2s' }} /></div>
+            <small style={{fontSize:11, color:'#6b7280'}}>{progress}% uploading…</small>
+          </div>
+        )}
+
         {tab==='Home Banner' && (
-          <div className="admin-card">
-            <div className="admin-card-header"><h2>Home Banner</h2><p>cms.HomeBanner • Shown on “/” hero + announcement bar {bannerId?`• #${bannerId}`:''}</p></div>
+          <motion.div className="admin-card" initial={{opacity:0,y:10}} animate={{opacity:1,y:0}} transition={{delay:0.06}} style={{ borderRadius:0, border:'1.5px solid #e6e8ec' }}>
+            <div className="admin-card-header"><h2>Home Banner</h2><p>cms.HomeBanner • Shown on “/” hero + announcement bar {bannerId?`• #${bannerId}`:''} • POST/PUT /api/admin/cms/banners/</p></div>
             <form onSubmit={saveCurrent} className="admin-card-body">
               <div style={{ display:'grid', gap:12 }}>
                 <div className="admin-form-grid">
                   <Field label="Title" value={banner.title} onChange={v=>setBanner({...banner, title:v})} placeholder="Welcome title" />
-                  <div className="admin-field"><label>Active</label><select value={String(banner.is_active)} onChange={e=>setBanner({...banner, is_active:e.target.value==='true'})}><option value="true">Active</option><option value="false">Hidden</option></select></div>
-                  <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Subtitle</label><textarea value={banner.subtitle} onChange={e=>setBanner({...banner, subtitle:e.target.value})} placeholder="Subtitle" /></div>
-                  <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Announcement (top bar)</label><textarea value={banner.announcement} onChange={e=>setBanner({...banner, announcement:e.target.value})} placeholder="Announcement text" /></div>
-                  <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Banner image</label>
-                    <div style={{ height:140, border:'1px dashed #d9dce1', borderRadius:10, display:'grid', placeItems:'center', background:'#fcfcfd', overflow:'hidden' }}>
+                  <div className="admin-field"><label>Active</label><select value={String(banner.is_active)} onChange={e=>setBanner({...banner, is_active:e.target.value==='true'})} style={{borderRadius:0}}><option value="true">Active</option><option value="false">Hidden</option></select></div>
+                  <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Subtitle</label><textarea value={banner.subtitle} onChange={e=>setBanner({...banner, subtitle:e.target.value})} placeholder="Subtitle" style={{borderRadius:0}} /></div>
+                  <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Announcement (top bar)</label><textarea value={banner.announcement} onChange={e=>setBanner({...banner, announcement:e.target.value})} placeholder="Announcement text" style={{borderRadius:0}} /></div>
+                  <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Banner image → <code>image</code></label>
+                    <div style={{ height:140, border:'1.5px solid #f99652', borderRadius:0, display:'grid', placeItems:'center', background:'#fcfcfd', overflow:'hidden' }}>
                       {banner.image ? <img src={banner.image} alt="" style={{ width:'100%', height:'100%', objectFit:'cover' }} /> : <span style={{ fontSize:12, color:'#9aa1b1' }}>No image</span>}
                     </div>
-                    <div style={{ display:'flex', gap:8, marginTop:8, alignItems:'center' }}>
-                      <label className="admin-btn" style={{ cursor:'pointer' }}>Upload<input type="file" accept="image/*" style={{display:'none'}} onChange={e=>{ const f=e.target.files?.[0]; if(f){ setBannerFile(f); setBanner(prev=>({ ...prev, image: URL.createObjectURL(f) })) }}} /></label>
-                      {bannerFile && <span style={{ fontSize:11, color:'#0f62fe' }}>{bannerFile.name}</span>}
-                      {(banner.image || bannerFile) && <button type="button" className="admin-btn" onClick={()=>{ setBannerFile(null); setBanner({...banner, image:null})}}>Remove</button>}
+                    <div style={{ display:'flex', gap:8, marginTop:8, alignItems:'center', flexWrap:'wrap' }}>
+                      <label className="admin-btn" style={{ cursor:'pointer', borderRadius:0, border:'1.5px solid #e6e8ec' }}>Upload<input type="file" accept="image/*" style={{display:'none'}} onChange={e=>{ const f=e.target.files?.[0]; if(f){ setBannerFile(f); setBanner(prev=>({ ...prev, image: URL.createObjectURL(f) })) }}} /></label>
+                      {bannerFile && <span style={{ fontSize:11, color:'#0f62fe' }}>{bannerFile.name} — preview via URL.createObjectURL</span>}
+                      {(banner.image || bannerFile) && <button type="button" className="admin-btn" style={{borderRadius:0}} onClick={()=>{ setBannerFile(null); setBanner({...banner, image:null})}}>Remove</button>}
                     </div>
-                    {bannerFile && <small style={{ fontSize:11, color:'#6b7280', marginTop:4, display:'block' }}>Will upload as <code>image</code> to POST /api/admin/cms/banners/{bannerId?`${bannerId}/`:''} (FormData, credentials include)</small>}
+                    {bannerFile && <small style={{ fontSize:11, color:'#6b7280', marginTop:4, display:'block' }}>Will upload as <code>image</code> to {bannerId?`PUT /api/admin/cms/banners/${bannerId}/`:'POST /api/admin/cms/banners/'} (FormData, uploadWithProgress, {progress}%)</small>}
+                    {saving && progress>0 && <div style={{ marginTop:8, height:6, background:'#f2f3f5', borderRadius:0, overflow:'hidden', border:'1px solid #ffd7b8' }}><div style={{ width:`${progress}%`, height:'100%', background:'#f99652', transition:'width 0.2s' }} /></div>}
                   </div>
                 </div>
-                <div className="admin-form-actions"><button className="admin-btn primary" type="submit" disabled={saving}>{saving?'Saving…':'Save Home Banner'}</button><a href="/api/cms/banner/" target="_blank" rel="noreferrer" className="admin-btn" style={{ textDecoration:'none' }}>View JSON</a></div>
+                <div className="admin-form-actions"><button className="admin-btn primary" type="submit" disabled={saving} style={{borderRadius:0, border:'1.5px solid #f99652'}}>{saving?`Saving ${progress}%…`:'Save Home Banner'}</button><a href="/api/cms/banner/" target="_blank" rel="noreferrer" className="admin-btn" style={{ textDecoration:'none', borderRadius:0 }}>View JSON</a></div>
               </div>
             </form>
-          </div>
+          </motion.div>
         )}
 
         {tab==='Home Mission' && (
-          <div className="admin-card">
+          <motion.div className="admin-card" initial={{opacity:0,y:10}} animate={{opacity:1,y:0}} transition={{delay:0.06}} style={{ borderRadius:0, border:'1.5px solid #e6e8ec' }}>
             <div className="admin-card-header"><h2>Home Mission</h2><p>cms.HomeMission • “Our Mission” section on “/” (below stats) • POST /api/admin/cms/home-mission/</p></div>
             <form onSubmit={saveCurrent} className="admin-card-body">
               <div className="admin-form-grid">
                 <Field label="Eyebrow label" value={mission.label} onChange={v=>setMission({...mission, label:v})} />
-                <div className="admin-field"><label>Active</label><select value={String(mission.is_active)} onChange={e=>setMission({...mission, is_active:e.target.value==='true'})}><option value="true">Active</option><option value="false">Hidden</option></select></div>
-                <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Title</label><input value={mission.title} onChange={e=>setMission({...mission, title:e.target.value})} /></div>
-                <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Description paragraph 1</label><textarea value={mission.description} onChange={e=>setMission({...mission, description:e.target.value})} /></div>
-                <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Description paragraph 2</label><textarea value={mission.description_2} onChange={e=>setMission({...mission, description_2:e.target.value})} /></div>
-                <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Image</label>
-                  <div style={{ height:130, border:'1px solid #e6e8ec', borderRadius:10, overflow:'hidden', display:'grid', placeItems:'center', background:'#f2f3f5' }}>{mission.image ? <img src={mission.image} alt="" style={{width:'100%',height:'100%',objectFit:'cover'}}/> : <span className="material-icons" style={{color:'#9aa1b1'}}>image</span>}</div>
-                  <div style={{ display:'flex', gap:8, marginTop:8, alignItems:'center' }}>
-                    <label className="admin-btn" style={{cursor:'pointer', width:'fit-content'}}>Upload<input type="file" accept="image/*" style={{display:'none'}} onChange={e=>{ const f=e.target.files?.[0]; if(f){ setMissionFile(f); setMission(prev=>({ ...prev, image: URL.createObjectURL(f) })) }}} /></label>
-                    {missionFile && <span style={{ fontSize:11, color:'#0f62fe' }}>{missionFile.name}</span>}
-                    {mission.image && <button type="button" className="admin-btn" onClick={()=>{ setMissionFile(null); setMission({...mission, image:null})}}>Remove preview</button>}
+                <div className="admin-field"><label>Active</label><select value={String(mission.is_active)} onChange={e=>setMission({...mission, is_active:e.target.value==='true'})} style={{borderRadius:0}}><option value="true">Active</option><option value="false">Hidden</option></select></div>
+                <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Title</label><input value={mission.title} onChange={e=>setMission({...mission, title:e.target.value})} style={{borderRadius:0, border:'1.5px solid #f99652'}} /></div>
+                <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Description paragraph 1</label><textarea value={mission.description} onChange={e=>setMission({...mission, description:e.target.value})} style={{borderRadius:0}} /></div>
+                <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Description paragraph 2</label><textarea value={mission.description_2} onChange={e=>setMission({...mission, description_2:e.target.value})} style={{borderRadius:0}} /></div>
+                <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Image → <code>image</code></label>
+                  <div style={{ height:130, border:'1.5px solid #f99652', borderRadius:0, overflow:'hidden', display:'grid', placeItems:'center', background:'#f2f3f5' }}>{mission.image ? <img src={mission.image} alt="" style={{width:'100%',height:'100%',objectFit:'cover'}}/> : <span className="material-icons" style={{color:'#9aa1b1'}}>image</span>}</div>
+                  <div style={{ display:'flex', gap:8, marginTop:8, alignItems:'center', flexWrap:'wrap' }}>
+                    <label className="admin-btn" style={{cursor:'pointer', width:'fit-content', borderRadius:0, border:'1.5px solid #e6e8ec'}}>Upload<input type="file" accept="image/*" style={{display:'none'}} onChange={e=>{ const f=e.target.files?.[0]; if(f){ setMissionFile(f); setMission(prev=>({ ...prev, image: URL.createObjectURL(f) })) }}} /></label>
+                    {missionFile && <span style={{ fontSize:11, color:'#0f62fe' }}>{missionFile.name} — preview via URL.createObjectURL</span>}
+                    {mission.image && <button type="button" className="admin-btn" style={{borderRadius:0}} onClick={()=>{ setMissionFile(null); setMission({...mission, image:null})}}>Remove preview</button>}
                   </div>
-                  {missionFile && <small style={{ fontSize:11, color:'#6b7280' }}>Will upload as <code>image</code> via FormData</small>}
+                  {missionFile && <small style={{ fontSize:11, color:'#6b7280' }}>Will upload as <code>image</code> via uploadWithProgress to POST /api/admin/cms/home-mission/ — {progress}%</small>}
+                  {saving && progress>0 && <div style={{ marginTop:8, height:6, background:'#f2f3f5', borderRadius:0, overflow:'hidden', border:'1px solid #ffd7b8' }}><div style={{ width:`${progress}%`, height:'100%', background:'#f99652', transition:'width 0.2s' }} /></div>}
                 </div>
                 <Field label="Image alt" value={mission.image_alt} onChange={v=>setMission({...mission, image_alt:v})} />
                 <div style={{ gridColumn:'1 / -1', height:1, background:'#e6e8ec', margin:'4px 0' }} />
                 <Field label="Feature 1 icon" value={mission.feature1_icon} onChange={v=>setMission({...mission, feature1_icon:v})} />
                 <Field label="Feature 1 title" value={mission.feature1_title} onChange={v=>setMission({...mission, feature1_title:v})} />
-                <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Feature 1 description</label><textarea value={mission.feature1_description} onChange={e=>setMission({...mission, feature1_description:e.target.value})} /></div>
+                <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Feature 1 description</label><textarea value={mission.feature1_description} onChange={e=>setMission({...mission, feature1_description:e.target.value})} style={{borderRadius:0}} /></div>
                 <Field label="Feature 2 icon" value={mission.feature2_icon} onChange={v=>setMission({...mission, feature2_icon:v})} />
                 <Field label="Feature 2 title" value={mission.feature2_title} onChange={v=>setMission({...mission, feature2_title:v})} />
-                <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Feature 2 description</label><textarea value={mission.feature2_description} onChange={e=>setMission({...mission, feature2_description:e.target.value})} /></div>
+                <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Feature 2 description</label><textarea value={mission.feature2_description} onChange={e=>setMission({...mission, feature2_description:e.target.value})} style={{borderRadius:0}} /></div>
               </div>
-              <div className="admin-form-actions"><button className="admin-btn primary" type="submit" disabled={saving}>{saving?'Saving…':'Save Home Mission'}</button><a href="/api/cms/mission/" target="_blank" rel="noreferrer" className="admin-btn" style={{ textDecoration:'none' }}>View JSON</a></div>
+              <div className="admin-form-actions"><button className="admin-btn primary" type="submit" disabled={saving} style={{borderRadius:0, border:'1.5px solid #f99652'}}>{saving?`Saving ${progress}%…`:'Save Home Mission'}</button><a href="/api/cms/mission/" target="_blank" rel="noreferrer" className="admin-btn" style={{ textDecoration:'none', borderRadius:0 }}>View JSON</a></div>
             </form>
-          </div>
+          </motion.div>
         )}
 
         {tab==='Program Hero' && (
           <>
-            <div className="admin-card" style={{ marginBottom:14 }}>
+            <motion.div className="admin-card" initial={{opacity:0,y:10}} animate={{opacity:1,y:0}} transition={{delay:0.06}} style={{ marginBottom:14, borderRadius:0, border:'1.5px solid #e6e8ec' }}>
               <div className="admin-card-header"><h2>Program Hero header</h2><p>cms.ProgramHero • Header on “/programs” + Why Choose Us intro • POST /api/admin/cms/program-hero/</p></div>
               <form onSubmit={saveCurrent} className="admin-card-body">
                 <div className="admin-form-grid">
                   <Field label="Title" value={programHero.title} onChange={v=>setProgramHero({...programHero, title:v})} />
-                  <div className="admin-field"><label>Active</label><select value={String(programHero.is_active)} onChange={e=>setProgramHero({...programHero, is_active:e.target.value==='true'})}><option value="true">Active</option><option value="false">Hidden</option></select></div>
-                  <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Description</label><textarea value={programHero.description} onChange={e=>setProgramHero({...programHero, description:e.target.value})} /></div>
+                  <div className="admin-field"><label>Active</label><select value={String(programHero.is_active)} onChange={e=>setProgramHero({...programHero, is_active:e.target.value==='true'})} style={{borderRadius:0}}><option value="true">Active</option><option value="false">Hidden</option></select></div>
+                  <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Description</label><textarea value={programHero.description} onChange={e=>setProgramHero({...programHero, description:e.target.value})} style={{borderRadius:0}} /></div>
                   <Field label="Why title" value={programHero.why_title} onChange={v=>setProgramHero({...programHero, why_title:v})} />
-                  <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Why description</label><textarea value={programHero.why_description} onChange={e=>setProgramHero({...programHero, why_description:e.target.value})} /></div>
-                  <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Banner image</label>
-                    <div style={{ height:120, border:'1px dashed #d9dce1', borderRadius:10, overflow:'hidden', display:'grid', placeItems:'center', background:'#fcfcfd' }}>{programHero.banner_image ? <img src={programHero.banner_image} alt="" style={{width:'100%',height:'100%',objectFit:'cover'}}/> : <span style={{fontSize:12,color:'#9aa1b1'}}>No banner image</span>}</div>
-                    <div style={{ display:'flex', gap:8, marginTop:8, alignItems:'center' }}>
-                      <label className="admin-btn" style={{cursor:'pointer', width:'fit-content'}}>Upload<input type="file" accept="image/*" style={{display:'none'}} onChange={e=>{ const f=e.target.files?.[0]; if(f){ setProgramHeroFile(f); setProgramHero(prev=>({ ...prev, banner_image: URL.createObjectURL(f) })) }}} /></label>
-                      {programHeroFile && <span style={{ fontSize:11, color:'#0f62fe' }}>{programHeroFile.name}</span>}
+                  <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Why description</label><textarea value={programHero.why_description} onChange={e=>setProgramHero({...programHero, why_description:e.target.value})} style={{borderRadius:0}} /></div>
+                  <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Banner image → <code>banner_image</code></label>
+                    <div style={{ height:120, border:'1.5px solid #f99652', borderRadius:0, overflow:'hidden', display:'grid', placeItems:'center', background:'#fcfcfd' }}>{programHero.banner_image ? <img src={programHero.banner_image} alt="" style={{width:'100%',height:'100%',objectFit:'cover'}}/> : <span style={{fontSize:12,color:'#9aa1b1'}}>No banner image</span>}</div>
+                    <div style={{ display:'flex', gap:8, marginTop:8, alignItems:'center', flexWrap:'wrap' }}>
+                      <label className="admin-btn" style={{cursor:'pointer', width:'fit-content', borderRadius:0, border:'1.5px solid #e6e8ec'}}>Upload<input type="file" accept="image/*" style={{display:'none'}} onChange={e=>{ const f=e.target.files?.[0]; if(f){ setProgramHeroFile(f); setProgramHero(prev=>({ ...prev, banner_image: URL.createObjectURL(f) })) }}} /></label>
+                      {programHeroFile && <span style={{ fontSize:11, color:'#0f62fe' }}>{programHeroFile.name} — preview via URL.createObjectURL</span>}
+                      {programHero.banner_image && <button type="button" className="admin-btn" style={{borderRadius:0}} onClick={()=>{ setProgramHeroFile(null); setProgramHero(prev=>({ ...prev, banner_image:null }))}}>Remove preview</button>}
                     </div>
-                    {programHeroFile && <small style={{ fontSize:11, color:'#6b7280' }}>Will upload as <code>banner_image</code> via FormData</small>}
+                    {programHeroFile && <small style={{ fontSize:11, color:'#6b7280' }}>Will upload as <code>banner_image</code> via uploadWithProgress — {progress}%</small>}
+                    {saving && progress>0 && <div style={{ marginTop:8, height:6, background:'#f2f3f5', borderRadius:0, overflow:'hidden', border:'1px solid #ffd7b8' }}><div style={{ width:`${progress}%`, height:'100%', background:'#f99652', transition:'width 0.2s' }} /></div>}
                   </div>
                 </div>
-                <div className="admin-form-actions"><button className="admin-btn primary" type="submit" disabled={saving}>{saving?'Saving…':'Save header'}</button></div>
+                <div className="admin-form-actions"><button className="admin-btn primary" type="submit" disabled={saving} style={{borderRadius:0, border:'1.5px solid #f99652'}}>{saving?`Saving ${progress}%…`:'Save header'}</button></div>
               </form>
-            </div>
+            </motion.div>
 
-            <div className="admin-card">
-              <div className="admin-card-header"><div><h2>Why Choose Us — Reasons ({reasons.length})</h2><p>cms.WhyChooseReason • Icons + title + description • /api/admin/cms/why-choose/</p></div><button className="admin-primary-btn" onClick={()=>setReasonForm({ icon:'star', title:'', description:'', icon_color:'#f99652', order: reasons.length })}><span className="material-icons" style={{fontSize:18}}>add</span> Add reason</button></div>
-              {reasonForm && (
-                <form onSubmit={saveReason} className="admin-card-body" style={{ borderBottom:'1px solid #e6e8ec' }}>
-                  <div className="admin-form-grid">
-                    <div className="admin-field"><label>Icon (Material)</label><input required value={reasonForm.icon} onChange={e=>setReasonForm({...reasonForm, icon:e.target.value})} placeholder="verified" /></div>
-                    <div className="admin-field"><label>Icon color</label><input type="color" value={reasonForm.icon_color} onChange={e=>setReasonForm({...reasonForm, icon_color:e.target.value})} style={{ height:42, padding:4 }} /></div>
-                    <div className="admin-field"><label>Title</label><input required value={reasonForm.title} onChange={e=>setReasonForm({...reasonForm, title:e.target.value})} /></div>
-                    <div className="admin-field"><label>Order</label><input type="number" value={reasonForm.order} onChange={e=>setReasonForm({...reasonForm, order:Number(e.target.value)})} /></div>
-                    <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Description</label><textarea required value={reasonForm.description} onChange={e=>setReasonForm({...reasonForm, description:e.target.value})} /></div>
-                  </div>
-                  <div className="admin-form-actions"><button type="button" className="admin-btn" onClick={()=>setReasonForm(null)} disabled={saving}>Cancel</button><button className="admin-btn primary" type="submit" disabled={saving}>{saving? 'Saving…': 'Save reason'}</button></div>
-                </form>
-              )}
+            <motion.div className="admin-card" initial={{opacity:0,y:10}} animate={{opacity:1,y:0}} transition={{delay:0.08}} style={{ borderRadius:0, border:'1.5px solid #e6e8ec' }}>
+              <div className="admin-card-header"><div><h2>Why Choose Us — Reasons ({reasons.length})</h2><p>cms.WhyChooseReason • Icons + title + description • /api/admin/cms/why-choose/</p></div><motion.button whileHover={{scale:1.02}} whileTap={{scale:0.98}} className="admin-primary-btn" style={{borderRadius:0, border:'1.5px solid #f99652'}} onClick={()=>setReasonForm({ icon:'star', title:'', description:'', icon_color:'#f99652', order: reasons.length })}><span className="material-icons" style={{fontSize:18}}>add</span> Add reason</motion.button></div>
               <div className="admin-table-wrap">
                 <table className="admin-table">
                   <thead><tr><th>Icon</th><th>Title</th><th>Description</th><th>Order</th><th></th></tr></thead>
                   <tbody>
-                    {reasons.sort((a,b)=>a.order-b.order).map(r=>(
-                      <tr key={r.id}><td><span className="material-icons" style={{ color: r.icon_color }}>{r.icon}</span></td><td style={{ fontWeight:700 }}>{r.title}</td><td style={{ maxWidth:380, fontSize:12, color:'#475467' }}>{r.description}</td><td>{r.order}</td><td><div className="admin-actions-row"><button className="admin-btn-sm" onClick={()=>setReasonForm(r)}>Edit</button><button className="admin-btn-sm danger" onClick={()=>deleteReason(r.id)} disabled={saving}>Delete</button></div></td></tr>
+                    {reasons.sort((a,b)=>a.order-b.order).map((r,idx)=>(
+                      <motion.tr key={r.id} initial={{opacity:0,y:6}} animate={{opacity:1,y:0}} transition={{delay:0.1+idx*0.02}} whileHover={{ backgroundColor:'#fdfdfd' }}>
+                        <td><span className="material-icons" style={{ color: r.icon_color }}>{r.icon}</span></td>
+                        <td style={{ fontWeight:700 }}>{r.title}</td>
+                        <td style={{ maxWidth:380, fontSize:12, color:'#475467' }}>{r.description}</td>
+                        <td>{r.order}</td>
+                        <td><div className="admin-actions-row"><button className="admin-btn-sm" style={{borderRadius:0}} onClick={()=>setReasonForm(r)}>Edit</button><button className="admin-btn-sm danger" style={{borderRadius:0}} onClick={()=>setConfirmDelete(r.id)} disabled={saving}>Delete</button></div></td>
+                      </motion.tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-            </div>
+            </motion.div>
           </>
         )}
 
         {tab==='Gallery Hero' && (
-          <div className="admin-card">
+          <motion.div className="admin-card" initial={{opacity:0,y:10}} animate={{opacity:1,y:0}} transition={{delay:0.06}} style={{ borderRadius:0, border:'1.5px solid #e6e8ec' }}>
             <div className="admin-card-header"><h2>Gallery Hero</h2><p>cms.GalleryHero • Header on “/gallery” • POST /api/admin/cms/gallery/hero/</p></div>
             <form onSubmit={saveCurrent} className="admin-card-body">
               <div className="admin-form-grid">
                 <Field label="Eyebrow label" value={galleryHero.label} onChange={v=>setGalleryHero({...galleryHero, label:v})} />
-                <div className="admin-field"><label>Active</label><select value={String(galleryHero.is_active)} onChange={e=>setGalleryHero({...galleryHero, is_active:e.target.value==='true'})}><option value="true">Active</option><option value="false">Hidden</option></select></div>
+                <div className="admin-field"><label>Active</label><select value={String(galleryHero.is_active)} onChange={e=>setGalleryHero({...galleryHero, is_active:e.target.value==='true'})} style={{borderRadius:0}}><option value="true">Active</option><option value="false">Hidden</option></select></div>
                 <Field label="Title" value={galleryHero.title} onChange={v=>setGalleryHero({...galleryHero, title:v})} />
-                <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Description</label><textarea value={galleryHero.description} onChange={e=>setGalleryHero({...galleryHero, description:e.target.value})} /></div>
-                <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Hero image</label>
-                  <div style={{ height:130, border:'1px dashed #d9dce1', borderRadius:10, overflow:'hidden', display:'grid', placeItems:'center', background:'#fcfcfd' }}>{galleryHero.image ? <img src={galleryHero.image} alt="" style={{width:'100%',height:'100%',objectFit:'cover'}}/> : <span style={{fontSize:12,color:'#9aa1b1'}}>No image</span>}</div>
-                  <div style={{ display:'flex', gap:8, marginTop:8, alignItems:'center' }}>
-                    <label className="admin-btn" style={{cursor:'pointer', width:'fit-content'}}>Upload<input type="file" accept="image/*" style={{display:'none'}} onChange={e=>{ const f=e.target.files?.[0]; if(f){ setGalleryFile(f); setGalleryHero(prev=>({ ...prev, image: URL.createObjectURL(f) })) }}} /></label>
-                    {galleryFile && <span style={{ fontSize:11, color:'#0f62fe' }}>{galleryFile.name}</span>}
+                <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Description</label><textarea value={galleryHero.description} onChange={e=>setGalleryHero({...galleryHero, description:e.target.value})} style={{borderRadius:0}} /></div>
+                <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Hero image → <code>image</code></label>
+                  <div style={{ height:130, border:'1.5px solid #f99652', borderRadius:0, overflow:'hidden', display:'grid', placeItems:'center', background:'#fcfcfd' }}>{galleryHero.image ? <img src={galleryHero.image} alt="" style={{width:'100%',height:'100%',objectFit:'cover'}}/> : <span style={{fontSize:12,color:'#9aa1b1'}}>No image</span>}</div>
+                  <div style={{ display:'flex', gap:8, marginTop:8, alignItems:'center', flexWrap:'wrap' }}>
+                    <label className="admin-btn" style={{cursor:'pointer', width:'fit-content', borderRadius:0, border:'1.5px solid #e6e8ec'}}>Upload<input type="file" accept="image/*" style={{display:'none'}} onChange={e=>{ const f=e.target.files?.[0]; if(f){ setGalleryFile(f); setGalleryHero(prev=>({ ...prev, image: URL.createObjectURL(f) })) }}} /></label>
+                    {galleryFile && <span style={{ fontSize:11, color:'#0f62fe' }}>{galleryFile.name} — preview via URL.createObjectURL</span>}
+                    {galleryHero.image && <button type="button" className="admin-btn" style={{borderRadius:0}} onClick={()=>{ setGalleryFile(null); setGalleryHero({...galleryHero, image:null})}}>Remove preview</button>}
                   </div>
-                  {galleryFile && <small style={{ fontSize:11, color:'#6b7280' }}>Will upload as <code>image</code> via FormData</small>}
+                  {galleryFile && <small style={{ fontSize:11, color:'#6b7280' }}>Will upload as <code>image</code> via uploadWithProgress to POST /api/admin/cms/gallery/hero/ — {progress}%</small>}
+                  {saving && progress>0 && <div style={{ marginTop:8, height:6, background:'#f2f3f5', borderRadius:0, overflow:'hidden', border:'1px solid #ffd7b8' }}><div style={{ width:`${progress}%`, height:'100%', background:'#f99652', transition:'width 0.2s' }} /></div>}
                 </div>
               </div>
-              <div className="admin-form-actions"><button className="admin-btn primary" type="submit" disabled={saving}>{saving?'Saving…':'Save Gallery Hero'}</button><a href="/api/cms/gallery/" target="_blank" rel="noreferrer" className="admin-btn" style={{ textDecoration:'none' }}>View JSON</a></div>
+              <div className="admin-form-actions"><button className="admin-btn primary" type="submit" disabled={saving} style={{borderRadius:0, border:'1.5px solid #f99652'}}>{saving?`Saving ${progress}%…`:'Save Gallery Hero'}</button><a href="/api/cms/gallery/" target="_blank" rel="noreferrer" className="admin-btn" style={{ textDecoration:'none', borderRadius:0 }}>View JSON</a></div>
             </form>
-          </div>
+          </motion.div>
         )}
+
+        {/* Popup modal for Why Choose Reason — AdminModal pattern */}
+        <AdminModal open={!!reasonForm} onClose={()=>setReasonForm(null)} title={reasonForm?.id ? 'Edit reason' : 'New reason'} subtitle="cms.WhyChooseReason • POST/PUT /api/admin/cms/why-choose/ • Straight corners & orange outline">
+          {reasonForm && (
+            <form onSubmit={saveReason}>
+              <div className="admin-form-grid">
+                <div className="admin-field"><label>Icon (Material)</label><input required value={reasonForm.icon} onChange={e=>setReasonForm({...reasonForm, icon:e.target.value})} placeholder="verified" style={{borderRadius:0, border:'1.5px solid #f99652'}} /></div>
+                <div className="admin-field"><label>Icon color</label><input type="color" value={reasonForm.icon_color} onChange={e=>setReasonForm({...reasonForm, icon_color:e.target.value})} style={{ height:42, padding:4, borderRadius:0 }} /></div>
+                <div className="admin-field"><label>Title</label><input required value={reasonForm.title} onChange={e=>setReasonForm({...reasonForm, title:e.target.value})} style={{borderRadius:0, border:'1.5px solid #f99652'}} /></div>
+                <div className="admin-field"><label>Order</label><input type="number" value={reasonForm.order} onChange={e=>setReasonForm({...reasonForm, order:Number(e.target.value)})} style={{borderRadius:0}} /></div>
+                <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Description</label><textarea required value={reasonForm.description} onChange={e=>setReasonForm({...reasonForm, description:e.target.value})} style={{borderRadius:0}} /></div>
+              </div>
+              <div className="admin-form-actions" style={{marginTop:12}}>
+                <button type="button" className="admin-btn" onClick={()=>setReasonForm(null)} disabled={saving} style={{borderRadius:0, border:'1.5px solid #e6e8ec'}}>Cancel</button>
+                <button className="admin-btn primary" type="submit" disabled={saving} style={{borderRadius:0, border:'1.5px solid #f99652'}}>{saving? 'Saving…': 'Save reason'}</button>
+              </div>
+            </form>
+          )}
+        </AdminModal>
+
+        {/* Delete confirm modal */}
+        <AdminModal open={!!confirmDelete} onClose={()=>setConfirmDelete(null)} title="Confirm delete" subtitle="DELETE /api/admin/cms/why-choose/<id>/ — removes from live frontend">
+          <p style={{fontSize:13, color:'#475467'}}>Are you sure you want to delete this reason? This cannot be undone.</p>
+          <div style={{display:'flex', gap:8, justifyContent:'flex-end', marginTop:12}}>
+            <button className="admin-btn" style={{borderRadius:0, border:'1.5px solid #e6e8ec'}} onClick={()=>setConfirmDelete(null)} disabled={saving}>Cancel</button>
+            <button className="admin-btn primary" style={{borderRadius:0, background:'#b42318', borderColor:'#b42318'}} onClick={deleteReason} disabled={saving}>{saving ? 'Deleting…' : 'Yes, delete'}</button>
+          </div>
+        </AdminModal>
+
+        <FeedbackModal open={feedback.open} type={feedback.type} title={feedback.title} message={feedback.message} onClose={()=>setFeedback({...feedback, open:false})} />
       </PageMotion>
     </>
   )

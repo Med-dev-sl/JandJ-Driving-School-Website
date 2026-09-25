@@ -3,7 +3,9 @@ import { useEffect, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import Topbar from '../components/Topbar'
 import { PageMotion } from '../components/Motion'
-import { api, safeGet } from '../api/client'
+import { api, safeGet, uploadWithProgress } from '../api/client'
+import AdminModal from '../components/AdminModal'
+import FeedbackModal from '../components/FeedbackModal'
 
 const tabs = ['Hero','Mission','Pillars','Mentors','CTA']
 
@@ -27,21 +29,21 @@ export default function AboutEditor(){
     { id:1, name:'Aminata Conteh', role:'15 Years Experience • Defensive Driving Specialist', badge:'Lead Instructor', photo:null, order:0, is_active:true },
     { id:2, name:'John Kamara', role:'10 Years Experience • Road Test Expert', badge:'', photo:null, order:1, is_active:true },
   ])
-  const [toast, setToast] = useState('')
-  const [toastTone, setToastTone] = useState('success')
   const [saving, setSaving] = useState(false)
+  const [progress, setProgress] = useState(0)
   const [loading, setLoading] = useState(true)
   const [heroFile, setHeroFile] = useState(null)
   const [missionFile, setMissionFile] = useState(null)
   const [mentorFile, setMentorFile] = useState(null)
+  const [mentorPreview, setMentorPreview] = useState(null)
   const [pillarForm, setPillarForm] = useState(null)
   const [mentorForm, setMentorForm] = useState(null)
-
-  const flash = (m, tone='success')=>{ setToast(m); setToastTone(tone); setTimeout(()=>setToast(''),3000)}
+  const [feedback, setFeedback] = useState({ open:false, type:'success', title:'', message:'' })
+  const [confirmPillar, setConfirmPillar] = useState(null)
+  const [confirmMentor, setConfirmMentor] = useState(null)
 
   // ── load helpers ──
   const loadAbout = async ()=>{
-    // try admin first
     try{
       const data = await api.get('/api/admin/cms/about/')
       const p = data?.page || data
@@ -115,7 +117,7 @@ export default function AboutEditor(){
 
   const savePage = async (e)=>{
     e?.preventDefault()
-    setSaving(true)
+    setSaving(true); setProgress(0)
     try{
       const hasFile = !!heroFile || !!missionFile
       if(hasFile){
@@ -141,7 +143,7 @@ export default function AboutEditor(){
         fd.append('is_active', String(page.is_active))
         if(heroFile) fd.append('hero_image', heroFile)
         if(missionFile) fd.append('mission_image', missionFile)
-        await api.post('/api/admin/cms/about/', fd, { isForm:true })
+        await uploadWithProgress('/api/admin/cms/about/', fd, setProgress, 'POST')
       }else{
         const payload = {
           hero_title: page.hero_title,
@@ -166,25 +168,28 @@ export default function AboutEditor(){
         }
         await api.post('/api/admin/cms/about/', payload)
       }
-      flash('About page saved — live on frontend')
       setHeroFile(null); setMissionFile(null)
       await loadAbout()
+      setFeedback({ open:true, type:'success', title:'About page saved', message:'About page saved — live on frontend' })
     }catch(err){
       const isAuth = err?.status===401 || err?.status===403
-      flash(isAuth ? 'Not staff — login at /login/ to persist (demo fallback)' : (err.message||'Save failed'), isAuth ? 'warning':'error')
-    }finally{ setSaving(false) }
+      setFeedback({ open:true, type:'error', title:'Save failed', message: isAuth ? 'Not staff — login at /login/ to persist (demo fallback)' : (err.message||'Save failed') })
+    }finally{ setSaving(false); setProgress(0) }
   }
 
   const addPillar = ()=> setPillarForm({ icon:'shield', title:'', description:'', order: pillars.length })
   const savePillar = async (e)=>{
     e.preventDefault()
-    if(!pillarForm.title) return flash('Title required','error')
-    setSaving(true)
+    if(!pillarForm.title){
+      setFeedback({ open:true, type:'error', title:'Validation', message:'Title required' })
+      return
+    }
+    setSaving(true); setProgress(0)
     try{
       const payload = { icon: pillarForm.icon||'', title: pillarForm.title, description: pillarForm.description||'', order: Number(pillarForm.order)||0 }
       if(pillarForm.id){
         await api.put(`/api/admin/cms/about/pillars/${pillarForm.id}/`, payload)
-        flash('Pillar updated — live')
+        setFeedback({ open:true, type:'success', title:'Pillar updated', message:'Pillar updated — live' })
       }else{
         try{
           await api.post('/api/admin/cms/about/pillars/', payload)
@@ -194,38 +199,44 @@ export default function AboutEditor(){
             await api.post('/api/admin/cms/about/pillars/', payload)
           } else throw err
         }
-        flash('Pillar added — live')
+        setFeedback({ open:true, type:'success', title:'Pillar created', message:'Pillar added — live' })
       }
       await loadPillars()
       setPillarForm(null)
     }catch(err){
       const isAuth = err?.status===401 || err?.status===403
       if(isAuth){
-        if(pillarForm.id){ setPillars(l=> l.map(x=> x.id===pillarForm.id ? { ...pillarForm } : x)); flash('Pillar updated (demo)','warning') }
-        else { setPillars(l=> [{ id:Date.now(), ...pillarForm }, ...l]); flash('Pillar added (demo)','warning') }
+        if(pillarForm.id){ setPillars(l=> l.map(x=> x.id===pillarForm.id ? { ...pillarForm } : x)) }
+        else { setPillars(l=> [{ id:Date.now(), ...pillarForm }, ...l]) }
         setPillarForm(null)
-      } else flash(err.message||'Save failed','error')
-    }finally{ setSaving(false) }
+        setFeedback({ open:true, type:'error', title:'Not staff — demo save', message:'Pillar saved locally (demo) — login as staff to persist' })
+      } else setFeedback({ open:true, type:'error', title:'Save failed', message: err.message||'Save failed' })
+    }finally{ setSaving(false); setProgress(0) }
   }
-  const deletePillar = async (id)=>{
-    if(!confirm('Delete this pillar?')) return
+  const deletePillar = async ()=>{
+    if(!confirmPillar) return
+    const id = confirmPillar
     setSaving(true)
     try{
       await api.del(`/api/admin/cms/about/pillars/${id}/`)
-      flash('Pillar deleted — live')
       await loadPillars()
+      setFeedback({ open:true, type:'success', title:'Pillar deleted', message:'Pillar deleted — live' })
     }catch(err){
       const isAuth = err?.status===401 || err?.status===403
-      if(isAuth){ setPillars(l=>l.filter(x=>x.id!==id)); flash('Deleted locally (demo) — login as staff to persist','warning') }
-      else flash(err.message||'Delete failed','error')
-    }finally{ setSaving(false) }
+      if(isAuth){ setPillars(l=>l.filter(x=>x.id!==id)); setFeedback({ open:true, type:'error', title:'Deleted locally', message:'Deleted locally (demo) — login as staff to persist' }) }
+      else setFeedback({ open:true, type:'error', title:'Delete failed', message: err.message||'Delete failed' })
+    }finally{ setSaving(false); setConfirmPillar(null) }
   }
 
-  const addMentor = ()=> { setMentorFile(null); setMentorForm({ name:'', role:'', badge:'', photo:null, order: mentors.length, is_active:true })}
+  const addMentor = ()=> { setMentorFile(null); setMentorPreview(null); setMentorForm({ name:'', role:'', badge:'', photo:null, order: mentors.length, is_active:true })}
+  const openEditMentor = (m)=>{ setMentorFile(null); setMentorPreview(m.photo || null); setMentorForm(m) }
   const saveMentor = async (e)=>{
     e.preventDefault()
-    if(!mentorForm.name) return flash('Name required','error')
-    setSaving(true)
+    if(!mentorForm.name){
+      setFeedback({ open:true, type:'error', title:'Validation', message:'Name required' })
+      return
+    }
+    setSaving(true); setProgress(0)
     try{
       const isUpdate = !!mentorForm.id && !String(mentorForm.id).startsWith('tmp')
       const hasFile = !!mentorFile
@@ -235,27 +246,27 @@ export default function AboutEditor(){
         fd.append('role', mentorForm.role||'')
         fd.append('badge', mentorForm.badge||'')
         fd.append('order', String(Number(mentorForm.order)||0))
-        fd.append('is_active', String(mentorForm.is_active))
+        fd.append('is_active', String(!!mentorForm.is_active))
         fd.append('photo', mentorFile)
         if(isUpdate){
-          await api.put(`/api/admin/cms/about/mentors/${mentorForm.id}/`, fd, { isForm:true })
-          flash('Mentor updated — live')
+          await uploadWithProgress(`/api/admin/cms/about/mentors/${mentorForm.id}/`, fd, setProgress, 'PUT')
+          setFeedback({ open:true, type:'success', title:'Mentor updated', message:'Mentor updated — live' })
         }else{
           try{
-            await api.post('/api/admin/cms/about/mentors/', fd, { isForm:true })
+            await uploadWithProgress('/api/admin/cms/about/mentors/', fd, setProgress, 'POST')
           }catch(err){
             if(err.data?.error?.includes('Create AboutPage first')){
               await api.post('/api/admin/cms/about/', { hero_title: page.hero_title||'About J & J Driving School' })
-              await api.post('/api/admin/cms/about/mentors/', fd, { isForm:true })
+              await uploadWithProgress('/api/admin/cms/about/mentors/', fd, setProgress, 'POST')
             } else throw err
           }
-          flash('Mentor added — live')
+          setFeedback({ open:true, type:'success', title:'Mentor created', message:'Mentor added — live' })
         }
       }else{
         const payload = { name: mentorForm.name, role: mentorForm.role||'', badge: mentorForm.badge||'', order: Number(mentorForm.order)||0, is_active: !!mentorForm.is_active }
         if(isUpdate){
           await api.put(`/api/admin/cms/about/mentors/${mentorForm.id}/`, payload)
-          flash('Mentor updated — live')
+          setFeedback({ open:true, type:'success', title:'Mentor updated', message:'Mentor updated — live' })
         }else{
           try{
             await api.post('/api/admin/cms/about/mentors/', payload)
@@ -265,225 +276,268 @@ export default function AboutEditor(){
               await api.post('/api/admin/cms/about/mentors/', payload)
             } else throw err
           }
-          flash('Mentor added — live')
+          setFeedback({ open:true, type:'success', title:'Mentor created', message:'Mentor added — live' })
         }
       }
       await loadMentors()
-      setMentorForm(null); setMentorFile(null)
+      setMentorForm(null); setMentorFile(null); setMentorPreview(null)
     }catch(err){
       const isAuth = err?.status===401 || err?.status===403
       if(isAuth){
-        if(mentorForm.id){ setMentors(l=> l.map(x=> x.id===mentorForm.id ? { ...mentorForm } : x)); flash('Mentor updated (demo)','warning')}
-        else { setMentors(l=> [{ id:Date.now(), ...mentorForm }, ...l]); flash('Mentor added (demo)','warning')}
-        setMentorForm(null); setMentorFile(null)
-      } else flash(err.message||'Save failed','error')
-    }finally{ setSaving(false) }
+        if(mentorForm.id){ setMentors(l=> l.map(x=> x.id===mentorForm.id ? { ...mentorForm, photo: mentorPreview || mentorForm.photo } : x))}
+        else { setMentors(l=> [{ id:Date.now(), ...mentorForm, photo: mentorPreview }, ...l])}
+        setMentorForm(null); setMentorFile(null); setMentorPreview(null)
+        setFeedback({ open:true, type:'error', title:'Not staff — demo save', message:'Mentor saved locally (demo) — login as staff to persist' })
+      } else setFeedback({ open:true, type:'error', title:'Save failed', message: err.message||'Save failed' })
+    }finally{ setSaving(false); setProgress(0) }
   }
-  const deleteMentor = async (id)=>{
-    if(!confirm('Delete this mentor?')) return
+  const deleteMentor = async ()=>{
+    if(!confirmMentor) return
+    const id = confirmMentor
     setSaving(true)
     try{
       await api.del(`/api/admin/cms/about/mentors/${id}/`)
-      flash('Mentor deleted — live')
       await loadMentors()
+      setFeedback({ open:true, type:'success', title:'Mentor deleted', message:'Mentor deleted — live' })
     }catch(err){
       const isAuth = err?.status===401 || err?.status===403
-      if(isAuth){ setMentors(l=>l.filter(x=>x.id!==id)); flash('Deleted locally (demo) — login as staff to persist','warning')}
-      else flash(err.message||'Delete failed','error')
-    }finally{ setSaving(false) }
+      if(isAuth){ setMentors(l=>l.filter(x=>x.id!==id)); setFeedback({ open:true, type:'error', title:'Deleted locally', message:'Deleted locally (demo) — login as staff to persist' })}
+      else setFeedback({ open:true, type:'error', title:'Delete failed', message: err.message||'Delete failed' })
+    }finally{ setSaving(false); setConfirmMentor(null) }
   }
 
   return (
     <>
-      <Topbar title="About Page" subtitle="Manage hero, mission, pillars, mentors & CTA — previews at /about" onMenu={()=>setOpen(v=>!v)} actions={<button className="admin-primary-btn" onClick={savePage} disabled={saving||loading} style={{opacity: saving||loading?0.7:1}}><span className="material-icons" style={{fontSize:18}}>{saving?'hourglass_empty':'save'}</span> {saving?'Saving…':'Save all'}</button>} />
+      <Topbar title="About Page" subtitle="Manage hero, mission, pillars, mentors & CTA — previews at /about" onMenu={()=>setOpen(v=>!v)} actions={<motion.button whileHover={{scale:1.03}} whileTap={{scale:0.97}} className="admin-primary-btn" onClick={savePage} disabled={saving||loading} style={{opacity: saving||loading?0.7:1, borderRadius:0, border:'1.5px solid #f99652'}}><span className="material-icons" style={{fontSize:18}}>{saving?'hourglass_empty':'save'}</span> {saving?`Saving ${progress>0?progress+'%':''}…`:'Save all'}</motion.button>} />
       <PageMotion className="admin-content">
-        {toast && <div className={`admin-alert ${toastTone==='error'?'error': toastTone==='warning'?'warning':'success'}`}>{toast}</div>}
         {loading && <div style={{ fontSize:13, color:'#6b7280', marginBottom:10 }}>Loading live content…</div>}
+        {saving && progress>0 && (
+          <div style={{ height:6, background:'#f2f3f5', borderRadius:0, overflow:'hidden', border:'1px solid #ffd7b8', marginBottom:12 }}>
+            <motion.div style={{ height:'100%', background:'#f99652' }} initial={{ width:0 }} animate={{ width:`${progress}%`}} transition={{ duration:0.2 }} />
+          </div>
+        )}
 
         <div style={{ display:'flex', gap:8, marginBottom:14, flexWrap:'wrap' }}>
           {tabs.map(t=>(
-            <button key={t} onClick={()=>setTab(t)} className={tab===t ? 'admin-btn primary' : 'admin-btn'}>{t}</button>
+            <motion.button key={t} whileTap={{scale:0.97}} onClick={()=>setTab(t)} className={tab===t ? 'admin-btn primary' : 'admin-btn'} style={{ borderRadius:0, border: tab===t ? '1.5px solid #f99652' : '1.5px solid #e6e8ec'}}>{t}</motion.button>
           ))}
-          <a href="/api/cms/about/" target="_blank" rel="noreferrer" className="admin-btn" style={{ textDecoration:'none', marginLeft:'auto' }}>View JSON</a>
+          <a href="/api/cms/about/" target="_blank" rel="noreferrer" className="admin-btn" style={{ textDecoration:'none', marginLeft:'auto', borderRadius:0, border:'1.5px solid #e6e8ec' }}>View JSON</a>
           <span style={{ fontSize:11, color:'#9aa1b1', alignSelf:'center' }}>Live Django API at /api/admin/cms/about/…</span>
         </div>
 
-        {tab==='Hero' && (
-          <div className="admin-card">
-            <div className="admin-card-header"><h2>Hero section</h2><p>Top banner on /about • POST /api/admin/cms/about/ with hero_image</p></div>
-            <form onSubmit={savePage} className="admin-card-body">
-              <div className="admin-form-grid">
-                <div className="admin-field"><label>Hero title</label><input value={page.hero_title} onChange={e=>setPage({...page, hero_title:e.target.value})} /></div>
-                <div className="admin-field"><label>Active</label><select value={String(page.is_active)} onChange={e=>setPage({...page, is_active:e.target.value==='true'})}><option value="true">Active</option><option value="false">Hidden</option></select></div>
-                <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Hero subtitle</label><textarea value={page.hero_subtitle} onChange={e=>setPage({...page, hero_subtitle:e.target.value})} /></div>
-                <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Hero image</label>
-                  <div style={{ height:120, border:'1px dashed #d9dce1', borderRadius:10, overflow:'hidden', display:'grid', placeItems:'center', background:'#fcfcfd' }}>
-                    {page.hero_image ? <img src={page.hero_image} alt="" style={{ width:'100%', height:'100%', objectFit:'cover' }} /> : <span style={{ fontSize:12, color:'#9aa1b1' }}>No image</span>}
-                  </div>
-                  <div style={{ display:'flex', gap:8, marginTop:8, alignItems:'center', flexWrap:'wrap' }}>
-                    <label className="admin-btn" style={{ cursor:'pointer', width:'fit-content' }}>Upload image<input type="file" accept="image/*" style={{display:'none'}} onChange={e=>{ const f=e.target.files?.[0]; if(f){ setHeroFile(f); setPage({...page, hero_image: URL.createObjectURL(f)})}}} /></label>
-                    {heroFile && <span style={{ fontSize:11, color:'#0f62fe' }}>{heroFile.name}</span>}
-                    {(page.hero_image||heroFile) && <button type="button" className="admin-btn" onClick={()=>{ setHeroFile(null); setPage({...page, hero_image:null})}}>Remove</button>}
-                  </div>
-                  {heroFile && <small style={{ fontSize:11, color:'#6b7280', marginTop:4, display:'block' }}>Will upload as <code>hero_image</code> via FormData (credentials include)</small>}
-                </div>
-              </div>
-              <div className="admin-form-actions"><button className="admin-btn primary" type="submit" disabled={saving}>{saving?'Saving…':'Save hero'}</button></div>
-            </form>
-          </div>
-        )}
-
-        {tab==='Mission' && (
-          <div className="admin-card">
-            <div className="admin-card-header"><h2>Mission section</h2><p>Watermark, title, description, stats & image • mission_image</p></div>
-            <form onSubmit={savePage} className="admin-card-body">
-              <div className="admin-form-grid">
-                <div className="admin-field"><label>Watermark</label><input value={page.mission_watermark} onChange={e=>setPage({...page, mission_watermark:e.target.value})} /></div>
-                <div className="admin-field"><label>Mission title</label><input value={page.mission_title} onChange={e=>setPage({...page, mission_title:e.target.value})} /></div>
-                <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Description</label><textarea value={page.mission_description} onChange={e=>setPage({...page, mission_description:e.target.value})} /></div>
-                <div className="admin-field"><label>Stat 1 value</label><input value={page.mission_stat1_value} onChange={e=>setPage({...page, mission_stat1_value:e.target.value})} /></div>
-                <div className="admin-field"><label>Stat 1 label</label><input value={page.mission_stat1_label} onChange={e=>setPage({...page, mission_stat1_label:e.target.value})} /></div>
-                <div className="admin-field"><label>Stat 2 value</label><input value={page.mission_stat2_value} onChange={e=>setPage({...page, mission_stat2_value:e.target.value})} /></div>
-                <div className="admin-field"><label>Stat 2 label</label><input value={page.mission_stat2_label} onChange={e=>setPage({...page, mission_stat2_label:e.target.value})} /></div>
-                <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Mission image</label>
-                  <div style={{ height:120, border:'1px solid #e6e8ec', borderRadius:10, overflow:'hidden', display:'grid', placeItems:'center', background:'#f2f3f5' }}>{page.mission_image ? <img src={page.mission_image} alt="" style={{width:'100%',height:'100%',objectFit:'cover'}}/> : <span className="material-icons" style={{color:'#9aa1b1'}}>image</span>}</div>
-                  <div style={{ display:'flex', gap:8, marginTop:8, alignItems:'center', flexWrap:'wrap' }}>
-                    <label className="admin-btn" style={{ cursor:'pointer', width:'fit-content' }}>Upload<input type="file" accept="image/*" style={{display:'none'}} onChange={e=>{ const f=e.target.files?.[0]; if(f){ setMissionFile(f); setPage({...page, mission_image: URL.createObjectURL(f)})}}} /></label>
-                    {missionFile && <span style={{ fontSize:11, color:'#0f62fe' }}>{missionFile.name}</span>}
-                    {page.mission_image && <button type="button" className="admin-btn" onClick={()=>{ setMissionFile(null); setPage({...page, mission_image:null})}}>Remove preview</button>}
-                  </div>
-                  {missionFile && <small style={{ fontSize:11, color:'#6b7280' }}>Will upload as <code>mission_image</code> via FormData</small>}
-                </div>
-              </div>
-              <div className="admin-form-actions"><button className="admin-btn primary" type="submit" disabled={saving}>{saving?'Saving…':'Save mission'}</button></div>
-            </form>
-          </div>
-        )}
-
-        {tab==='Pillars' && (
-          <>
-            <div className="admin-card" style={{ marginBottom:14 }}>
-              <div className="admin-card-header"><div><h2>Pillars header</h2><p>Label + title above the 3 pillars • POST /api/admin/cms/about/</p></div><button className="admin-primary-btn" onClick={addPillar}><span className="material-icons" style={{fontSize:18}}>add</span> Add pillar</button></div>
-              <div className="admin-card-body">
+        <AnimatePresence mode="wait">
+          {tab==='Hero' && (
+            <motion.div key="hero" initial={{opacity:0,y:8}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-8}} transition={{duration:0.2}} className="admin-card" style={{ borderRadius:0, border:'1.5px solid #e6e8ec' }}>
+              <div className="admin-card-header"><h2>Hero section</h2><p>Top banner on /about • POST /api/admin/cms/about/ with hero_image</p></div>
+              <form onSubmit={savePage} className="admin-card-body">
                 <div className="admin-form-grid">
-                  <div className="admin-field"><label>Label</label><input value={page.pillars_label} onChange={e=>setPage({...page, pillars_label:e.target.value})} /></div>
-                  <div className="admin-field"><label>Title</label><input value={page.pillars_title} onChange={e=>setPage({...page, pillars_title:e.target.value})} /></div>
-                </div>
-                <div className="admin-form-actions"><button className="admin-btn primary" onClick={savePage} disabled={saving}>{saving?'Saving…':'Save header'}</button></div>
-              </div>
-            </div>
-
-            {pillarForm && (
-              <div className="admin-card" style={{ marginBottom:14 }}>
-                <div className="admin-card-header"><h2>{pillarForm.id ? 'Edit pillar' : 'New pillar'}</h2><button className="admin-btn" onClick={()=>setPillarForm(null)}>Close</button></div>
-                <form onSubmit={savePillar} className="admin-card-body">
-                  <div className="admin-form-grid">
-                    <div className="admin-field"><label>Icon (Material)</label><input value={pillarForm.icon} onChange={e=>setPillarForm({...pillarForm, icon:e.target.value})} placeholder="shield" /></div>
-                    <div className="admin-field"><label>Order</label><input type="number" value={pillarForm.order} onChange={e=>setPillarForm({...pillarForm, order:Number(e.target.value)})} /></div>
-                    <div className="admin-field"><label>Title</label><input required value={pillarForm.title} onChange={e=>setPillarForm({...pillarForm, title:e.target.value})} /></div>
-                    <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Description</label><textarea required value={pillarForm.description} onChange={e=>setPillarForm({...pillarForm, description:e.target.value})} /></div>
-                  </div>
-                  <div className="admin-form-actions"><button type="button" className="admin-btn" onClick={()=>setPillarForm(null)} disabled={saving}>Cancel</button><button className="admin-btn primary" type="submit" disabled={saving}>{saving?'Saving…':'Save'}</button></div>
-                </form>
-              </div>
-            )}
-
-            <div className="admin-card">
-              <div className="admin-table-wrap">
-                <table className="admin-table">
-                  <thead><tr><th>Icon</th><th>Title</th><th>Description</th><th>Order</th><th></th></tr></thead>
-                  <tbody>
-                    {pillars.sort((a,b)=>a.order-b.order).map(p=>(
-                      <tr key={p.id}>
-                        <td><span className="material-icons" style={{ color:'#f99652' }}>{p.icon}</span></td>
-                        <td style={{ fontWeight:700 }}>{p.title}</td>
-                        <td style={{ maxWidth:360, fontSize:12, color:'#475467' }}>{p.description}</td>
-                        <td>{p.order}</td>
-                        <td><div className="admin-actions-row"><button className="admin-btn-sm" onClick={()=>setPillarForm(p)}>Edit</button><button className="admin-btn-sm danger" onClick={()=>deletePillar(p.id)} disabled={saving}>Delete</button></div></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </>
-        )}
-
-        {tab==='Mentors' && (
-          <>
-            <div className="admin-card" style={{ marginBottom:14 }}>
-              <div className="admin-card-header"><div><h2>Mentors header</h2><p>Title, description & button text • POST /api/admin/cms/about/</p></div><button className="admin-primary-btn" onClick={addMentor}><span className="material-icons" style={{fontSize:18}}>person_add</span> Add mentor</button></div>
-              <div className="admin-card-body">
-                <div className="admin-form-grid">
-                  <div className="admin-field"><label>Title</label><input value={page.mentors_title} onChange={e=>setPage({...page, mentors_title:e.target.value})} /></div>
-                  <div className="admin-field"><label>Button text</label><input value={page.mentors_button_text} onChange={e=>setPage({...page, mentors_button_text:e.target.value})} /></div>
-                  <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Description</label><textarea value={page.mentors_description} onChange={e=>setPage({...page, mentors_description:e.target.value})} /></div>
-                </div>
-                <div className="admin-form-actions"><button className="admin-btn primary" onClick={savePage} disabled={saving}>{saving?'Saving…':'Save header'}</button></div>
-              </div>
-            </div>
-
-            {mentorForm && (
-              <div className="admin-card" style={{ marginBottom:14 }}>
-                <div className="admin-card-header"><h2>{mentorForm.id ? 'Edit mentor' : 'New mentor'}</h2><button className="admin-btn" onClick={()=>{ setMentorForm(null); setMentorFile(null)}}>Close</button></div>
-                <form onSubmit={saveMentor} className="admin-card-body">
-                  <div className="admin-form-grid">
-                    <div className="admin-field"><label>Name</label><input required value={mentorForm.name} onChange={e=>setMentorForm({...mentorForm, name:e.target.value})} /></div>
-                    <div className="admin-field"><label>Badge</label><input value={mentorForm.badge} onChange={e=>setMentorForm({...mentorForm, badge:e.target.value})} placeholder="Lead Instructor" /></div>
-                    <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Role / specialty</label><input value={mentorForm.role} onChange={e=>setMentorForm({...mentorForm, role:e.target.value})} placeholder="15 Years Experience • Defensive Driving" /></div>
-                    <div className="admin-field"><label>Order</label><input type="number" value={mentorForm.order} onChange={e=>setMentorForm({...mentorForm, order:Number(e.target.value)})} /></div>
-                    <div className="admin-field"><label>Active</label><select value={String(mentorForm.is_active)} onChange={e=>setMentorForm({...mentorForm, is_active:e.target.value==='true'})}><option value="true">Active</option><option value="false">Hidden</option></select></div>
-                    <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Photo</label>
-                      <div style={{ display:'flex', gap:10, alignItems:'center', flexWrap:'wrap' }}>
-                        <div style={{ width:56, height:56, borderRadius:10, background:'#f2f3f5', border:'1px solid #e6e8ec', overflow:'hidden', display:'grid', placeItems:'center' }}>{mentorForm.photo ? <img src={mentorForm.photo} alt="" style={{width:'100%',height:'100%',objectFit:'cover'}}/> : <span className="material-icons" style={{color:'#9aa1b1'}}>person</span>}</div>
-                        <label className="admin-btn" style={{cursor:'pointer'}}>Upload<input type="file" accept="image/*" style={{display:'none'}} onChange={e=>{ const f=e.target.files?.[0]; if(f){ setMentorFile(f); setMentorForm({...mentorForm, photo: URL.createObjectURL(f)})}}} /></label>
-                        {mentorFile && <span style={{ fontSize:11, color:'#0f62fe' }}>{mentorFile.name} → photo</span>}
-                        {mentorForm.photo && <button type="button" className="admin-btn" onClick={()=>{ setMentorFile(null); setMentorForm({...mentorForm, photo:null})}}>Remove</button>}
-                      </div>
-                      {mentorFile && <small style={{ fontSize:11, color:'#6b7280', marginTop:4, display:'block' }}>Will upload as <code>photo</code> via FormData</small>}
+                  <div className="admin-field"><label>Hero title</label><input value={page.hero_title} onChange={e=>setPage({...page, hero_title:e.target.value})} style={{borderRadius:0, border:'1.5px solid #e6e8ec'}} /></div>
+                  <div className="admin-field"><label>Active</label><select value={String(page.is_active)} onChange={e=>setPage({...page, is_active:e.target.value==='true'})} style={{borderRadius:0}}><option value="true">Active</option><option value="false">Hidden</option></select></div>
+                  <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Hero subtitle</label><textarea value={page.hero_subtitle} onChange={e=>setPage({...page, hero_subtitle:e.target.value})} style={{borderRadius:0}} /></div>
+                  <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Hero image — preview below (renders in hero & table)</label>
+                    <div style={{ height:140, border:'1.5px solid #f99652', borderRadius:0, overflow:'hidden', display:'grid', placeItems:'center', background:'#fcfcfd' }}>
+                      {page.hero_image ? <img src={page.hero_image} alt="" style={{ width:'100%', height:'100%', objectFit:'cover' }} /> : <span className="material-icons" style={{color:'#9aa1b1'}}>image</span>}
                     </div>
+                    <div style={{ display:'flex', gap:8, marginTop:8, alignItems:'center', flexWrap:'wrap' }}>
+                      <label className="admin-btn" style={{ cursor:'pointer', width:'fit-content', borderRadius:0, border:'1.5px solid #e6e8ec' }}>Upload image<input type="file" accept="image/*" style={{display:'none'}} onChange={e=>{ const f=e.target.files?.[0]; if(f){ setHeroFile(f); setPage({...page, hero_image: URL.createObjectURL(f)})}}} /></label>
+                      {heroFile && <span style={{ fontSize:11, color:'#0f62fe' }}>{heroFile.name}</span>}
+                      {(page.hero_image||heroFile) && <button type="button" className="admin-btn" style={{borderRadius:0}} onClick={()=>{ setHeroFile(null); setPage({...page, hero_image:null})}}>Remove</button>}
+                    </div>
+                    {heroFile && <small style={{ fontSize:11, color:'#6b7280', marginTop:4, display:'block' }}>Will upload as <code>hero_image</code> via FormData (credentials include) • {progress>0?progress+'%':''}</small>}
+                    {saving && progress>0 && heroFile && <div style={{ marginTop:8, height:6, background:'#f2f3f5', borderRadius:0, overflow:'hidden', border:'1px solid #ffd7b8' }}><div style={{ width:`${progress}%`, height:'100%', background:'#f99652', transition:'width 0.2s' }} /></div>}
                   </div>
-                  <div className="admin-form-actions"><button type="button" className="admin-btn" onClick={()=>{ setMentorForm(null); setMentorFile(null)}} disabled={saving}>Cancel</button><button className="admin-btn primary" type="submit" disabled={saving}>{saving?'Saving…':'Save'}</button></div>
-                </form>
-              </div>
-            )}
+                </div>
+                <div className="admin-form-actions"><button className="admin-btn primary" type="submit" disabled={saving} style={{borderRadius:0, border:'1.5px solid #f99652'}}>{saving?'Saving…':'Save hero'}</button></div>
+              </form>
+            </motion.div>
+          )}
 
-            <div className="admin-card">
-              <div className="admin-table-wrap">
-                <table className="admin-table">
-                  <thead><tr><th>Mentor</th><th>Role</th><th>Badge</th><th>Order</th><th>Status</th><th></th></tr></thead>
-                  <tbody>
-                    {mentors.sort((a,b)=>a.order-b.order).map(m=>(
-                      <tr key={m.id}>
-                        <td><div style={{ display:'flex', gap:10, alignItems:'center' }}><div style={{ width:36, height:36, borderRadius:8, background:'#f2f3f5', border:'1px solid #e6e8ec', overflow:'hidden', display:'grid', placeItems:'center' }}>{m.photo ? <img src={m.photo} alt="" style={{width:'100%',height:'100%',objectFit:'cover'}}/> : m.name[0]}</div><strong>{m.name}</strong></div></td>
-                        <td style={{ fontSize:12, color:'#475467', maxWidth:240 }}>{m.role || '—'}</td>
-                        <td>{m.badge || '—'}</td>
-                        <td>{m.order}</td>
-                        <td>{m.is_active ? <span className="admin-badge success">Active</span> : <span className="admin-badge neutral">Hidden</span>}</td>
-                        <td><div className="admin-actions-row"><button className="admin-btn-sm" onClick={()=>{ setMentorFile(null); setMentorForm(m)}}>Edit</button><button className="admin-btn-sm danger" onClick={()=>deleteMentor(m.id)} disabled={saving}>Delete</button></div></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </>
-        )}
+          {tab==='Mission' && (
+            <motion.div key="mission" initial={{opacity:0,y:8}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-8}} transition={{duration:0.2}} className="admin-card" style={{ borderRadius:0, border:'1.5px solid #e6e8ec' }}>
+              <div className="admin-card-header"><h2>Mission section</h2><p>Watermark, title, description, stats & image • mission_image</p></div>
+              <form onSubmit={savePage} className="admin-card-body">
+                <div className="admin-form-grid">
+                  <div className="admin-field"><label>Watermark</label><input value={page.mission_watermark} onChange={e=>setPage({...page, mission_watermark:e.target.value})} style={{borderRadius:0}} /></div>
+                  <div className="admin-field"><label>Mission title</label><input value={page.mission_title} onChange={e=>setPage({...page, mission_title:e.target.value})} style={{borderRadius:0}} /></div>
+                  <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Description</label><textarea value={page.mission_description} onChange={e=>setPage({...page, mission_description:e.target.value})} style={{borderRadius:0}} /></div>
+                  <div className="admin-field"><label>Stat 1 value</label><input value={page.mission_stat1_value} onChange={e=>setPage({...page, mission_stat1_value:e.target.value})} style={{borderRadius:0}} /></div>
+                  <div className="admin-field"><label>Stat 1 label</label><input value={page.mission_stat1_label} onChange={e=>setPage({...page, mission_stat1_label:e.target.value})} style={{borderRadius:0}} /></div>
+                  <div className="admin-field"><label>Stat 2 value</label><input value={page.mission_stat2_value} onChange={e=>setPage({...page, mission_stat2_value:e.target.value})} style={{borderRadius:0}} /></div>
+                  <div className="admin-field"><label>Stat 2 label</label><input value={page.mission_stat2_label} onChange={e=>setPage({...page, mission_stat2_label:e.target.value})} style={{borderRadius:0}} /></div>
+                  <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Mission image — preview (renders in mission & preview card)</label>
+                    <div style={{ height:140, border:'1.5px solid #f99652', borderRadius:0, overflow:'hidden', display:'grid', placeItems:'center', background:'#f2f3f5' }}>{page.mission_image ? <img src={page.mission_image} alt="" style={{width:'100%',height:'100%',objectFit:'cover'}}/> : <span className="material-icons" style={{color:'#9aa1b1'}}>image</span>}</div>
+                    <div style={{ display:'flex', gap:8, marginTop:8, alignItems:'center', flexWrap:'wrap' }}>
+                      <label className="admin-btn" style={{ cursor:'pointer', width:'fit-content', borderRadius:0, border:'1.5px solid #e6e8ec' }}>Upload<input type="file" accept="image/*" style={{display:'none'}} onChange={e=>{ const f=e.target.files?.[0]; if(f){ setMissionFile(f); setPage({...page, mission_image: URL.createObjectURL(f)})}}} /></label>
+                      {missionFile && <span style={{ fontSize:11, color:'#0f62fe' }}>{missionFile.name}</span>}
+                      {page.mission_image && <button type="button" className="admin-btn" style={{borderRadius:0}} onClick={()=>{ setMissionFile(null); setPage({...page, mission_image:null})}}>Remove preview</button>}
+                    </div>
+                    {missionFile && <small style={{ fontSize:11, color:'#6b7280' }}>Will upload as <code>mission_image</code> via FormData • {progress>0?progress+'%':''}</small>}
+                    {saving && progress>0 && missionFile && <div style={{ marginTop:8, height:6, background:'#f2f3f5', borderRadius:0, overflow:'hidden', border:'1px solid #ffd7b8' }}><div style={{ width:`${progress}%`, height:'100%', background:'#f99652', transition:'width 0.2s' }} /></div>}
+                  </div>
+                </div>
+                <div className="admin-form-actions"><button className="admin-btn primary" type="submit" disabled={saving} style={{borderRadius:0, border:'1.5px solid #f99652'}}>{saving?'Saving…':'Save mission'}</button></div>
+              </form>
+            </motion.div>
+          )}
 
-        {tab==='CTA' && (
-          <div className="admin-card">
-            <div className="admin-card-header"><h2>CTA section</h2><p>Bottom call-to-action on /about</p></div>
-            <form onSubmit={savePage} className="admin-card-body">
+          {tab==='Pillars' && (
+            <motion.div key="pillars" initial={{opacity:0,y:8}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-8}} transition={{duration:0.2}}>
+              <div className="admin-card" style={{ marginBottom:14, borderRadius:0, border:'1.5px solid #e6e8ec' }}>
+                <div className="admin-card-header"><div><h2>Pillars header</h2><p>Label + title above the 3 pillars • POST /api/admin/cms/about/</p></div><motion.button whileHover={{scale:1.03}} whileTap={{scale:0.97}} className="admin-primary-btn" style={{borderRadius:0, border:'1.5px solid #f99652'}} onClick={addPillar}><span className="material-icons" style={{fontSize:18}}>add</span> Add pillar</motion.button></div>
+                <div className="admin-card-body">
+                  <div className="admin-form-grid">
+                    <div className="admin-field"><label>Label</label><input value={page.pillars_label} onChange={e=>setPage({...page, pillars_label:e.target.value})} style={{borderRadius:0}} /></div>
+                    <div className="admin-field"><label>Title</label><input value={page.pillars_title} onChange={e=>setPage({...page, pillars_title:e.target.value})} style={{borderRadius:0}} /></div>
+                  </div>
+                  <div className="admin-form-actions"><button className="admin-btn primary" onClick={savePage} disabled={saving} style={{borderRadius:0, border:'1.5px solid #f99652'}}>{saving?'Saving…':'Save header'}</button></div>
+                </div>
+              </div>
+
+              <motion.div className="admin-card" initial={{opacity:0,y:10}} animate={{opacity:1,y:0}} transition={{delay:0.1}} style={{ borderRadius:0, border:'1.5px solid #e6e8ec' }}>
+                <div className="admin-table-wrap">
+                  <table className="admin-table">
+                    <thead><tr><th>Icon</th><th>Title</th><th>Description</th><th>Order</th><th></th></tr></thead>
+                    <tbody>
+                      {pillars.sort((a,b)=>a.order-b.order).map((p,i)=>(
+                        <motion.tr key={p.id} initial={{opacity:0,y:6}} animate={{opacity:1,y:0}} transition={{delay:0.12+i*0.03}} whileHover={{ backgroundColor:'#fdfdfd' }}>
+                          <td><span className="material-icons" style={{ color:'#f99652' }}>{p.icon}</span></td>
+                          <td style={{ fontWeight:700 }}>{p.title}</td>
+                          <td style={{ maxWidth:360, fontSize:12, color:'#475467' }}>{p.description}</td>
+                          <td>{p.order}</td>
+                          <td><div className="admin-actions-row"><motion.button whileTap={{scale:0.94}} className="admin-btn-sm" style={{borderRadius:0, border:'1.5px solid #e6e8ec'}} onClick={()=>setPillarForm(p)}>Edit</motion.button><motion.button whileTap={{scale:0.94}} className="admin-btn-sm danger" style={{borderRadius:0}} onClick={()=>setConfirmPillar(p.id)} disabled={saving}>Delete</motion.button></div></td>
+                        </motion.tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+
+          {tab==='Mentors' && (
+            <motion.div key="mentors" initial={{opacity:0,y:8}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-8}} transition={{duration:0.2}}>
+              <div className="admin-card" style={{ marginBottom:14, borderRadius:0, border:'1.5px solid #e6e8ec' }}>
+                <div className="admin-card-header"><div><h2>Mentors header</h2><p>Title, description & button text • POST /api/admin/cms/about/</p></div><motion.button whileHover={{scale:1.03}} whileTap={{scale:0.97}} className="admin-primary-btn" style={{borderRadius:0, border:'1.5px solid #f99652'}} onClick={addMentor}><span className="material-icons" style={{fontSize:18}}>person_add</span> Add mentor</motion.button></div>
+                <div className="admin-card-body">
+                  <div className="admin-form-grid">
+                    <div className="admin-field"><label>Title</label><input value={page.mentors_title} onChange={e=>setPage({...page, mentors_title:e.target.value})} style={{borderRadius:0}} /></div>
+                    <div className="admin-field"><label>Button text</label><input value={page.mentors_button_text} onChange={e=>setPage({...page, mentors_button_text:e.target.value})} style={{borderRadius:0}} /></div>
+                    <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Description</label><textarea value={page.mentors_description} onChange={e=>setPage({...page, mentors_description:e.target.value})} style={{borderRadius:0}} /></div>
+                  </div>
+                  <div className="admin-form-actions"><button className="admin-btn primary" onClick={savePage} disabled={saving} style={{borderRadius:0, border:'1.5px solid #f99652'}}>{saving?'Saving…':'Save header'}</button></div>
+                </div>
+              </div>
+
+              <motion.div className="admin-card" initial={{opacity:0,y:10}} animate={{opacity:1,y:0}} transition={{delay:0.1}} style={{ borderRadius:0, border:'1.5px solid #e6e8ec' }}>
+                <div className="admin-table-wrap">
+                  <table className="admin-table">
+                    <thead><tr><th>Mentor</th><th>Role</th><th>Badge</th><th>Order</th><th>Status</th><th></th></tr></thead>
+                    <tbody>
+                      {mentors.sort((a,b)=>a.order-b.order).map((m,i)=>(
+                        <motion.tr key={m.id} initial={{opacity:0,y:6}} animate={{opacity:1,y:0}} transition={{delay:0.12+i*0.03}} whileHover={{ backgroundColor:'#fdfdfd' }}>
+                          <td><div style={{ display:'flex', gap:10, alignItems:'center' }}><div style={{ width:36, height:36, borderRadius:0, overflow:'hidden', border:'1.5px solid #f99652', background:'#f2f3f5', display:'grid', placeItems:'center' }}>{m.photo ? <img src={m.photo} alt="" style={{width:'100%',height:'100%',objectFit:'cover'}}/> : <span style={{fontSize:12, fontWeight:700}}>{m.name?.[0] || '?'}</span>}</div><strong style={{fontSize:13}}>{m.name}</strong></div></td>
+                          <td style={{ fontSize:12, color:'#475467', maxWidth:240 }}>{m.role || '—'}</td>
+                          <td>{m.badge || '—'}</td>
+                          <td>{m.order}</td>
+                          <td>{m.is_active ? <span className="admin-badge success">Active</span> : <span className="admin-badge neutral">Hidden</span>}</td>
+                          <td><div className="admin-actions-row"><motion.button whileTap={{scale:0.94}} className="admin-btn-sm" style={{borderRadius:0, border:'1.5px solid #e6e8ec'}} onClick={()=>openEditMentor(m)}>Edit</motion.button><motion.button whileTap={{scale:0.94}} className="admin-btn-sm danger" style={{borderRadius:0}} onClick={()=>setConfirmMentor(m.id)} disabled={saving}>Delete</motion.button></div></td>
+                        </motion.tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+
+          {tab==='CTA' && (
+            <motion.div key="cta" initial={{opacity:0,y:8}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-8}} transition={{duration:0.2}} className="admin-card" style={{ borderRadius:0, border:'1.5px solid #e6e8ec' }}>
+              <div className="admin-card-header"><h2>CTA section</h2><p>Bottom call-to-action on /about</p></div>
+              <form onSubmit={savePage} className="admin-card-body">
+                <div className="admin-form-grid">
+                  <div className="admin-field"><label>Title</label><input value={page.cta_title} onChange={e=>setPage({...page, cta_title:e.target.value})} style={{borderRadius:0}} /></div>
+                  <div className="admin-field"><label>Secondary button text</label><input value={page.cta_secondary_text} onChange={e=>setPage({...page, cta_secondary_text:e.target.value})} style={{borderRadius:0}} /></div>
+                  <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Subtitle</label><textarea value={page.cta_subtitle} onChange={e=>setPage({...page, cta_subtitle:e.target.value})} style={{borderRadius:0}} /></div>
+                  <div className="admin-field"><label>Primary button text</label><input value={page.cta_primary_text} onChange={e=>setPage({...page, cta_primary_text:e.target.value})} style={{borderRadius:0}} /></div>
+                </div>
+                <div className="admin-form-actions"><button className="admin-btn primary" type="submit" disabled={saving} style={{borderRadius:0, border:'1.5px solid #f99652'}}>{saving?'Saving…':'Save CTA'}</button></div>
+              </form>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Pillar Popup Modal */}
+        <AdminModal open={!!pillarForm} onClose={()=>setPillarForm(null)} title={pillarForm?.id ? 'Edit Pillar' : 'New Pillar'} subtitle="Straight corners • Orange outline • POST /api/admin/cms/about/pillars/ — PUT/DELETE /api/admin/cms/about/pillars/<id>/">
+          {pillarForm && (
+            <form onSubmit={savePillar}>
               <div className="admin-form-grid">
-                <div className="admin-field"><label>Title</label><input value={page.cta_title} onChange={e=>setPage({...page, cta_title:e.target.value})} /></div>
-                <div className="admin-field"><label>Secondary button text</label><input value={page.cta_secondary_text} onChange={e=>setPage({...page, cta_secondary_text:e.target.value})} /></div>
-                <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Subtitle</label><textarea value={page.cta_subtitle} onChange={e=>setPage({...page, cta_subtitle:e.target.value})} /></div>
-                <div className="admin-field"><label>Primary button text</label><input value={page.cta_primary_text} onChange={e=>setPage({...page, cta_primary_text:e.target.value})} /></div>
+                <div className="admin-field"><label>Icon (Material)</label><input value={pillarForm.icon} onChange={e=>setPillarForm({...pillarForm, icon:e.target.value})} placeholder="shield" style={{borderRadius:0, border:'1.5px solid #e6e8ec'}} /></div>
+                <div className="admin-field"><label>Order</label><input type="number" value={pillarForm.order} onChange={e=>setPillarForm({...pillarForm, order:Number(e.target.value)})} style={{borderRadius:0}} /></div>
+                <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Title</label><input required value={pillarForm.title} onChange={e=>setPillarForm({...pillarForm, title:e.target.value})} placeholder="Safety First" style={{borderRadius:0, border:'1.5px solid #f99652'}} /></div>
+                <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Description</label><textarea required value={pillarForm.description} onChange={e=>setPillarForm({...pillarForm, description:e.target.value})} placeholder="Describe the pillar…" style={{borderRadius:0}} /></div>
+                {pillarForm.icon && (
+                  <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Icon preview</label><div style={{ width:56, height:56, border:'1.5px solid #f99652', borderRadius:0, display:'grid', placeItems:'center', background:'#fff' }}><span className="material-icons" style={{ color:'#f99652', fontSize:28 }}>{pillarForm.icon}</span></div></div>
+                )}
               </div>
-              <div className="admin-form-actions"><button className="admin-btn primary" type="submit" disabled={saving}>{saving?'Saving…':'Save CTA'}</button></div>
+              <div className="admin-form-actions" style={{ marginTop:12 }}>
+                <button type="button" className="admin-btn" onClick={()=>setPillarForm(null)} disabled={saving} style={{borderRadius:0, border:'1.5px solid #e6e8ec'}}>Cancel</button>
+                <button className="admin-btn primary" type="submit" disabled={saving} style={{borderRadius:0, border:'1.5px solid #f99652'}}>{saving?'Saving…':'Save Pillar'}</button>
+              </div>
             </form>
+          )}
+        </AdminModal>
+
+        {/* Mentor Popup Modal with image preview & progress */}
+        <AdminModal open={!!mentorForm} onClose={()=>{ setMentorForm(null); setMentorFile(null); setMentorPreview(null); setProgress(0)}} title={mentorForm?.id ? 'Edit Mentor' : 'New Mentor'} subtitle="Straight corners • Orange outline • Photo preview & upload % • POST/PUT /api/admin/cms/about/mentors/<id>/ with photo via uploadWithProgress">
+          {mentorForm && (
+            <form onSubmit={saveMentor}>
+              <div className="admin-form-grid">
+                <div className="admin-field"><label>Name</label><input required value={mentorForm.name} onChange={e=>setMentorForm({...mentorForm, name:e.target.value})} placeholder="Aminata Conteh" style={{borderRadius:0, border:'1.5px solid #f99652'}} /></div>
+                <div className="admin-field"><label>Badge</label><input value={mentorForm.badge} onChange={e=>setMentorForm({...mentorForm, badge:e.target.value})} placeholder="Lead Instructor" style={{borderRadius:0}} /></div>
+                <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Role / specialty</label><input value={mentorForm.role} onChange={e=>setMentorForm({...mentorForm, role:e.target.value})} placeholder="15 Years Experience • Defensive Driving" style={{borderRadius:0}} /></div>
+                <div className="admin-field"><label>Order</label><input type="number" value={mentorForm.order} onChange={e=>setMentorForm({...mentorForm, order:Number(e.target.value)})} style={{borderRadius:0}} /></div>
+                <div className="admin-field"><label>Active</label><select value={String(mentorForm.is_active)} onChange={e=>setMentorForm({...mentorForm, is_active:e.target.value==='true'})} style={{borderRadius:0}}><option value="true">Active</option><option value="false">Hidden</option></select></div>
+                <div className="admin-field" style={{ gridColumn:'1 / -1' }}><label>Photo — preview below (thumbnail & table)</label>
+                  {(mentorPreview || mentorForm.photo) && <div style={{ width:96, height:96, border:'1.5px solid #f99652', borderRadius:0, overflow:'hidden', background:'#f2f3f5', display:'grid', placeItems:'center', marginBottom:8 }}>{(mentorPreview || mentorForm.photo) ? <img src={mentorPreview || mentorForm.photo} alt="" style={{width:'100%',height:'100%',objectFit:'cover'}}/> : <span className="material-icons" style={{color:'#9aa1b1'}}>person</span>}</div>}
+                  {!mentorPreview && !mentorForm.photo && <div style={{ width:96, height:96, border:'1.5px dashed #d9dce1', borderRadius:0, display:'grid', placeItems:'center', background:'#fcfcfd', marginBottom:8 }}><span className="material-icons" style={{color:'#9aa1b1'}}>person</span></div>}
+                  <input type="file" accept="image/*" onChange={e=>{ const f=e.target.files?.[0]||null; setMentorFile(f); if(f) { const url=URL.createObjectURL(f); setMentorPreview(url); setMentorForm(prev=>({ ...prev, photo:url })) } }} style={{borderRadius:0}} />
+                  {mentorFile && <small style={{fontSize:11, color:'#0f62fe', display:'block', marginTop:4}}>{mentorFile.name} → photo via uploadWithProgress</small>}
+                  {!mentorFile && mentorPreview && <small style={{fontSize:11, color:'#6b7280'}}>Current photo — choose a new file to replace</small>}
+                  {mentorFile && <small style={{ fontSize:11, color:'#6b7280', display:'block' }}>Will upload as <code>photo</code> via FormData with credentials include</small>}
+                </div>
+                {saving && progress>0 && (
+                  <div style={{ gridColumn:'1 / -1' }}>
+                    <div style={{ height:6, background:'#f2f3f5', borderRadius:0, overflow:'hidden', border:'1px solid #ffd7b8' }}><div style={{ width:`${progress}%`, height:'100%', background:'#f99652', transition:'width 0.2s' }} /></div>
+                    <small style={{fontSize:11, color:'#6b7280'}}>{progress}% uploading…</small>
+                  </div>
+                )}
+              </div>
+              <div className="admin-form-actions" style={{ marginTop:12 }}>
+                <button type="button" className="admin-btn" onClick={()=>{ setMentorForm(null); setMentorFile(null); setMentorPreview(null); setProgress(0)}} disabled={saving} style={{borderRadius:0, border:'1.5px solid #e6e8ec'}}>Cancel</button>
+                <button type="submit" className="admin-btn primary" disabled={saving} style={{borderRadius:0, border:'1.5px solid #f99652'}}>{saving ? `Saving ${progress}%…` : 'Save Mentor'}</button>
+              </div>
+            </form>
+          )}
+        </AdminModal>
+
+        {/* Delete confirms */}
+        <AdminModal open={!!confirmPillar} onClose={()=>setConfirmPillar(null)} title="Confirm delete" subtitle="DELETE /api/admin/cms/about/pillars/<id>/ — removes from live frontend">
+          <p style={{fontSize:13, color:'#475467'}}>Are you sure you want to delete this pillar? This cannot be undone.</p>
+          <div style={{display:'flex', gap:8, justifyContent:'flex-end', marginTop:12}}>
+            <button className="admin-btn" style={{borderRadius:0, border:'1.5px solid #e6e8ec'}} onClick={()=>setConfirmPillar(null)}>Cancel</button>
+            <button className="admin-btn primary" style={{borderRadius:0, background:'#b42318', borderColor:'#b42318'}} onClick={deletePillar} disabled={saving}>{saving ? 'Deleting…' : 'Yes, delete'}</button>
           </div>
-        )}
+        </AdminModal>
+
+        <AdminModal open={!!confirmMentor} onClose={()=>setConfirmMentor(null)} title="Confirm delete" subtitle="DELETE /api/admin/cms/about/mentors/<id>/ — removes from live frontend">
+          <p style={{fontSize:13, color:'#475467'}}>Are you sure you want to delete this mentor? This cannot be undone.</p>
+          <div style={{display:'flex', gap:8, justifyContent:'flex-end', marginTop:12}}>
+            <button className="admin-btn" style={{borderRadius:0, border:'1.5px solid #e6e8ec'}} onClick={()=>setConfirmMentor(null)}>Cancel</button>
+            <button className="admin-btn primary" style={{borderRadius:0, background:'#b42318', borderColor:'#b42318'}} onClick={deleteMentor} disabled={saving}>{saving ? 'Deleting…' : 'Yes, delete'}</button>
+          </div>
+        </AdminModal>
+
+        <FeedbackModal open={feedback.open} type={feedback.type} title={feedback.title} message={feedback.message} onClose={()=>setFeedback({...feedback, open:false})} />
       </PageMotion>
     </>
   )

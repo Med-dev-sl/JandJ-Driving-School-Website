@@ -42,6 +42,9 @@ urlpatterns = [
     path('footer/links/<int:pk>/', admin_api.footer_links_admin, name='admin-footer-links-detail'),
     path('footer/socials/', admin_api.footer_socials_admin, name='admin-footer-socials-list'),
     path('footer/socials/<int:pk>/', admin_api.footer_socials_admin, name='admin-footer-socials-detail'),
+    # Inquiries
+    path('inquiries/', admin_api.inquiries_admin, name='admin-inquiries-list'),
+    path('inquiries/<int:pk>/', admin_api.inquiries_admin, name='admin-inquiries-detail'),
     # Languages
     path('languages/', admin_api.languages_admin, name='admin-languages-list'),
     path('languages/<str:pk>/', admin_api.languages_admin, name='admin-languages-detail'),

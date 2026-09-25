@@ -830,6 +830,59 @@ def faqs_admin(request, pk=None):
             return _add_cors(JsonResponse({'ok': True}), request)
     return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
 
+# ── Inquiries (ContactInquiry) ──
+@csrf_exempt
+def inquiries_admin(request, pk=None):
+    if request.method == 'OPTIONS':
+        return _options(request)
+    err = _require_staff(request)
+    if err:
+        return _add_cors(err, request)
+    if request.method == 'GET' and pk is None:
+        qs = ContactInquiry.objects.all().order_by('-created_at')
+        data = [{
+            'id': r.id, 'name': r.name, 'email': r.email, 'phone': r.phone,
+            'program': r.program, 'contact_method': r.contact_method, 'method': r.contact_method,
+            'message': r.message, 'has_learner_permit': r.has_learner_permit, 'permit': r.has_learner_permit,
+            'is_read': r.is_read, 'created_at': r.created_at.isoformat() if r.created_at else None,
+            'created_at_display': r.created_at.strftime('%Y-%m-%d %H:%M') if r.created_at else ''
+        } for r in qs]
+        return _add_cors(JsonResponse({'ok': True, 'items': data, 'count': len(data)}), request)
+    if pk is not None:
+        try:
+            obj = ContactInquiry.objects.get(pk=pk)
+        except ContactInquiry.DoesNotExist:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
+        if request.method in ('GET',):
+            return _add_cors(JsonResponse({'ok': True, 'item': {
+                'id': obj.id, 'name': obj.name, 'email': obj.email, 'phone': obj.phone,
+                'program': obj.program, 'contact_method': obj.contact_method, 'method': obj.contact_method,
+                'message': obj.message, 'has_learner_permit': obj.has_learner_permit, 'permit': obj.has_learner_permit,
+                'is_read': obj.is_read, 'created_at': obj.created_at.isoformat() if obj.created_at else None
+            }}), request)
+        if request.method in ('PUT', 'PATCH'):
+            d = _parse(request)
+            if 'is_read' in d:
+                obj.is_read = _bool(d['is_read'], obj.is_read)
+            # allow updating other fields if needed
+            for f in ['name','email','phone','program','message']:
+                if f in d:
+                    setattr(obj, f, d[f])
+            if 'contact_method' in d:
+                obj.contact_method = d['contact_method']
+            if 'method' in d:
+                obj.contact_method = d['method']
+            if 'has_learner_permit' in d:
+                obj.has_learner_permit = _bool(d['has_learner_permit'], obj.has_learner_permit)
+            if 'permit' in d:
+                obj.has_learner_permit = _bool(d['permit'], obj.has_learner_permit)
+            obj.save()
+            return _add_cors(JsonResponse({'ok': True, 'id': obj.id}), request)
+        if request.method == 'DELETE':
+            obj.delete()
+            return _add_cors(JsonResponse({'ok': True}), request)
+    return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
+
 # ── SiteFooter ──
 @csrf_exempt
 def site_footer_admin(request):
