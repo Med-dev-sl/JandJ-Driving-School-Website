@@ -248,7 +248,11 @@ def courses_admin(request, pk=None):
                 c.image = request.FILES['image']
             elif data.get('image') == '' or data.get('remove_image'):
                 c.image = None
-            c.save()
+            try:
+                c.save()
+            except Exception as e:
+                resp = JsonResponse({'ok': False, 'error': f'Image save failed: {e}. Check Cloudinary CLOUDINARY_URL on Render.'}, status=400)
+                return _add_cors(resp, request)
             resp = JsonResponse({'ok': True, 'id': c.id})
             return _add_cors(resp, request)
         if request.method == 'DELETE':
@@ -301,7 +305,11 @@ def banners_admin(request, pk=None):
                 b.is_active = _bool(d['is_active'], b.is_active)
             if 'image' in request.FILES:
                 b.image = request.FILES['image']
-            b.save()
+            try:
+                b.save()
+            except Exception as e:
+                resp = JsonResponse({'ok': False, 'error': f'Image save failed: {e}. Check Cloudinary.'}, status=400)
+                return _add_cors(resp, request)
             return _add_cors(JsonResponse({'ok': True}), request)
         if request.method == 'DELETE':
             b.delete()
@@ -343,7 +351,11 @@ def gallery_admin(request, pk=None):
             g.image = request.FILES['image']
         if 'video' in request.FILES:
             g.video = request.FILES['video']
-        g.save()
+        try:
+            g.save()
+        except Exception as e:
+            resp = JsonResponse({'ok': False, 'error': f'Image save failed: {e}. Check Cloudinary.'}, status=400)
+            return _add_cors(resp, request)
         return _add_cors(JsonResponse({'ok': True, 'id': g.id}), request)
     if pk is not None:
         err = _require_staff(request)
@@ -363,13 +375,16 @@ def gallery_admin(request, pk=None):
                     setattr(g, f, _bool(d[f], getattr(g,f)))
             if 'order' in d:
                 g.order = int(d['order'])
-            if 'image' in request.FILES:
-                g.image = request.FILES['image']
-            if 'video' in request.FILES:
-                g.video = request.FILES['video']
+        if 'image' in request.FILES:
+            g.image = request.FILES['image']
+        if 'video' in request.FILES:
+            g.video = request.FILES['video']
+        try:
             g.save()
-            return _add_cors(JsonResponse({'ok': True}), request)
-        if request.method == 'DELETE':
+        except Exception as e:
+            resp = JsonResponse({'ok': False, 'error': f'Image save failed: {e}. Check Cloudinary.'}, status=400)
+            return _add_cors(resp, request)
+        return _add_cors(JsonResponse({'ok': True}), request)
             g.delete()
             return _add_cors(JsonResponse({'ok': True}), request)
     return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
