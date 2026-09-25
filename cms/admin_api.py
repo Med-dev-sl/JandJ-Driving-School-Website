@@ -391,6 +391,7 @@ def gallery_admin(request, pk=None):
             resp = JsonResponse({'ok': False, 'error': f'Image save failed: {e}. Check Cloudinary.'}, status=400)
             return _add_cors(resp, request)
         return _add_cors(JsonResponse({'ok': True}), request)
+        if request.method == 'DELETE':
             g.delete()
             return _add_cors(JsonResponse({'ok': True}), request)
     return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
