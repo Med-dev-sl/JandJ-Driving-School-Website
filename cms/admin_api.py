@@ -500,7 +500,12 @@ def testimonial_section_admin(request):
                 setattr(sec, f, d[f])
         if 'is_active' in d:
             sec.is_active = _bool(d['is_active'], True)
-        sec.save()
+        try:
+            sec.save()
+        except Exception as e:
+            import traceback; traceback.print_exc()
+            resp = JsonResponse({'ok': False, 'error': f'Save failed: {e}'}, status=400)
+            return _add_cors(resp, request)
         return _add_cors(JsonResponse({'ok': True, 'id': sec.id}), request)
     return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
 
@@ -526,7 +531,12 @@ def statistics_admin(request):
         for f in ['first_time_pass_rate','years_experience','confident_drivers','average_rating']:
             if f in d:
                 setattr(stat, f, d[f])
-        stat.save()
+        try:
+            stat.save()
+        except Exception as e:
+            import traceback; traceback.print_exc()
+            resp = JsonResponse({'ok': False, 'error': f'Save failed: {e}'}, status=400)
+            return _add_cors(resp, request)
         return _add_cors(JsonResponse({'ok': True, 'id': stat.id}), request)
     return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
 
@@ -567,7 +577,12 @@ def about_admin(request):
             page.hero_image = request.FILES['hero_image']
         if 'mission_image' in request.FILES:
             page.mission_image = request.FILES['mission_image']
-        page.save()
+        try:
+            page.save()
+        except Exception as e:
+            import traceback; traceback.print_exc()
+            resp = JsonResponse({'ok': False, 'error': f'Save failed: {e}. Check Cloudinary.'}, status=400)
+            return _add_cors(resp, request)
         return _add_cors(JsonResponse({'ok': True, 'id': page.id}), request)
     return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
 
@@ -675,7 +690,12 @@ def home_mission_admin(request):
             obj.is_active = _bool(d['is_active'], True)
         if 'image' in request.FILES:
             obj.image = request.FILES['image']
-        obj.save()
+        try:
+            obj.save()
+        except Exception as e:
+            import traceback; traceback.print_exc()
+            resp = JsonResponse({'ok': False, 'error': f'Save failed: {e}. Check Cloudinary.'}, status=400)
+            return _add_cors(resp, request)
         return _add_cors(JsonResponse({'ok': True, 'id': obj.id}), request)
     return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
 
@@ -703,7 +723,12 @@ def program_hero_admin(request):
             hero.is_active = _bool(d['is_active'], True)
         if 'banner_image' in request.FILES:
             hero.banner_image = request.FILES['banner_image']
-        hero.save()
+        try:
+            hero.save()
+        except Exception as e:
+            import traceback; traceback.print_exc()
+            resp = JsonResponse({'ok': False, 'error': f'Save failed: {e}. Check Cloudinary.'}, status=400)
+            return _add_cors(resp, request)
         return _add_cors(JsonResponse({'ok': True, 'id': hero.id}), request)
     return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
 
@@ -775,7 +800,12 @@ def contact_page_admin(request):
                 setattr(page, field.name, d[field.name])
         if 'hero_image' in request.FILES:
             page.hero_image = request.FILES['hero_image']
-        page.save()
+        try:
+            page.save()
+        except Exception as e:
+            import traceback; traceback.print_exc()
+            resp = JsonResponse({'ok': False, 'error': f'Save failed: {e}. Check Cloudinary.'}, status=400)
+            return _add_cors(resp, request)
         return _add_cors(JsonResponse({'ok': True, 'id': page.id}), request)
     return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
 
@@ -930,7 +960,12 @@ def site_footer_admin(request):
             footer.is_active = _bool(d['is_active'], True)
         if 'logo' in request.FILES:
             footer.logo = request.FILES['logo']
-        footer.save()
+        try:
+            footer.save()
+        except Exception as e:
+            import traceback; traceback.print_exc()
+            resp = JsonResponse({'ok': False, 'error': f'Save failed: {e}. Check Cloudinary.'}, status=400)
+            return _add_cors(resp, request)
         return _add_cors(JsonResponse({'ok': True, 'id': footer.id}), request)
     return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
 
