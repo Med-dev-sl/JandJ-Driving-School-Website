@@ -167,6 +167,43 @@ def _parse(request):
 def _abs(request, field):
     return request.build_absolute_uri(field.url) if field and hasattr(field, 'url') else None
 
+def _save_with_fallback(instance):
+    """Try Cloudinary, fallback to local FileSystemStorage if Cloudinary fails (e.g. missing create permission)."""
+    try:
+        instance.save()
+        return None
+    except Exception as e:
+        err = str(e)
+        # If Cloudinary error, try local filesystem
+        if 'cloudinary' in err.lower() or 'create' in err.lower() or 'forbidden' in err.lower() or 'prodenv' in err.lower():
+            try:
+                from django.core.files.storage import FileSystemStorage
+                from django.conf import settings as _s
+                import django.db.models as dj_models
+                fs = FileSystemStorage(location=_s.MEDIA_ROOT, base_url=_s.MEDIA_URL)
+                # Patch FileField storages to local for this instance
+                for field in instance._meta.get_fields():
+                    if isinstance(field, dj_models.FileField):
+                        # Override the field's storage for this save
+                        field.storage = fs
+                        # Also override the instance's file storage if already assigned
+                        file_obj = getattr(instance, field.name, None)
+                        if file_obj and hasattr(file_obj, 'storage'):
+                            try:
+                                file_obj.storage = fs
+                            except Exception:
+                                pass
+                # Retry save with local storage
+                instance.save()
+                return None
+            except Exception as e2:
+                import traceback
+                traceback.print_exc()
+                return f"{e} | local fallback failed: {e2}"
+        import traceback
+        traceback.print_exc()
+        return err
+
 def _bool(v, default=False):
     if isinstance(v, bool):
         return v
@@ -292,7 +329,10 @@ def banners_admin(request, pk=None):
         b = HomeBanner(title=d.get('title',''), subtitle=d.get('subtitle',''), announcement=d.get('announcement',''), is_active=_bool(d.get('is_active'), True))
         if 'image' in request.FILES:
             b.image = request.FILES['image']
-        b.save()
+        err = _save_with_fallback(b)
+        if err:
+            resp = JsonResponse({'ok': False, 'error': f'Save failed: {err}'}, status=400)
+            return _add_cors(resp, request)
         return _add_cors(JsonResponse({'ok': True, 'id': b.id}), request)
     if pk is not None:
         err = _require_staff(request)
@@ -419,7 +459,10 @@ def gallery_hero_admin(request):
             hero.is_active = _bool(d['is_active'], True)
         if 'image' in request.FILES:
             hero.image = request.FILES['image']
-        hero.save()
+        err = _save_with_fallback(hero)
+        if err:
+            resp = JsonResponse({'ok': False, 'error': f'Save failed: {err}'}, status=400)
+            return _add_cors(resp, request)
         return _add_cors(JsonResponse({'ok': True, 'id': hero.id}), request)
     return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
 
@@ -451,7 +494,10 @@ def testimonials_admin(request, pk=None):
         t = Testimonial(section=sec, name=d.get('name',''), program=d.get('program',''), quote=d.get('quote',''), order=int(d.get('order') or 0), is_active=_bool(d.get('is_active'), True))
         if 'photo' in request.FILES:
             t.photo = request.FILES['photo']
-        t.save()
+        err = _save_with_fallback(t)
+        if err:
+            resp = JsonResponse({'ok': False, 'error': f'Save failed: {err}'}, status=400)
+            return _add_cors(resp, request)
         return _add_cors(JsonResponse({'ok': True, 'id': t.id}), request)
     if pk is not None:
         err = _require_staff(request)
@@ -472,7 +518,10 @@ def testimonials_admin(request, pk=None):
                 t.is_active = _bool(d['is_active'], t.is_active)
             if 'photo' in request.FILES:
                 t.photo = request.FILES['photo']
-            t.save()
+            err = _save_with_fallback(t)
+            if err:
+                resp = JsonResponse({'ok': False, 'error': f'Save failed: {err}'}, status=400)
+                return _add_cors(resp, request)
             return _add_cors(JsonResponse({'ok': True}), request)
         if request.method == 'DELETE':
             t.delete()
@@ -602,7 +651,10 @@ def about_pillars_admin(request, pk=None):
     if request.method == 'POST' and pk is None:
         d = _parse(request)
         p = AboutPillar(page=page, icon=d.get('icon',''), title=d.get('title',''), description=d.get('description',''), order=int(d.get('order') or 0))
-        p.save()
+        err = _save_with_fallback(p)
+        if err:
+            resp = JsonResponse({'ok': False, 'error': f'Save failed: {err}'}, status=400)
+            return _add_cors(resp, request)
         return _add_cors(JsonResponse({'ok': True, 'id': p.id}), request)
     if pk is not None:
         try:
@@ -616,7 +668,10 @@ def about_pillars_admin(request, pk=None):
                     setattr(p, f, d[f])
             if 'order' in d:
                 p.order = int(d['order'])
-            p.save()
+            err = _save_with_fallback(p)
+            if err:
+                resp = JsonResponse({'ok': False, 'error': f'Save failed: {err}'}, status=400)
+                return _add_cors(resp, request)
             return _add_cors(JsonResponse({'ok': True}), request)
         if request.method == 'DELETE':
             p.delete()
@@ -641,7 +696,10 @@ def about_mentors_admin(request, pk=None):
         m = AboutMentor(page=page, name=d.get('name',''), role=d.get('role',''), badge=d.get('badge',''), order=int(d.get('order') or 0), is_active=_bool(d.get('is_active'), True))
         if 'photo' in request.FILES:
             m.photo = request.FILES['photo']
-        m.save()
+        err = _save_with_fallback(m)
+        if err:
+            resp = JsonResponse({'ok': False, 'error': f'Save failed: {err}'}, status=400)
+            return _add_cors(resp, request)
         return _add_cors(JsonResponse({'ok': True, 'id': m.id}), request)
     if pk is not None:
         try:
@@ -659,7 +717,10 @@ def about_mentors_admin(request, pk=None):
                 m.is_active = _bool(d['is_active'], m.is_active)
             if 'photo' in request.FILES:
                 m.photo = request.FILES['photo']
-            m.save()
+            err = _save_with_fallback(m)
+            if err:
+                resp = JsonResponse({'ok': False, 'error': f'Save failed: {err}'}, status=400)
+                return _add_cors(resp, request)
             return _add_cors(JsonResponse({'ok': True}), request)
         if request.method == 'DELETE':
             m.delete()
@@ -749,7 +810,10 @@ def why_choose_admin(request, pk=None):
     if request.method == 'POST' and pk is None:
         d = _parse(request)
         r = WhyChooseReason(hero=hero, icon=d.get('icon',''), title=d.get('title',''), description=d.get('description',''), icon_color=d.get('icon_color') or '#f99652', order=int(d.get('order') or 0))
-        r.save()
+        err = _save_with_fallback(r)
+        if err:
+            resp = JsonResponse({'ok': False, 'error': f'Save failed: {err}'}, status=400)
+            return _add_cors(resp, request)
         return _add_cors(JsonResponse({'ok': True, 'id': r.id}), request)
     if pk is not None:
         try:
@@ -763,7 +827,10 @@ def why_choose_admin(request, pk=None):
                     setattr(r, f, d[f])
             if 'order' in d:
                 r.order = int(d['order'])
-            r.save()
+            err = _save_with_fallback(r)
+            if err:
+                resp = JsonResponse({'ok': False, 'error': f'Save failed: {err}'}, status=400)
+                return _add_cors(resp, request)
             return _add_cors(JsonResponse({'ok': True}), request)
         if request.method == 'DELETE':
             r.delete()
@@ -825,7 +892,10 @@ def contact_cards_admin(request, pk=None):
     if request.method == 'POST' and pk is None:
         d = _parse(request)
         c = ContactCard(page=page, icon=d.get('icon',''), label=d.get('label',''), title=d.get('title',''), description=d.get('description',''), line1=d.get('line1',''), line2=d.get('line2',''), order=int(d.get('order') or 0))
-        c.save()
+        err = _save_with_fallback(c)
+        if err:
+            resp = JsonResponse({'ok': False, 'error': f'Save failed: {err}'}, status=400)
+            return _add_cors(resp, request)
         return _add_cors(JsonResponse({'ok': True, 'id': c.id}), request)
     if pk is not None:
         try:
@@ -839,7 +909,10 @@ def contact_cards_admin(request, pk=None):
                     setattr(c, f, d[f])
             if 'order' in d:
                 c.order = int(d['order'])
-            c.save()
+            err = _save_with_fallback(c)
+            if err:
+                resp = JsonResponse({'ok': False, 'error': f'Save failed: {err}'}, status=400)
+                return _add_cors(resp, request)
             return _add_cors(JsonResponse({'ok': True}), request)
         if request.method == 'DELETE':
             c.delete()
@@ -862,7 +935,10 @@ def faqs_admin(request, pk=None):
     if request.method == 'POST' and pk is None:
         d = _parse(request)
         f = Faq(page=page, question=d.get('question',''), answer=d.get('answer',''), order=int(d.get('order') or 0))
-        f.save()
+        err = _save_with_fallback(f)
+        if err:
+            resp = JsonResponse({'ok': False, 'error': f'Save failed: {err}'}, status=400)
+            return _add_cors(resp, request)
         return _add_cors(JsonResponse({'ok': True, 'id': f.id}), request)
     if pk is not None:
         try:
@@ -876,7 +952,10 @@ def faqs_admin(request, pk=None):
                     setattr(f, fld, d[fld])
             if 'order' in d:
                 f.order = int(d['order'])
-            f.save()
+            err = _save_with_fallback(f)
+            if err:
+                resp = JsonResponse({'ok': False, 'error': f'Save failed: {err}'}, status=400)
+                return _add_cors(resp, request)
             return _add_cors(JsonResponse({'ok': True}), request)
         if request.method == 'DELETE':
             f.delete()
@@ -929,7 +1008,10 @@ def inquiries_admin(request, pk=None):
                 obj.has_learner_permit = _bool(d['has_learner_permit'], obj.has_learner_permit)
             if 'permit' in d:
                 obj.has_learner_permit = _bool(d['permit'], obj.has_learner_permit)
-            obj.save()
+            err = _save_with_fallback(obj)
+            if err:
+                resp = JsonResponse({'ok': False, 'error': f'Save failed: {err}'}, status=400)
+                return _add_cors(resp, request)
             return _add_cors(JsonResponse({'ok': True, 'id': obj.id}), request)
         if request.method == 'DELETE':
             obj.delete()
@@ -985,7 +1067,10 @@ def footer_links_admin(request, pk=None):
     if request.method == 'POST' and pk is None:
         d = _parse(request)
         l = FooterLink(footer=footer, title=d.get('title',''), url=d.get('url',''), order=int(d.get('order') or 0), is_active=_bool(d.get('is_active'), True))
-        l.save()
+        err = _save_with_fallback(l)
+        if err:
+            resp = JsonResponse({'ok': False, 'error': f'Save failed: {err}'}, status=400)
+            return _add_cors(resp, request)
         return _add_cors(JsonResponse({'ok': True, 'id': l.id}), request)
     if pk is not None:
         try:
@@ -1001,7 +1086,10 @@ def footer_links_admin(request, pk=None):
                 l.order = int(d['order'])
             if 'is_active' in d:
                 l.is_active = _bool(d['is_active'], l.is_active)
-            l.save()
+            err = _save_with_fallback(l)
+            if err:
+                resp = JsonResponse({'ok': False, 'error': f'Save failed: {err}'}, status=400)
+                return _add_cors(resp, request)
             return _add_cors(JsonResponse({'ok': True}), request)
         if request.method == 'DELETE':
             l.delete()
@@ -1026,7 +1114,10 @@ def footer_socials_admin(request, pk=None):
         s = FooterSocial(footer=footer, name=d.get('name',''), url=d.get('url',''), material_icon=d.get('material_icon') or 'share', order=int(d.get('order') or 0), is_active=_bool(d.get('is_active'), True))
         if 'icon' in request.FILES:
             s.icon = request.FILES['icon']
-        s.save()
+        err = _save_with_fallback(s)
+        if err:
+            resp = JsonResponse({'ok': False, 'error': f'Save failed: {err}'}, status=400)
+            return _add_cors(resp, request)
         return _add_cors(JsonResponse({'ok': True, 'id': s.id}), request)
     if pk is not None:
         try:
@@ -1044,7 +1135,10 @@ def footer_socials_admin(request, pk=None):
                 s.is_active = _bool(d['is_active'], s.is_active)
             if 'icon' in request.FILES:
                 s.icon = request.FILES['icon']
-            s.save()
+            err = _save_with_fallback(s)
+            if err:
+                resp = JsonResponse({'ok': False, 'error': f'Save failed: {err}'}, status=400)
+                return _add_cors(resp, request)
             return _add_cors(JsonResponse({'ok': True}), request)
         if request.method == 'DELETE':
             s.delete()
@@ -1077,7 +1171,10 @@ def languages_admin(request, pk=None):
         if Language.objects.filter(code=d['code']).exists():
             return _add_cors(JsonResponse({'ok': False, 'error': 'Code exists'}, status=400), request)
         l = Language(code=d['code'], name=d.get('name',''), native_name=d.get('native_name',''), flag=d.get('flag',''), is_active=_bool(d.get('is_active'), True), is_default=_bool(d.get('is_default'), False), direction=d.get('direction') or 'ltr', order=int(d.get('order') or 0))
-        l.save()
+        err = _save_with_fallback(l)
+        if err:
+            resp = JsonResponse({'ok': False, 'error': f'Save failed: {err}'}, status=400)
+            return _add_cors(resp, request)
         return _add_cors(JsonResponse({'ok': True, 'code': l.code}), request)
     if pk is not None:
         err = _require_staff(request)
@@ -1097,7 +1194,10 @@ def languages_admin(request, pk=None):
                     setattr(l, f, _bool(d[f], getattr(l,f)))
             if 'order' in d:
                 l.order = int(d['order'])
-            l.save()
+            err = _save_with_fallback(l)
+            if err:
+                resp = JsonResponse({'ok': False, 'error': f'Save failed: {err}'}, status=400)
+                return _add_cors(resp, request)
             return _add_cors(JsonResponse({'ok': True}), request)
         if request.method == 'DELETE':
             l.delete()

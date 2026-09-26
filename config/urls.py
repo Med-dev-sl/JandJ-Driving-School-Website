@@ -53,5 +53,6 @@ urlpatterns = [
     path('reset/done/', auth_views.PasswordResetCompleteView.as_view(template_name='registration/password_reset_complete.html'), name='password_reset_complete'),
 ]
 
-if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+# Serve media even in production for local fallback (when Cloudinary not used or fails)
+# On Render free tier this is ephemeral, but ensures preview works; use Cloudinary/R2 for persistence
+urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
