@@ -605,9 +605,35 @@ def public_registration_api(request):
         resp = JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405)
         return _add_cors(resp, request)
     from config.forms import StudentApplicationForm
+    from django.contrib.auth.models import User as AuthUser
     from django.utils import timezone
+    # Handle portal username/password (create User) — optional for main site /register
+    username = (request.POST.get('username') or '').strip()
+    password = (request.POST.get('password') or '').strip()
+    confirm = (request.POST.get('confirm_password') or '').strip()
+    portal_username_error = None
+    if username or password or confirm:
+        if not username:
+            portal_username_error = 'Username is required'
+        elif AuthUser.objects.filter(username=username).exists():
+            portal_username_error = 'Username already taken'
+        elif not password or len(password) < 8:
+            portal_username_error = 'Password must be at least 8 characters'
+        elif password != confirm:
+            portal_username_error = 'Passwords do not match'
+
     form = StudentApplicationForm(request.POST, request.FILES)
-    if form.is_valid():
+    if portal_username_error:
+        form.add_error(None, portal_username_error)
+    if form.is_valid() and not portal_username_error:
+        portal_user = None
+        if username:
+            portal_user = AuthUser.objects.create_user(username=username, password=password, email=f"{username}@jandjdrivingschool.org")
+            portal_user.is_staff = False
+            portal_user.is_active = True
+            portal_user.save()
+            from config.models import Profile
+            Profile.objects.get_or_create(user=portal_user)
         app = form.save(commit=False)
         app.status = 'submitted'
         app.submitted_at = timezone.now()

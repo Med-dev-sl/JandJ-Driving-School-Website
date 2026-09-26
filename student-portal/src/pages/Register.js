@@ -1,0 +1,186 @@
+import { useEffect, useState } from 'react';
+
+const API = process.env.REACT_APP_API_URL || 'http://127.0.0.1:8000';
+
+export default function Register(){
+  const [countries,setCountries]=useState([]);
+  const [courses,setCourses]=useState([]);
+  const [regionsData,setRegionsData]=useState([]);
+  const [citiesData,setCitiesData]=useState([]);
+  const [step,setStep]=useState(1);
+  const [submitting,setSubmitting]=useState(false);
+  const [success,setSuccess]=useState(null);
+  const [error,setError]=useState('');
+  const [photoFile,setPhotoFile]=useState(null);
+  const [photoPreview,setPhotoPreview]=useState(null);
+  const [form,setForm]=useState({
+    username:'', password:'', confirm_password:'',
+    surname:'', other_names:'', gender:'', date_of_birth:'', nationality:'', birth_region:'', birth_city:'',
+    marital_status:'', address:'', phone_numbers:'', occupation:'',
+    eye_problem:false, mental_illness:false, severe_illness:false, temperament:'', health_explanation:'',
+    invited_to_police:false, arrested_by_police:false, detained:false, charged_with_offence:false, jailed:false,
+    driven_before:false, vehicle_class:'', ready_to_start:false, accepts_other_class:false,
+    training_type:'', training_duration:'', cost:'', applicant_choice:''
+  });
+  const [errors,setErrors]=useState({});
+
+  // Pre-select program from ?program=... (linked from main site course cards)
+  useEffect(()=>{
+    const params=new URLSearchParams(window.location.search);
+    const prog=params.get('program');
+    if(prog) setForm(p=> ({...p, training_type: prog}));
+  },[]);
+
+  useEffect(()=>{
+    Promise.all([
+      fetch(`${API}/api/cms/countries/`).then(r=>r.json()).catch(()=>({})),
+      fetch(`${API}/api/cms/programs/`).then(r=>r.json()).catch(()=>({})),
+      fetch(`${API}/api/cms/regions/`).then(r=>r.json()).catch(()=>({})),
+      fetch(`${API}/api/cms/cities/`).then(r=>r.json()).catch(()=>({})),
+    ]).then(([c, p, r, ci])=>{
+      setCountries(c.countries||[]);
+      setCourses(p.programs||[]);
+      setRegionsData(r.regions||[]);
+      setCitiesData(ci.cities||[]);
+    });
+  },[]);
+
+  const filteredRegions = regionsData.filter(r=> r.country===form.nationality);
+  const filteredCities = citiesData.filter(c=> c.country===form.nationality && (form.birth_region? c.region===form.birth_region : true));
+
+  useEffect(()=>{
+    if(!form.training_type || !courses.length) return;
+    const c=courses.find(x=> x.title===form.training_type);
+    if(c){
+      setForm(p=> ({...p, training_duration: p.training_duration || c.duration || '', cost: p.cost || c.price || ''}));
+    }
+  },[form.training_type, courses]);
+
+  const handleChange=(k,v)=>{ setForm(p=>({...p,[k]:v})); if(errors[k]) setErrors(p=>{const n={...p}; delete n[k]; return n}) };
+  const handleCheck=(k)=> setForm(p=>({...p,[k]:!p[k]}));
+  const handleFile=(e)=>{
+    const f=e.target.files?.[0]; if(!f) return;
+    if(!/image\/(jpeg|png|webp|gif)/.test(f.type) || f.size>5*1024*1024){ setErrors(p=>({...p, passport_photo: 'Invalid photo — JPG/PNG/WEBP ≤5MB'})); return; }
+    setPhotoFile(f); setPhotoPreview(URL.createObjectURL(f));
+  };
+
+  const validate=(s)=>{
+    const map={1:['username','password','confirm_password','surname','other_names','gender','date_of_birth','nationality','address','phone_numbers'], 2:['temperament'], 3:['training_type','training_duration','cost']};
+    let ok=true; const ne={};
+    (map[s]||[]).forEach(k=>{
+      if(!form[k]){ ne[k]='Required'; ok=false; }
+    });
+    if(s===1 && form.password!==form.confirm_password){ ne.confirm_password='Passwords do not match'; ok=false; }
+    if(s===1 && form.password && form.password.length<8){ ne.password='Min 8 characters'; ok=false; }
+    if(s===1 && !photoFile){ ne.passport_photo='Passport photo required'; ok=false; }
+    setErrors(ne); return ok;
+  };
+
+  const submit=async e=>{
+    e.preventDefault();
+    if(!validate(1) || !validate(2) || !validate(3)){ setStep(1); return; }
+    // final check all steps
+    for(let s=1;s<=3;s++) if(!validate(s)){ setStep(s); return; }
+    setSubmitting(true); setError('');
+    const fd=new FormData();
+    Object.entries(form).forEach(([k,v])=>{
+      if(v===''||v===null||v===undefined) return;
+      if(typeof v==='boolean') fd.append(k, v?'on':'');
+      else fd.append(k, v);
+    });
+    if(photoFile) fd.append('passport_photo', photoFile);
+    try{
+      const res=await fetch(`${API}/api/cms/register/`,{method:'POST', body:fd});
+      const data=await res.json();
+      if(!res.ok||!data.ok) throw new Error(JSON.stringify(data.errors||data));
+      setSuccess(data);
+    }catch(err){
+      setError('Failed to submit — '+ (err.message||'try again'));
+    }finally{ setSubmitting(false) }
+  };
+
+  if(success){
+    return (
+      <div style={{maxWidth:560, margin:'40px auto', background:'#fff', border:'2px solid #f99652', borderRadius:0, padding:24, textAlign:'center'}}>
+        <div style={{width:56,height:56, borderRadius:0, background:'#e8f5ee', color:'#0f5132', display:'grid', placeItems:'center', margin:'0 auto 12px', fontSize:28}}>✓</div>
+        <h2 style={{fontFamily:'Fraunces,serif', margin:'0 0 6px'}}>Application submitted!</h2>
+        <p>Reference: <code>{success.application_number}</code></p>
+        <p style={{color:'#6b7280', fontSize:13}}>Your account <strong>{form.username}</strong> has been created. You can now login at <a href="https://studentportal.jandjdrivingschool.org" style={{color:'#f99652'}}>studentportal.jandjdrivingschool.org</a></p>
+        <button className="btn primary" onClick={()=> window.location.reload()}>Register another</button>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{maxWidth:760, margin:'0 auto'}}>
+      <div style={{textAlign:'center', marginBottom:16}}>
+        <h1 style={{fontFamily:'Fraunces,serif', fontSize:28, margin:'0 0 6px'}}>Student Registration</h1>
+        <p style={{color:'#6b7280', margin:0}}>Create your account and apply for a driving program. Already have an account? <a href="https://studentportal.jandjdrivingschool.org" style={{color:'#f99652'}}>Login here</a></p>
+        <div style={{display:'flex', gap:8, justifyContent:'center', marginTop:12}}>
+          <span style={{padding:'6px 10px', borderRadius:0, background: step===1?'#f99652':'#fff', color: step===1?'#fff':'#6b7280', border:'1.5px solid #f99652', fontSize:12, fontWeight:700}}>1. Account & Personal</span>
+          <span style={{padding:'6px 10px', borderRadius:0, background: step===2?'#f99652':'#fff', color: step===2?'#fff':'#6b7280', border:'1.5px solid #f99652', fontSize:12, fontWeight:700}}>2. Health</span>
+          <span style={{padding:'6px 10px', borderRadius:0, background: step===3?'#f99652':'#fff', color: step===3?'#fff':'#6b7280', border:'1.5px solid #f99652', fontSize:12, fontWeight:700}}>3. Training</span>
+        </div>
+      </div>
+
+      {error && <div style={{background:'#fef3f2', border:'1px solid #fecdc9', color:'#b42318', padding:10, marginBottom:12, fontSize:12}}>{error}</div>}
+
+      <form onSubmit={submit} noValidate>
+        {step===1 && (
+          <div className="card">
+            <h3 style={{margin:'0 0 8px'}}>Account</h3>
+            <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:12}}>
+              <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Username*<input value={form.username} onChange={e=>handleChange('username',e.target.value)} placeholder="jandj_student01" style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}} />{errors.username && <small style={{color:'#b42318'}}>{errors.username}</small>}</label>
+              <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Phone*<input value={form.phone_numbers} onChange={e=>handleChange('phone_numbers',e.target.value)} placeholder="+232 76 ..." style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}} />{errors.phone_numbers && <small style={{color:'#b42318'}}>{errors.phone_numbers}</small>}</label>
+              <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Password*<input type="password" value={form.password} onChange={e=>handleChange('password',e.target.value)} placeholder="Min 8 chars" style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}} />{errors.password && <small style={{color:'#b42318'}}>{errors.password}</small>}</label>
+              <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Confirm Password*<input type="password" value={form.confirm_password} onChange={e=>handleChange('confirm_password',e.target.value)} placeholder="Repeat" style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}} />{errors.confirm_password && <small style={{color:'#b42318'}}>{errors.confirm_password}</small>}</label>
+            </div>
+            <div style={{height:1, background:'#f2f3f5', margin:'16px 0'}} />
+            <h3 style={{margin:'0 0 8px'}}>Personal — Passport photo*</h3>
+            <div style={{display:'grid', gridTemplateColumns:'140px 1fr', gap:16, padding:14, border:'1.5px dashed #f99652', borderRadius:0, background:'#fcfcfd'}}>
+              <div style={{width:130,height:130, border:'1.5px solid #f99652', borderRadius:0, overflow:'hidden', background:'#fff', display:'grid', placeItems:'center'}}>{photoPreview ? <img src={photoPreview} alt="" style={{width:'100%',height:'100%',objectFit:'cover'}}/> : <span style={{fontSize:12,color:'#9aa1b1'}}>No photo</span>}</div>
+              <div><p style={{fontSize:11,color:'#6b7280', margin:'0 0 8px'}}>Clear passport-size face photo. JPG/PNG/WEBP ≤5MB. Required.</p><label className="btn primary" style={{cursor:'pointer', borderRadius:0}}>Choose photo<input type="file" accept="image/*" onChange={handleFile} style={{display:'none'}} /></label>{errors.passport_photo && <div style={{color:'#b42318', fontSize:11, marginTop:6}}>{errors.passport_photo}</div>}</div>
+            </div>
+            <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:12, marginTop:12}}>
+              <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Surname*<input value={form.surname} onChange={e=>handleChange('surname',e.target.value)} style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}} />{errors.surname && <small style={{color:'#b42318'}}>{errors.surname}</small>}</label>
+              <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Other names*<input value={form.other_names} onChange={e=>handleChange('other_names',e.target.value)} style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}} />{errors.other_names && <small style={{color:'#b42318'}}>{errors.other_names}</small>}</label>
+              <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Gender*<select value={form.gender} onChange={e=>handleChange('gender',e.target.value)} style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}}><option value="">Select</option><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option></select>{errors.gender && <small style={{color:'#b42318'}}>{errors.gender}</small>}</label>
+              <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Date of birth*<input type="date" value={form.date_of_birth} onChange={e=>handleChange('date_of_birth',e.target.value)} style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}} />{errors.date_of_birth && <small style={{color:'#b42318'}}>{errors.date_of_birth}</small>}</label>
+              <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Nationality*<select value={form.nationality} onChange={e=>handleChange('nationality',e.target.value)} style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}}><option value="">Select</option>{countries.map(c=> <option key={c.name} value={c.name}>{c.flag} {c.name}</option>)}</select>{errors.nationality && <small style={{color:'#b42318'}}>{errors.nationality}</small>}</label>
+              <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Marital status<select value={form.marital_status} onChange={e=>handleChange('marital_status',e.target.value)} style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}}><option value="">Select</option><option>Single</option><option>Married</option><option>Separated</option><option>Divorced</option><option>Widowed</option></select></label>
+              <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Region<select value={form.birth_region} onChange={e=>handleChange('birth_region',e.target.value)} style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}}><option value="">Select</option>{filteredRegions.map(r=> <option key={r.name} value={r.name}>{r.name}</option>)}</select></label>
+              <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>City<select value={form.birth_city} onChange={e=>handleChange('birth_city',e.target.value)} style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}}><option value="">Select</option>{filteredCities.map(c=> <option key={c.name} value={c.name}>{c.name}</option>)}</select></label>
+              <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left', gridColumn:'1 / -1'}}>Address*<textarea value={form.address} onChange={e=>handleChange('address',e.target.value)} rows={2} style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}} />{errors.address && <small style={{color:'#b42318'}}>{errors.address}</small>}</label>
+              <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Occupation<input value={form.occupation} onChange={e=>handleChange('occupation',e.target.value)} style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}} /></label>
+            </div>
+            <div style={{display:'flex', justifyContent:'flex-end', marginTop:12}}><button type="button" className="btn primary" onClick={()=> validate(1) && setStep(2)} style={{borderRadius:0}}>Continue →</button></div>
+          </div>
+        )}
+        {step===2 && (
+          <div className="card">
+            <h3>Health & Character</h3>
+            {['eye_problem','mental_illness','severe_illness'].map(k=> <label key={k} style={{display:'flex', gap:8, padding:'8px 10px', border:'1.5px solid #f99652', borderRadius:0, marginBottom:6, background: form[k]?'#fff7ed':'#fff'}}><input type="checkbox" checked={form[k]} onChange={()=>handleCheck(k)} /> <span style={{fontSize:13}}>{k.replace(/_/g,' ')}</span></label>)}
+            <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left', marginTop:8}}>Temperament<input value={form.temperament} onChange={e=>handleChange('temperament',e.target.value)} style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}} /></label>
+            <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Health explanation<textarea value={form.health_explanation} onChange={e=>handleChange('health_explanation',e.target.value)} rows={2} style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}} /></label>
+            <div style={{marginTop:8}}>{['invited_to_police','arrested_by_police','detained','charged_with_offence','jailed'].map(k=> <label key={k} style={{display:'flex', gap:8, padding:'8px 10px', border:'1.5px solid #f99652', borderRadius:0, marginBottom:6, background: form[k]?'#fff7ed':'#fff'}}><input type="checkbox" checked={form[k]} onChange={()=>handleCheck(k)} /> <span style={{fontSize:13}}>{k.replace(/_/g,' ')}</span></label>)}</div>
+            <div style={{display:'flex', justifyContent:'space-between', marginTop:12}}><button type="button" className="btn" onClick={()=>setStep(1)} style={{borderRadius:0}}>Back</button><button type="button" className="btn primary" onClick={()=> validate(2) && setStep(3)} style={{borderRadius:0}}>Continue →</button></div>
+          </div>
+        )}
+        {step===3 && (
+          <div className="card">
+            <h3>Training</h3>
+            <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:12}}>
+              <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Training type*<select value={form.training_type} onChange={e=>handleChange('training_type',e.target.value)} style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}}><option value="">Select</option>{courses.map(c=> <option key={c.title} value={c.title}>{c.title}</option>)}</select>{errors.training_type && <small style={{color:'#b42318'}}>{errors.training_type}</small>}</label>
+              <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Duration*<select value={form.training_duration} onChange={e=>handleChange('training_duration',e.target.value)} style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}}><option value="">Select</option>{[...new Set(courses.map(c=>c.duration))].filter(Boolean).map(d=> <option key={d} value={d}>{d}</option>)}</select>{errors.training_duration && <small style={{color:'#b42318'}}>{errors.training_duration}</small>}</label>
+              <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Cost*<select value={form.cost} onChange={e=>handleChange('cost',e.target.value)} style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}}><option value="">Select</option>{[...new Set(courses.map(c=>c.price))].filter(Boolean).map(p=> <option key={p} value={p}>SLe {p}</option>)}</select>{errors.cost && <small style={{color:'#b42318'}}>{errors.cost}</small>}</label>
+              <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Applicant choice<input value={form.applicant_choice} onChange={e=>handleChange('applicant_choice',e.target.value)} style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}} /></label>
+            </div>
+            <label style={{display:'flex', gap:8, marginTop:8, padding:'8px 10px', border:'1.5px solid #f99652', borderRadius:0}}><input type="checkbox" checked={form.driven_before} onChange={()=>handleCheck('driven_before')} /> <span style={{fontSize:13}}>Has driven before</span></label>
+            <div style={{display:'flex', justifyContent:'space-between', marginTop:12}}><button type="button" className="btn" onClick={()=>setStep(2)} style={{borderRadius:0}}>Back</button><button type="submit" className="btn primary" disabled={submitting} style={{borderRadius:0}}>{submitting?'Submitting…':'Submit Application'}</button></div>
+            <p style={{fontSize:11, color:'#6b7280', marginTop:8}}>Course booking is linked to <a href="https://studentportal.jandjdrivingschool.org" style={{color:'#f99652'}}>studentportal.jandjdrivingschool.org</a> — after submit you’ll be redirected there.</p>
+          </div>
+        )}
+      </form>
+    </div>
+  );
+}

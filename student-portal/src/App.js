@@ -1,13 +1,15 @@
 import { Routes, Route, Navigate, NavLink } from 'react-router-dom';
-import Login from './pages/Login';
+import Register from './pages/Register';
 import Dashboard from './pages/Dashboard';
 import Courses from './pages/Courses';
 import Profile from './pages/Profile';
 import './App.css';
 
 function RequireAuth({ children }) {
-  const token = localStorage.getItem('student_token');
-  return token ? children : <Navigate to="/login" replace />;
+  // login removed for now — all portal pages are public, but keep helper for later
+  return children;
+  // const token = localStorage.getItem('student_token');
+  // return token ? children : <Navigate to="/login" replace />;
 }
 
 function Layout({ children }) {
@@ -39,10 +41,10 @@ function Layout({ children }) {
 export default function App() {
   return (
     <Routes>
-      <Route path="/login" element={<Login />} />
-      <Route path="/" element={<RequireAuth><Layout><Dashboard /></Layout></RequireAuth>} />
-      <Route path="/courses" element={<RequireAuth><Layout><Courses /></Layout></RequireAuth>} />
-      <Route path="/profile" element={<RequireAuth><Layout><Profile /></Layout></RequireAuth>} />
+      <Route path="/" element={<Layout><Register /></Layout>} />
+      <Route path="/dashboard" element={<Layout><Dashboard /></Layout>} />
+      <Route path="/courses" element={<Layout><Courses /></Layout>} />
+      <Route path="/profile" element={<Layout><Profile /></Layout>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

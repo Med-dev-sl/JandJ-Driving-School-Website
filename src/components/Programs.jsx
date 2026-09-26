@@ -65,7 +65,8 @@ export default function Programs(){
   const programs = data?.programs ?? FALLBACK.programs
 
   const handleEnroll = (programTitle) => {
-    navigate(`/register?program=${encodeURIComponent(programTitle)}`)
+    // Course registration now via Student Portal
+    window.location.href = `https://studentportal.jandjdrivingschool.org?program=${encodeURIComponent(programTitle)}`
   }
 
   return (
