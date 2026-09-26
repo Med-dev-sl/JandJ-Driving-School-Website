@@ -1319,14 +1319,34 @@ def schedules_admin(request, pk=None):
             return _add_cors(err, request)
         d = _parse(request)
         try:
-            # handle instructor/course as id or name
+            # handle instructor: can be Instructor ID, Instructor name, or User ID (from "all users" select)
             instructor = None
             if d.get('instructor'):
                 try:
                     from cms.models import Instructor
-                    instructor = Instructor.objects.filter(pk=d['instructor']).first() or Instructor.objects.filter(name=d['instructor']).first()
-                except:
-                    pass
+                    from django.contrib.auth.models import User as AuthUser
+                    val = str(d['instructor']).strip()
+                    # try Instructor by pk
+                    instructor = Instructor.objects.filter(pk=val).first()
+                    if not instructor:
+                        # try User by pk -> find/create Instructor with that user's name
+                        try:
+                            uid = int(val)
+                            u = AuthUser.objects.filter(pk=uid).first()
+                            if u:
+                                # find Instructor by user full name or username, or create
+                                full = (u.get_full_name() or u.username).strip()
+                                instructor = Instructor.objects.filter(name=full).first()
+                                if not instructor:
+                                    instructor = Instructor.objects.filter(name=u.username).first()
+                                if not instructor:
+                                    instructor = Instructor.objects.create(name=full or u.username, bio=f"Instructor account for user {u.username}", specialty="General")
+                        except ValueError:
+                            pass
+                    if not instructor:
+                        instructor = Instructor.objects.filter(name=val).first()
+                except Exception as e:
+                    import traceback; traceback.print_exc()
             course = None
             if d.get('course'):
                 try:
@@ -1395,9 +1415,27 @@ def schedules_admin(request, pk=None):
                 if 'instructor' in d:
                     try:
                         from cms.models import Instructor
-                        s.instructor = Instructor.objects.filter(pk=d['instructor']).first() or Instructor.objects.filter(name=d['instructor']).first()
-                    except:
-                        pass
+                        from django.contrib.auth.models import User as AuthUser
+                        val = str(d['instructor']).strip()
+                        inst = Instructor.objects.filter(pk=val).first()
+                        if not inst:
+                            try:
+                                uid = int(val)
+                                u = AuthUser.objects.filter(pk=uid).first()
+                                if u:
+                                    full = (u.get_full_name() or u.username).strip()
+                                    inst = Instructor.objects.filter(name=full).first() or Instructor.objects.filter(name=u.username).first()
+                                    if not inst:
+                                        inst = Instructor.objects.create(name=full or u.username, bio=f"Instructor account for {u.username}", specialty="General")
+                            except ValueError:
+                                pass
+                        if not inst:
+                            inst = Instructor.objects.filter(name=val).first()
+                        s.instructor = inst
+                    except Exception as e:
+                        import traceback; traceback.print_exc()
+                    if not d['instructor']:
+                        s.instructor = None
                 if 'course' in d:
                     try:
                         from cms.models import Course
@@ -1441,3 +1479,32 @@ def schedule_stats_api(request):
         hour_dist[s.hour] = hour_dist.get(s.hour, 0) + 1
     hour_list = [{'hour': h, 'count': c} for h,c in sorted(hour_dist.items())]
     return _add_cors(JsonResponse({'ok': True, 'total': total, 'by_status': by_status, 'by_period': by_period, 'by_day': by_day, 'week': week, 'hours': hour_list}), request)
+
+# ── Approved Students + Users for Schedule selects ──
+@csrf_exempt
+def approved_students_admin(request):
+    if request.method == 'OPTIONS':
+        return _options(request)
+    err = _require_staff(request)
+    if err:
+        return _add_cors(err, request)
+    if request.method == 'GET':
+        from config.models import StudentApplication
+        qs = StudentApplication.objects.filter(status='approved').order_by('-created_at')[:100]
+        data = [{'id': s.id, 'name': f"{s.surname}, {s.other_names}", 'surname': s.surname, 'other_names': s.other_names, 'phone': s.phone_numbers, 'training_type': s.training_type} for s in qs]
+        return _add_cors(JsonResponse({'ok': True, 'items': data}), request)
+    return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
+
+@csrf_exempt
+def users_admin(request):
+    if request.method == 'OPTIONS':
+        return _options(request)
+    err = _require_staff(request)
+    if err:
+        return _add_cors(err, request)
+    if request.method == 'GET':
+        from django.contrib.auth.models import User
+        qs = User.objects.all().order_by('username')[:100]
+        data = [{'id': u.id, 'username': u.username, 'email': u.email, 'first_name': u.first_name, 'last_name': u.last_name, 'full_name': u.get_full_name() or u.username, 'is_staff': u.is_staff, 'is_superuser': u.is_superuser} for u in qs]
+        return _add_cors(JsonResponse({'ok': True, 'items': data}), request)
+    return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)

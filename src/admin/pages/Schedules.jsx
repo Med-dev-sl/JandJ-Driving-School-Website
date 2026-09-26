@@ -18,6 +18,7 @@ export default function Schedules(){
   const [schedules, setSchedules] = useState([])
   const [courses, setCourses] = useState([])
   const [instructors, setInstructors] = useState([])
+  const [approvedStudents, setApprovedStudents] = useState([])
   const [stats, setStats] = useState(null)
   const [q, setQ] = useState('')
   const [filterStatus, setFilterStatus] = useState('all')
@@ -60,15 +61,35 @@ export default function Schedules(){
     }catch{
       setStats({total: 3, by_status:{scheduled:2, completed:1}, by_period:{morning:2, afternoon:1}})
     }
-    // load courses/instructors for selects
+    // load courses for selects
     try{
       const c = await safeGet('/api/cms/programs/', null)
       if(c?.programs) setCourses(c.programs)
     }catch{}
+    // approved students (for student select) and all users (for instructor select)
     try{
-      const ins = await safeGet('/api/cms/about/', null)
-      if(ins?.mentors?.items) setInstructors(ins.mentors.items)
-    }catch{}
+      const s = await api.get('/api/admin/cms/students/approved/')
+      if(s?.ok && s.items) {
+        // map to {id, name, phone}
+        setApprovedStudents(s.items)
+      }
+    }catch{
+      // fallback: try public approved? keep empty
+      setApprovedStudents([])
+    }
+    try{
+      const u = await api.get('/api/admin/cms/users/')
+      if(u?.ok && u.items) setInstructors(u.items)
+      else {
+        const ins = await safeGet('/api/cms/about/', null)
+        if(ins?.mentors?.items) setInstructors(ins.mentors.items)
+      }
+    }catch{
+      try{
+        const ins = await safeGet('/api/cms/about/', null)
+        if(ins?.mentors?.items) setInstructors(ins.mentors.items)
+      }catch{}
+    }
   }
   useEffect(()=>{ load() }, [])
 
@@ -241,10 +262,29 @@ export default function Schedules(){
             <div className="admin-form-grid">
               <div className="admin-field"><label>Title*</label><input required value={form.title} onChange={e=>setForm({...form, title:e.target.value})} placeholder="Driving Lesson - John Doe" /></div>
               <div className="admin-field"><label>Status</label><select value={form.status} onChange={e=>setForm({...form, status:e.target.value})}>{STATUSES.map(s=> <option key={s} value={s}>{s}</option>)}</select></div>
-              <div className="admin-field"><label>Student name</label><input value={form.student_name} onChange={e=>setForm({...form, student_name:e.target.value})} placeholder="Fatmata Sesay" /></div>
+              <div className="admin-field"><label>Student (approved only)</label>
+                {approvedStudents.length ? (
+                  <select value={form.student_name} onChange={e=>{
+                    const sel = approvedStudents.find(s=> s.name===e.target.value)
+                    setForm({...form, student_name: e.target.value, student_phone: sel?.phone || form.student_phone})
+                  }}>
+                    <option value="">Select approved student</option>
+                    {approvedStudents.map(s=> <option key={s.id} value={s.name}>{s.name} — {s.phone} • {s.training_type||''}</option>)}
+                  </select>
+                ) : (
+                  <input value={form.student_name} onChange={e=>setForm({...form, student_name:e.target.value})} placeholder="No approved students yet — type name" />
+                )}
+                <small style={{fontSize:11, color:'#6b7280'}}>{approvedStudents.length} approved • from StudentApplication (status=approved)</small>
+              </div>
               <div className="admin-field"><label>Student phone</label><input value={form.student_phone} onChange={e=>setForm({...form, student_phone:e.target.value})} placeholder="+232 76 ..." /></div>
               <div className="admin-field"><label>Course</label><select value={form.course} onChange={e=>setForm({...form, course:e.target.value})}><option value="">Select</option>{courses.map(c=> <option key={c.id} value={c.id}>{c.title}</option>)}</select></div>
-              <div className="admin-field"><label>Instructor</label><select value={form.instructor} onChange={e=>setForm({...form, instructor:e.target.value})}><option value="">Select</option>{instructors.map(m=> <option key={m.id} value={m.id}>{m.name}</option>)}</select></div>
+              <div className="admin-field"><label>Instructor (all users)</label>
+                <select value={form.instructor} onChange={e=>setForm({...form, instructor:e.target.value})}>
+                  <option value="">Select instructor (user)</option>
+                  {instructors.map(u=> <option key={u.id} value={u.id}>{u.full_name||u.username} — {u.email||'no email'} {u.is_staff?'• Staff':''}</option>)}
+                </select>
+                <small style={{fontSize:11, color:'#6b7280'}}>{instructors.length} users • admin can choose any user as instructor</small>
+              </div>
               <div className="admin-field"><label>Date*</label><input type="date" required value={form.date} onChange={e=>setForm({...form, date:e.target.value})} /></div>
               <div className="admin-field"><label>Period</label><select value={form.period} onChange={e=>setForm({...form, period:e.target.value})}>{PERIODS.map(p=> <option key={p} value={p}>{p}</option>)}</select></div>
               <div className="admin-field"><label>Start time (H:M:S)*</label><input type="time" step="1" required value={form.start_time} onChange={e=>setForm({...form, start_time:e.target.value})} /></div>
