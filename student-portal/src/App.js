@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Routes, Route, Navigate, NavLink } from 'react-router-dom';
 import Register from './pages/Register';
 import Dashboard from './pages/Dashboard';
@@ -7,23 +8,31 @@ import logo from './assets/logo.jpeg';
 import './App.css';
 
 function Layout({ children }) {
+  const [open, setOpen] = useState(false);
   const user = JSON.parse(localStorage.getItem('student_user') || 'null');
   return (
     <div className="portal">
-      <aside className="portal-sidebar">
+      <div className="portal-mobile-header">
+        <button className="menu-btn" onClick={()=> setOpen(v=>!v)} aria-label="Toggle menu"><span className="material-icons">{open ? 'close' : 'menu'}</span></button>
+        <img src={logo} alt="J&J" style={{width:32, height:32, borderRadius:6, objectFit:'cover', border:'1px solid #2a2e35'}} />
+        <strong style={{fontFamily:'Fraunces,serif'}}>J&J Student</strong>
+      </div>
+      <div className={`portal-backdrop ${open ? 'is-open' : ''}`} onClick={()=> setOpen(false)} aria-hidden="true" />
+      <aside className={`portal-sidebar ${open ? 'is-open' : ''}`}>
         <div className="portal-brand">
           <img src={logo} alt="J&J" className="portal-logo" style={{ width:42, height:42, borderRadius:8, objectFit:'cover', border:'1px solid #2a2e35' }} />
           <div><strong>J&J Student</strong><span>Portal</span></div>
         </div>
         <nav>
-          <NavLink to="/" end>Dashboard</NavLink>
-          <NavLink to="/courses">My Courses</NavLink>
-          <NavLink to="/profile">Profile</NavLink>
-          <a href="https://www.jandjdrivingschool.org" target="_blank" rel="noreferrer">Main Site</a>
+          <NavLink to="/" end onClick={()=> setOpen(false)}>Register</NavLink>
+          <NavLink to="/dashboard" onClick={()=> setOpen(false)}>Dashboard</NavLink>
+          <NavLink to="/courses" onClick={()=> setOpen(false)}>My Courses</NavLink>
+          <NavLink to="/profile" onClick={()=> setOpen(false)}>Profile</NavLink>
+          <a href="https://www.jandjdrivingschool.org" target="_blank" rel="noreferrer" onClick={()=> setOpen(false)}>Main Site</a>
         </nav>
         <div className="portal-user">
           <div className="avatar">{(user?.name||'S')[0].toUpperCase()}</div>
-          <div><strong>{user?.name || 'Student'}</strong><small>{user?.email || 'student@jandj.com'}</small></div>
+          <div style={{flex:1, minWidth:0}}><strong style={{display:'block', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis'}}>{user?.name || 'Student'}</strong><small>{user?.email || 'student@jandj.com'}</small></div>
           <button onClick={()=>{localStorage.removeItem('student_token'); localStorage.removeItem('student_user'); window.location='/';}} title="Logout"><span className="material-icons">logout</span></button>
         </div>
       </aside>
