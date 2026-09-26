@@ -10,6 +10,7 @@ const navGroups = [
     label: 'Overview',
     items: [
       { to: '/admin', label: 'Dashboard', icon: 'dashboard', end: true },
+      { to: '/admin/schedules', label: 'Schedules', icon: 'calendar_month' },
       { to: '/admin/inquiries', label: 'Inquiries', icon: 'mail' },
       { to: '/admin/students', label: 'Registrations', icon: 'how_to_reg' },
     ],

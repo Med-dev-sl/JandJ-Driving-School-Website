@@ -1265,3 +1265,179 @@ def translations_admin(request, pk=None):
         if request.method == 'GET':
             return _add_cors(JsonResponse({'ok': True, 'item': {'id': t.id, 'language': t.language.code, 'namespace': t.namespace, 'key': t.key, 'value': t.value, 'is_auto': t.is_auto}}), request)
     return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
+# ── Schedules ──
+@csrf_exempt
+def schedules_admin(request, pk=None):
+    if request.method == 'OPTIONS':
+        return _options(request)
+    if request.method == 'GET' and pk is None:
+        # list with filters
+        err = _require_staff(request) if 'admin' in request.path else None
+        # allow public read for dashboard? require staff for admin list
+        if request.GET.get('admin') == '1':
+            err = _require_staff(request)
+            if err:
+                return _add_cors(err, request)
+        qs = Schedule.objects.all().order_by('date','start_time')
+        # filters
+        status = request.GET.get('status')
+        period = request.GET.get('period')
+        day = request.GET.get('day')
+        date_from = request.GET.get('from')
+        date_to = request.GET.get('to')
+        if status and status != 'all':
+            qs = qs.filter(status=status)
+        if period and period != 'all':
+            qs = qs.filter(period=period)
+        if day and day != 'all':
+            try:
+                qs = qs.filter(day_of_week=int(day))
+            except:
+                pass
+        if date_from:
+            qs = qs.filter(date__gte=date_from)
+        if date_to:
+            qs = qs.filter(date__lte=date_to)
+        data = [{
+            'id': s.id, 'title': s.title, 'description': s.description,
+            'instructor': s.instructor_id, 'instructor_name': s.instructor.name if s.instructor else '',
+            'course': s.course_id, 'course_title': s.course.title if s.course else '',
+            'student_name': s.student_name, 'student_phone': s.student_phone, 'student_application': s.student_application_id,
+            'date': s.date.isoformat(), 'start_time': s.start_time.strftime('%H:%M:%S'), 'end_time': s.end_time.strftime('%H:%M:%S'),
+            'duration_minutes': s.duration_minutes, 'hour': s.hour, 'minute': s.minute, 'second': s.second,
+            'day_of_week': s.day_of_week, 'day_label': s.get_day_of_week_display() if s.day_of_week is not None else '',
+            'days': s.days, 'period': s.period, 'period_label': s.get_period_display(),
+            'is_recurring': s.is_recurring, 'recurrence_rule': s.recurrence_rule,
+            'status': s.status, 'status_label': s.get_status_display(),
+            'location': s.location, 'vehicle': s.vehicle, 'color': s.color,
+            'created_at': s.created_at.isoformat() if s.created_at else None
+        } for s in qs[:200]]
+        return _add_cors(JsonResponse({'ok': True, 'items': data, 'count': qs.count()}), request)
+    if request.method == 'POST' and pk is None:
+        err = _require_staff(request)
+        if err:
+            return _add_cors(err, request)
+        d = _parse(request)
+        try:
+            # handle instructor/course as id or name
+            instructor = None
+            if d.get('instructor'):
+                try:
+                    from cms.models import Instructor
+                    instructor = Instructor.objects.filter(pk=d['instructor']).first() or Instructor.objects.filter(name=d['instructor']).first()
+                except:
+                    pass
+            course = None
+            if d.get('course'):
+                try:
+                    from cms.models import Course
+                    course = Course.objects.filter(pk=d['course']).first() or Course.objects.filter(title=d['course']).first()
+                except:
+                    pass
+            # parse date/time
+            from datetime import datetime
+            date_val = d.get('date')
+            start_val = d.get('start_time') or f"{d.get('hour',9):02d}:{d.get('minute',0):02d}:{d.get('second',0):02d}"
+            end_val = d.get('end_time') or "10:00:00"
+            s = Schedule(
+                title=d.get('title',''),
+                description=d.get('description',''),
+                instructor=instructor,
+                course=course,
+                student_name=d.get('student_name',''),
+                student_phone=d.get('student_phone',''),
+                date=date_val,
+                start_time=start_val,
+                end_time=end_val,
+                days=d.get('days',''),
+                period=d.get('period','morning'),
+                is_recurring=_bool(d.get('is_recurring'), False),
+                recurrence_rule=d.get('recurrence_rule',''),
+                status=d.get('status','scheduled'),
+                location=d.get('location',''),
+                vehicle=d.get('vehicle',''),
+                color=d.get('color') or '#f99652',
+            )
+            # handle student_application
+            if d.get('student_application'):
+                try:
+                    from config.models import StudentApplication
+                    s.student_application = StudentApplication.objects.filter(pk=d['student_application']).first()
+                except:
+                    pass
+            s.save()
+            return _add_cors(JsonResponse({'ok': True, 'id': s.id}), request)
+        except Exception as e:
+            import traceback; traceback.print_exc()
+            return _add_cors(JsonResponse({'ok': False, 'error': str(e)}, status=400), request)
+    if pk is not None:
+        err = _require_staff(request)
+        if err:
+            return _add_cors(err, request)
+        try:
+            s = Schedule.objects.get(pk=pk)
+        except Schedule.DoesNotExist:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
+        if request.method in ('POST','PUT','PATCH'):
+            d = _parse(request)
+            try:
+                for f in ['title','description','student_name','student_phone','days','period','recurrence_rule','status','location','vehicle','color']:
+                    if f in d:
+                        setattr(s, f, d[f])
+                if 'is_recurring' in d:
+                    s.is_recurring = _bool(d['is_recurring'], s.is_recurring)
+                if 'date' in d and d['date']:
+                    s.date = d['date']
+                if 'start_time' in d and d['start_time']:
+                    s.start_time = d['start_time']
+                if 'end_time' in d and d['end_time']:
+                    s.end_time = d['end_time']
+                if 'instructor' in d:
+                    try:
+                        from cms.models import Instructor
+                        s.instructor = Instructor.objects.filter(pk=d['instructor']).first() or Instructor.objects.filter(name=d['instructor']).first()
+                    except:
+                        pass
+                if 'course' in d:
+                    try:
+                        from cms.models import Course
+                        s.course = Course.objects.filter(pk=d['course']).first() or Course.objects.filter(title=d['course']).first()
+                    except:
+                        pass
+                s.save()
+                return _add_cors(JsonResponse({'ok': True}), request)
+            except Exception as e:
+                import traceback; traceback.print_exc()
+                return _add_cors(JsonResponse({'ok': False, 'error': str(e)}, status=400), request)
+        if request.method == 'DELETE':
+            s.delete()
+            return _add_cors(JsonResponse({'ok': True}), request)
+        if request.method == 'GET':
+            return _add_cors(JsonResponse({'ok': True, 'item': {'id': s.id, 'title': s.title}}), request)
+    return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
+
+@csrf_exempt
+def schedule_stats_api(request):
+    if request.method == 'OPTIONS':
+        return _options(request)
+    # public stats, no auth required for dashboard
+    from django.db.models import Count
+    from datetime import date, timedelta
+    qs = Schedule.objects.all()
+    total = qs.count()
+    by_status = dict(qs.values('status').annotate(c=Count('id')).values_list('status','c'))
+    by_period = dict(qs.values('period').annotate(c=Count('id')).values_list('period','c'))
+    by_day = dict(qs.values('day_of_week').annotate(c=Count('id')).values_list('day_of_week','c'))
+    # last 7 days
+    today = date.today()
+    week = []
+    for i in range(6, -1, -1):
+        d = today - timedelta(days=i)
+        c = qs.filter(date=d).count()
+        week.append({'date': d.isoformat(), 'label': d.strftime('%a'), 'count': c})
+    # hour distribution
+    hour_dist = {}
+    for s in qs:
+        hour_dist[s.hour] = hour_dist.get(s.hour, 0) + 1
+    hour_list = [{'hour': h, 'count': c} for h,c in sorted(hour_dist.items())]
+    return _add_cors(JsonResponse({'ok': True, 'total': total, 'by_status': by_status, 'by_period': by_period, 'by_day': by_day, 'week': week, 'hours': hour_list}), request)

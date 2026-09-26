@@ -4,7 +4,7 @@ from django.utils import timezone
 from .models import (HomeBanner, HomeMission, TestimonialSection, Testimonial, AboutPage, AboutPillar, AboutMentor,
                      Course, ContactInfo, ContactPage, ContactCard, Faq, ContactInquiry,
                      Instructor, InstructorGallery, Statistic, ProgramHero, WhyChooseReason,
-                     SiteFooter, FooterLink, FooterSocial, GalleryHero, GalleryItem, Language, Translation)
+                     SiteFooter, FooterLink, FooterSocial, GalleryHero, GalleryItem, Language, Translation, Schedule)
 
 class InstructorGalleryInline(admin.TabularInline):
     model = InstructorGallery
@@ -435,3 +435,33 @@ class TranslationAdmin(admin.ModelAdmin):
     @admin.display(description='Value')
     def value_preview(self, obj):
         return (obj.value[:60] + '...') if len(obj.value) > 60 else obj.value
+
+
+@admin.register(Schedule)
+class ScheduleAdmin(admin.ModelAdmin):
+    list_display = ('title', 'student_name', 'instructor', 'course', 'date', 'time_range', 'period', 'status', 'day_label')
+    list_filter = ('status', 'period', 'is_recurring', 'date')
+    search_fields = ('title', 'student_name', 'student_phone', 'description')
+    list_editable = ('status',)
+    date_hierarchy = 'date'
+    ordering = ('date', 'start_time')
+    fieldsets = (
+        ('Booking', {'fields': ('title', 'description', 'course', 'instructor', 'student_name', 'student_phone', 'student_application', 'location', 'vehicle')}),
+        ('Schedule — Date & Precise Time', {'fields': ('date', 'start_time', 'end_time', 'duration_minutes', 'hour', 'minute', 'second', 'day_of_week', 'days', 'period', 'is_recurring', 'recurrence_rule')}),
+        ('Status & Style', {'fields': ('status', 'color')}),
+    )
+    readonly_fields = ('hour', 'minute', 'second', 'day_of_week', 'duration_minutes')
+
+    @admin.display(description='Time')
+    def time_range(self, obj):
+        return f"{obj.start_time.strftime('%H:%M:%S')} → {obj.end_time.strftime('%H:%M:%S')}"
+
+    @admin.display(description='Status')
+    def status_badge(self, obj):
+        colors = {'scheduled':'#f99652','in_progress':'#7c3aed','completed':'#0f5132','cancelled':'#b42318','no_show':'#6b7280','rescheduled':'#964905'}
+        c = colors.get(obj.status, '#6b7280')
+        return format_html('<span style="background:{};color:#fff;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;">{}</span>', c, obj.get_status_display())
+
+    @admin.display(description='Day')
+    def day_label(self, obj):
+        return obj.get_day_of_week_display() if obj.day_of_week is not None else '—'

@@ -57,6 +57,7 @@ export default function Dashboard() {
   const { setOpen } = useOutletContext()
   const [liveCourses, setLiveCourses] = useState([])
   const [statsApi, setStatsApi] = useState(null)
+  const [scheduleStats, setScheduleStats] = useState(null)
 
   // realistic synthetic history (anchored to 2026-09-17)
   const weekLabels = useMemo(()=> last7Labels(), [])
@@ -98,15 +99,17 @@ export default function Dashboard() {
   useEffect(()=>{
     let alive=true
     async function load(){
-      const [coursesData, statData] = await Promise.all([
+      const [coursesData, statData, schedData] = await Promise.all([
         safeGet('/api/cms/programs/', null),
         safeGet('/api/cms/statistics/', null),
+        safeGet('/api/admin/cms/schedules/stats/', null),
       ])
       if(!alive) return
       if(coursesData?.programs){
         setLiveCourses(coursesData.programs.slice(0,6))
       }
       if(statData) setStatsApi(statData)
+      if(schedData?.ok) setScheduleStats(schedData)
       // realistic recent inquiries — Sierra Leonean names, varied channels, times
       setRecentInquiries([
         { id:1, name:'Fatmata Sesay', email:'fatmata.sesay@gmail.com', phone:'+232 76 321 408', program:'Comprehensive Mastery', channel:'Form', time:'12 min ago', status:'NEW' },
@@ -162,7 +165,31 @@ export default function Dashboard() {
           <StatCard delay={0.06} label="Registrations MTD" value={registrationsMTD} icon="how_to_reg" color="#0f5132" trend={{ dir:'up', value: regTrend }} hint={`vs ${lastMonth} Aug`} spark={<BarSimple data={trendData.map(d=>({ name:d.name, value:d.registrations }))} color="#0f5132" />} />
           <StatCard delay={0.12} label="Active programs" value={liveCourses.length || 6} icon="menu_book" color="#7c3aed" trend={{ dir:'up', value: liveCourses.length ? `${liveCourses.length} live` : '6 live' }} hint="from CMS" />
           <StatCard delay={0.18} label="Revenue MTD (est.)" value={fmtSLe(revenueMTD)} icon="payments" color="#964905" trend={{ dir:'up', value:`+${Math.round((revenueMTD-revenueLastMTD)/revenueLastMTD*100)}%` }} hint={`vs ${fmtSLe(revenueLastMTD)}`} />
+          <StatCard delay={0.24} label="Schedules" value={scheduleStats?.total||0} icon="calendar_month" color="#0f1115" trend={{ dir:'up', value:`${scheduleStats?.by_status?.scheduled||0} scheduled` }} hint={`${scheduleStats?.by_status?.completed||0} completed`} spark={<BarSimple data={(scheduleStats?.week||[]).map(w=>({name:w.label, value:w.count}))} color="#0f1115" />} />
         </motion.div>
+        {scheduleStats && (
+          <motion.div initial={{opacity:0,y:10}} animate={{opacity:1,y:0}} transition={{delay:0.28}} style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:16, marginBottom:16}}>
+            <div className="admin-card admin-card--glass">
+              <div className="admin-card-header"><div><h2>Schedules today</h2><p>{new Date().toLocaleDateString('en-GB',{weekday:'long'})} • Hour:Minute:Second precision</p></div><Link to="/admin/schedules" className="admin-btn">Manage</Link></div>
+              <div className="admin-card-body" style={{display:'flex', gap:12, flexWrap:'wrap'}}>
+                <span className="admin-badge warning">{scheduleStats.by_status?.scheduled||0} scheduled</span>
+                <span className="admin-badge success">{scheduleStats.by_status?.completed||0} completed</span>
+                <span className="admin-badge neutral">{scheduleStats.by_status?.in_progress||0} in progress</span>
+                <span className="admin-badge danger">{scheduleStats.by_status?.cancelled||0} cancelled</span>
+                <span style={{marginLeft:'auto', fontSize:11, color:'#9aa1b1'}}>Periods: {Object.entries(scheduleStats.by_period||{}).map(([k,v])=> `${k}:${v}`).join(' • ')||'—'}</span>
+              </div>
+            </div>
+            <div className="admin-card admin-card--glass">
+              <div className="admin-card-header"><div><h2>Quick schedule</h2><p>Days • Periods • H:M:S</p></div><Link to="/admin/schedules" className="admin-primary-btn" style={{padding:'8px 12px', fontSize:12}}><span className="material-icons" style={{fontSize:16}}>add</span> New</Link></div>
+              <div className="admin-card-body" style={{display:'grid', gap:8}}>
+                <div style={{display:'flex', gap:6, flexWrap:'wrap'}}>
+                  {['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map((d,i)=> <span key={d} className="admin-badge neutral" style={{background: (scheduleStats.by_day?.[i] ? '#fff2e8' : '#f2f3f5'), borderColor: scheduleStats.by_day?.[i] ? '#ffd7b8' : '#e6e8ec', color: scheduleStats.by_day?.[i] ? '#964905' : '#475467'}}>{d}: {scheduleStats.by_day?.[i]||0}</span>)}
+                </div>
+                <div style={{fontSize:11, color:'#6b7280'}}>Hours: {(scheduleStats.hours||[]).slice(0,5).map(h=> `${h.hour}:00(${h.count})`).join(' • ')||'—'}</div>
+              </div>
+            </div>
+          </motion.div>
+        )}
 
         <div style={{ display:'grid', gridTemplateColumns:'1.7fr .9fr', gap:16, marginBottom:16 }}>
           <CardMotion delay={0.08} className="admin-card admin-card--glass">

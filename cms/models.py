@@ -561,3 +561,99 @@ class Translation(models.Model):
 
     def __str__(self):
         return f"[{self.language.code}] {self.namespace}.{self.key}"
+
+
+# ── Schedule Management ────────────────────────────────────────────────
+class Schedule(models.Model):
+    PERIOD_CHOICES = [
+        ('morning', 'Morning (06:00-12:00)'),
+        ('afternoon', 'Afternoon (12:00-18:00)'),
+        ('evening', 'Evening (18:00-22:00)'),
+        ('full_day', 'Full Day'),
+        ('custom', 'Custom'),
+    ]
+    STATUS_CHOICES = [
+        ('scheduled', 'Scheduled'),
+        ('in_progress', 'In Progress'),
+        ('completed', 'Completed'),
+        ('cancelled', 'Cancelled'),
+        ('no_show', 'No Show'),
+        ('rescheduled', 'Rescheduled'),
+    ]
+    DAY_CHOICES = [
+        (0, 'Monday'),
+        (1, 'Tuesday'),
+        (2, 'Wednesday'),
+        (3, 'Thursday'),
+        (4, 'Friday'),
+        (5, 'Saturday'),
+        (6, 'Sunday'),
+    ]
+
+    title = models.CharField(max_length=200, help_text="e.g. Driving Lesson - John Doe")
+    description = models.TextField(blank=True)
+    instructor = models.ForeignKey('cms.Instructor', on_delete=models.SET_NULL, null=True, blank=True, related_name='schedules')
+    course = models.ForeignKey('cms.Course', on_delete=models.SET_NULL, null=True, blank=True, related_name='schedules')
+    student_name = models.CharField(max_length=200, blank=True, help_text="Student full name")
+    student_phone = models.CharField(max_length=50, blank=True)
+    student_application = models.ForeignKey('config.StudentApplication', on_delete=models.SET_NULL, null=True, blank=True, related_name='schedules')
+
+    # Core scheduling — date + precise time (hour/minute/second)
+    date = models.DateField(help_text="Scheduled date")
+    start_time = models.TimeField(help_text="Start time (hour:minute:second)")
+    end_time = models.TimeField(help_text="End time")
+    duration_minutes = models.PositiveIntegerField(default=60, help_text="Duration in minutes")
+    # Granular time fields for filtering/analytics (mirrors start_time)
+    hour = models.PositiveSmallIntegerField(default=9, help_text="Hour 0-23")
+    minute = models.PositiveSmallIntegerField(default=0, help_text="Minute 0-59")
+    second = models.PositiveSmallIntegerField(default=0, help_text="Second 0-59")
+    # Day/period for recurring & grouping
+    day_of_week = models.PositiveSmallIntegerField(choices=DAY_CHOICES, null=True, blank=True, help_text="Auto-filled from date")
+    days = models.CharField(max_length=100, blank=True, help_text="Recurring days, e.g. Mon,Wed,Fri or 0,2,4")
+    period = models.CharField(max_length=20, choices=PERIOD_CHOICES, default='morning')
+    is_recurring = models.BooleanField(default=False)
+    recurrence_rule = models.CharField(max_length=100, blank=True, help_text="e.g. weekly, daily, custom cron")
+
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='scheduled')
+    location = models.CharField(max_length=200, blank=True, help_text="Pickup location or campus")
+    vehicle = models.CharField(max_length=100, blank=True, help_text="Vehicle / plate")
+
+    # For Gantt / timeline
+    color = models.CharField(max_length=20, default="#f99652", help_text="Hex color for calendar")
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['date', 'start_time']
+        verbose_name = "Schedule"
+        verbose_name_plural = "Schedules — Lessons & Bookings"
+
+    def save(self, *args, **kwargs):
+        # Auto-fill day_of_week/hour/minute/second from date/start_time
+        if self.date and self.start_time:
+            self.day_of_week = self.date.weekday()
+            self.hour = self.start_time.hour
+            self.minute = self.start_time.minute
+            self.second = self.start_time.second
+            # auto period from hour
+            if 6 <= self.hour < 12:
+                self.period = 'morning'
+            elif 12 <= self.hour < 18:
+                self.period = 'afternoon'
+            elif 18 <= self.hour < 22:
+                self.period = 'evening'
+            # duration
+            try:
+                from datetime import datetime
+                s = datetime.combine(self.date, self.start_time)
+                e = datetime.combine(self.date, self.end_time)
+                delta = (e - s).total_seconds() / 60
+                if delta > 0:
+                    self.duration_minutes = int(delta)
+            except Exception:
+                pass
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.title} — {self.date} {self.start_time} ({self.get_status_display()})"

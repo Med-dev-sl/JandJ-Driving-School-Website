@@ -34,6 +34,7 @@ import FooterEditor from './admin/pages/FooterEditor'
 import Languages from './admin/pages/Languages'
 import Users from './admin/pages/Users'
 import StatisticsPage from './admin/pages/Statistics'
+import Schedules from './admin/pages/Schedules'
 
 function MainLayout() {
   return (
@@ -66,6 +67,7 @@ function App() {
           <Route path="/admin/login" element={<AdminLogin />} />
           <Route path="/admin" element={<AdminLayout />}>
             <Route index element={<Dashboard />} />
+            <Route path="schedules" element={<Schedules />} />
             <Route path="courses" element={<Courses />} />
             <Route path="banners" element={<Banners />} />
             <Route path="inquiries" element={<Inquiries />} />

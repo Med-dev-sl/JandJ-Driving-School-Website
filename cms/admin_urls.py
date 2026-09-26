@@ -50,4 +50,8 @@ urlpatterns = [
     path('languages/<str:pk>/', admin_api.languages_admin, name='admin-languages-detail'),
     path('translations/', admin_api.translations_admin, name='admin-translations-list'),
     path('translations/<int:pk>/', admin_api.translations_admin, name='admin-translations-detail'),
+    # Schedules
+    path('schedules/stats/', admin_api.schedule_stats_api, name='admin-schedules-stats'),
+    path('schedules/', admin_api.schedules_admin, name='admin-schedules-list'),
+    path('schedules/<int:pk>/', admin_api.schedules_admin, name='admin-schedules-detail'),
 ]
