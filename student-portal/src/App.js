@@ -3,6 +3,7 @@ import Register from './pages/Register';
 import Dashboard from './pages/Dashboard';
 import Courses from './pages/Courses';
 import Profile from './pages/Profile';
+import logo from './assets/logo.jpeg';
 import './App.css';
 
 function Layout({ children }) {
@@ -11,7 +12,7 @@ function Layout({ children }) {
     <div className="portal">
       <aside className="portal-sidebar">
         <div className="portal-brand">
-          <div className="portal-logo">J&J</div>
+          <img src={logo} alt="J&J" className="portal-logo" style={{ width:42, height:42, borderRadius:8, objectFit:'cover', border:'1px solid #2a2e35' }} />
           <div><strong>J&J Student</strong><span>Portal</span></div>
         </div>
         <nav>
