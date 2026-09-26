@@ -347,6 +347,17 @@ def inquiry_api(request):
         message=(payload.get('message') or '').strip(),
         has_learner_permit=bool(payload.get('has_learner_permit')),
     )
+    # — Email alerts (branded, logo icon) —
+    try:
+        from config.email_utils import send_branded_mail, get_admin_emails
+        # Admin alert
+        admin_body = f"<p><strong>New inquiry from {inquiry.name}</strong> — {inquiry.email} • {inquiry.phone}</p><p>Program: {inquiry.program or '—'} • Via: {inquiry.get_contact_method_display()} • Permit: {'Yes' if inquiry.has_learner_permit else 'No'}</p><p>Message:</p><p style='background:#f9fafb; border:1px solid #e6e8ec; border-radius:0; padding:12px;'>{inquiry.message or '—'}</p><p style='font-size:11px; color:#6b7280;'>View in admin: <a href='/django-admin/cms/contactinquiry/{inquiry.id}/change/'>/django-admin/cms/contactinquiry/{inquiry.id}/</a> • React: /admin/inquiries</p>"
+        send_branded_mail(subject=f"[J&J] New inquiry — {inquiry.name} • {inquiry.program or 'General'}", heading=f"New inquiry from {inquiry.name}", body_html=admin_body, to_emails=get_admin_emails(), title="New Inquiry", cta_text="Open Inquiries", cta_url="/admin/inquiries")
+        # User confirmation
+        user_body = f"<p>Hi {inquiry.name},</p><p>We received your inquiry for <strong>{inquiry.program or 'our programs'}</strong> and will reply within hours via {inquiry.get_contact_method_display().lower()}.</p><p>Our team: 1-800-DRIVE-JJ • info@jandjdriving.org</p>"
+        send_branded_mail(subject="We received your inquiry — J & J Driving School", heading="Thanks for reaching out!", body_html=user_body, to_emails=inquiry.email, title="Received", cta_text="Explore Programs", cta_url="/programs")
+    except Exception:
+        import traceback; traceback.print_exc()
     resp = JsonResponse({'success': True, 'id': inquiry.id, 'name': inquiry.name})
     return _add_cors(resp, request)
 
@@ -601,6 +612,15 @@ def public_registration_api(request):
         app.status = 'submitted'
         app.submitted_at = timezone.now()
         app.save()
+        # — Email alert to admins (branded) + attempt SMS/email to student if available —
+        try:
+            from config.email_utils import send_branded_mail, get_admin_emails
+            admin_body = f"<p><strong>New registration {app.application_number}</strong> — {app.surname}, {app.other_names} • {app.phone_numbers}</p><p>Training: {app.training_type} • {app.training_duration} • SLe {app.cost or '—'}</p><p>DOB: {app.date_of_birth} • Gender: {app.gender} • Nationality: {app.nationality} • {app.birth_region or ''} {app.birth_city or ''}</p><p>View: <a href='/django-admin/config/studentapplication/{app.pk}/change/'>/django-admin/config/studentapplication/{app.pk}/</a> • React: /admin/students</p>"
+            send_branded_mail(subject=f"[J&J] New registration — {app.application_number} • {app.surname}", heading=f"New student: {app.surname}, {app.other_names}", body_html=admin_body, to_emails=get_admin_emails(), title="New Registration", cta_text="Open Students", cta_url="/admin/students")
+            # If phone looks like email (some forms collect email in phone field), try to send confirmation — otherwise skip
+            # For now, admin alert is primary; student SMS can be added via eSMS Africa if phone is mobile
+        except Exception:
+            import traceback; traceback.print_exc()
         resp = JsonResponse({'ok': True, 'id': app.pk, 'application_number': app.application_number, 'applicant': f"{app.surname}, {app.other_names}"})
         return _add_cors(resp, request)
     # Build errors dict matching admin AJAX shape
