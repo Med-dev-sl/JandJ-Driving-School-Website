@@ -1,0 +1,18 @@
+.portal{display:flex; min-height:100vh}
+.portal-sidebar{width:260px; background:#0f1115; color:#e6e8ec; display:flex; flex-direction:column; border-right:1px solid #1f2328}
+.portal-brand{display:flex; gap:12px; align-items:center; padding:18px; border-bottom:1px solid #1f2328}
+.portal-logo{width:42px; height:42px; background:#f99652; border-radius:8px; display:grid; place-items:center; font-weight:800; color:#fff}
+.portal-brand span{font-size:11px; color:#9aa1b1; display:block}
+.portal-sidebar nav{flex:1; padding:12px; display:grid; gap:6px; align-content:start}
+.portal-sidebar nav a{padding:10px 12px; border-radius:8px; color:#cbd0d8; text-decoration:none; font-weight:600; font-size:14px}
+.portal-sidebar nav a.active,.portal-sidebar nav a:hover{background:#1a1d22; color:#fff}
+.portal-user{display:flex; gap:10px; align-items:center; padding:12px; background:#1a1d22; margin:10px; border-radius:12px; border:1px solid #23272f}
+.portal-user .avatar{width:32px; height:32px; border-radius:50%; background:#f99652; display:grid; place-items:center; font-weight:800; color:#fff}
+.portal-user small{font-size:11px; color:#9aa1b1; display:block}
+.portal-main{flex:1; padding:24px; background: radial-gradient(800px 400px at 20% 0%, rgba(249,150,82,0.08), transparent 60%), #f8f9fb}
+.card{background:#fff; border:1.5px solid #f99652; border-radius:0; padding:16px; margin-bottom:16px}
+.card h2{margin:0 0 8px; font-family:Fraunces,serif}
+.btn{padding:10px 14px; border:1.5px solid #e6e8ec; background:#fff; font-weight:700; cursor:pointer; border-radius:0}
+.btn.primary{background:#f99652; color:#fff; border-color:#f99652}
+.grid2{display:grid; grid-template-columns:1fr 1fr; gap:16px}
+@media(max-width:860px){.portal-sidebar{display:none}.grid2{grid-template-columns:1fr}}
