@@ -5,13 +5,6 @@ import Courses from './pages/Courses';
 import Profile from './pages/Profile';
 import './App.css';
 
-function RequireAuth({ children }) {
-  // login removed for now — all portal pages are public, but keep helper for later
-  return children;
-  // const token = localStorage.getItem('student_token');
-  // return token ? children : <Navigate to="/login" replace />;
-}
-
 function Layout({ children }) {
   const user = JSON.parse(localStorage.getItem('student_user') || 'null');
   return (
@@ -30,7 +23,7 @@ function Layout({ children }) {
         <div className="portal-user">
           <div className="avatar">{(user?.name||'S')[0].toUpperCase()}</div>
           <div><strong>{user?.name || 'Student'}</strong><small>{user?.email || 'student@jandj.com'}</small></div>
-          <button onClick={()=>{localStorage.removeItem('student_token'); window.location='/login'}} title="Logout"><span className="material-icons">logout</span></button>
+          <button onClick={()=>{localStorage.removeItem('student_token'); localStorage.removeItem('student_user'); window.location='/';}} title="Logout"><span className="material-icons">logout</span></button>
         </div>
       </aside>
       <main className="portal-main">{children}</main>
