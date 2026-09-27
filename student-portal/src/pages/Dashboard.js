@@ -1,7 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { motion, animate } from 'framer-motion';
+import { ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 
 const API = process.env.REACT_APP_API_URL || 'http://127.0.0.1:8000';
+const ORANGE = '#f99652';
+const CHART_COLORS = ['#f99652', '#0f5132', '#7c3aed', '#964905', '#06b6d4', '#9aa1b1'];
 
 const APP_STATUS = {
   approved: { bg: '#e8f5ee', fg: '#0f5132', border: '#c6e9d6', label: 'Approved' },
@@ -10,86 +14,225 @@ const APP_STATUS = {
   rejected: { bg: '#fef3f2', fg: '#b42318', border: '#fecdc9', label: 'Rejected' },
 };
 
-export default function Dashboard(){
-  const [courses,setCourses]=useState([]);
-  const [lessons,setLessons]=useState([]);
-  const [lessonsLoading,setLessonsLoading]=useState(true);
-  const user=JSON.parse(localStorage.getItem('student_user')||'null');
-  const application=user?.application||null;
-  const appStyle=APP_STATUS[application?.status] || APP_STATUS.submitted;
+function CountUp({ value, suffix = '' }) {
+  const [display, setDisplay] = useState(0);
+  useEffect(() => {
+    const controls = animate(0, Number(value) || 0, {
+      duration: 0.9, ease: [0.2, 0.8, 0.2, 1],
+      onUpdate: (v) => setDisplay(Math.round(v)),
+    });
+    return () => controls.stop();
+  }, [value]);
+  return <span>{display.toLocaleString()}{suffix}</span>;
+}
 
-  useEffect(()=>{
-    // Public catalog — the only cross-origin read a student needs besides their own lessons
-    fetch(`${API}/api/cms/programs/`).then(r=>r.json()).then(d=> setCourses(d.programs||[])).catch(()=>{});
-    const token=localStorage.getItem('student_token');
-    fetch(`${API}/api/cms/portal/schedules/`,{headers: token?{Authorization:`Bearer ${token}`}:{}})
-      .then(async r=>{
-        const d=await r.json().catch(()=> ({}));
-        if(!r.ok||!d.ok) throw new Error();
+function StatCard({ icon, label, value, hint, accent, delay, children }) {
+  return (
+    <motion.div
+      className="stat-card"
+      initial={{ opacity: 0, y: 14, scale: 0.98 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ duration: 0.45, delay, ease: [0.2, 0.8, 0.2, 1] }}
+      whileHover={{ y: -4 }}
+    >
+      <div className="stat-top">
+        <span className="stat-label">{label}</span>
+        <span className="stat-icon" style={{ background: accent }}>
+          <span className="material-icons" style={{ fontSize: 18 }}>{icon}</span>
+        </span>
+      </div>
+      <div className="stat-value"><CountUp value={value} /></div>
+      <div className="stat-hint">{hint}</div>
+      {children}
+    </motion.div>
+  );
+}
+
+function dayKey(d) { return d.toISOString().slice(0, 10); }
+
+export default function Dashboard(){
+  const [courses, setCourses] = useState([]);
+  const [lessons, setLessons] = useState([]);
+  const [lessonsLoading, setLessonsLoading] = useState(true);
+  const user = JSON.parse(localStorage.getItem('student_user') || 'null');
+  const application = user?.application || null;
+  const appStyle = APP_STATUS[application?.status] || APP_STATUS.submitted;
+
+  useEffect(() => {
+    fetch(`${API}/api/cms/programs/`).then(r => r.json()).then(d => setCourses(d.programs || [])).catch(() => {});
+    const token = localStorage.getItem('student_token');
+    fetch(`${API}/api/cms/portal/schedules/`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+      .then(async (r) => {
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok || !d.ok) throw new Error();
         return d;
       })
-      .then(d=> setLessons((d.items||[]).filter(s=> s.is_upcoming).slice(0,3)))
-      .catch(()=> setLessons([]))
-      .finally(()=> setLessonsLoading(false));
-  },[]);
+      .then((d) => setLessons(d.items || []))
+      .catch(() => setLessons([]))
+      .finally(() => setLessonsLoading(false));
+  }, []);
+
+  const total = lessons.length;
+  const upcoming = useMemo(() => lessons.filter(s => s.is_upcoming), [lessons]);
+  const completed = useMemo(() => lessons.filter(s => s.status === 'completed').length, [lessons]);
+  const progress = total ? Math.round((completed / total) * 100) : 0;
+  const nextLesson = upcoming.slice().sort((a, b) => (a.date + a.start_time).localeCompare(b.date + b.start_time))[0];
+
+  const statusData = useMemo(() => {
+    const m = {};
+    lessons.forEach(s => { m[s.status_label || s.status] = (m[s.status_label || s.status] || 0) + 1; });
+    return Object.entries(m).map(([name, value]) => ({ name, value }));
+  }, [lessons]);
+
+  const weekData = useMemo(() => {
+    const days = [];
+    const today = new Date();
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(today);
+      d.setDate(today.getDate() + i);
+      const key = dayKey(d);
+      days.push({
+        name: d.toLocaleDateString('en-GB', { weekday: 'short' }),
+        date: key,
+        value: lessons.filter(s => s.date === key).length,
+      });
+    }
+    return days;
+  }, [lessons]);
 
   return (
-    <div>
-      <h1 style={{fontFamily:'Fraunces,serif', margin:'0 0 6px'}}>Welcome, {user?.name || 'Student'}!</h1>
-      <p style={{color:'#6b7280', margin:'0 0 16px'}}>Your application, lessons and programs — in one place.</p>
-
-      {/* 1 — The student's own application status (from login, no extra request) */}
-      <div className="card">
-        <h2>My Application</h2>
-        {application ? (
-          <div style={{display:'flex', gap:12, alignItems:'center', flexWrap:'wrap'}}>
-            <div style={{flex:1, minWidth:200}}>
-              <div style={{fontWeight:800, fontSize:14}}>{application.training_type || 'Driving program'}</div>
-              <div style={{fontSize:12, color:'#6b7280'}}>Reference: <code>{application.application_number}</code></div>
+    <div className="dash">
+      {/* ── Hero ── */}
+      <motion.div
+        className="dash-hero"
+        initial={{ opacity: 0, y: -10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5, ease: [0.2, 0.8, 0.2, 1] }}
+      >
+        <span className="dash-orb dash-orb-a" aria-hidden="true" />
+        <span className="dash-orb dash-orb-b" aria-hidden="true" />
+        <div className="dash-hero-avatar">
+          {user?.photo
+            ? <img src={user.photo} alt="" />
+            : (user?.name || 'S')[0].toUpperCase()}
+        </div>
+        <div className="dash-hero-text">
+          <p className="dash-eyebrow">Student dashboard</p>
+          <h1>Welcome back, {user?.name?.split(',')[0] || user?.name || 'Student'}!</h1>
+          <p>
+            {application
+              ? <>{application.training_type || 'Driving program'}{application.application_number ? <> • <code>{application.application_number}</code></> : null}</>
+              : 'Your driving journey starts here.'}
+          </p>
+        </div>
+        <div className="dash-hero-side">
+          <span className="dash-status" style={{ background: appStyle.bg, color: appStyle.fg, border: `1px solid ${appStyle.border}` }}>
+            {application ? appStyle.label : 'No application'}
+          </span>
+          {nextLesson && (
+            <div className="dash-next">
+              <span>Next lesson</span>
+              <strong>{nextLesson.date} • {(nextLesson.start_time || '').slice(0, 5)}</strong>
             </div>
-            <span style={{fontSize:12, fontWeight:800, background:appStyle.bg, color:appStyle.fg, border:`1px solid ${appStyle.border}`, padding:'5px 10px'}}>{appStyle.label}</span>
-          </div>
-        ) : (
-          <p style={{color:'#6b7280', fontSize:13, margin:0}}>No application linked to this account yet. <Link to="/" style={{color:'#f99652', fontWeight:700}}>Register here</Link> to start one.</p>
-        )}
+          )}
+        </div>
+      </motion.div>
+
+      {/* ── Stats ── */}
+      <div className="stat-grid">
+        <StatCard icon="event_upcoming" label="Upcoming" value={upcoming.length} hint="lessons booked" accent={ORANGE} delay={0.05} />
+        <StatCard icon="check_circle" label="Completed" value={completed} hint={`of ${total} assigned`} accent="#0f5132" delay={0.1} />
+        <StatCard icon="assignment" label="Assigned" value={total} hint="total lessons" accent="#7c3aed" delay={0.15} />
+        <StatCard icon="trending_up" label="Progress" value={progress} suffix="%" hint="lessons completed" accent="#964905" delay={0.2}>
+          <div className="progress-track"><motion.div className="progress-bar" initial={{ width: 0 }} animate={{ width: `${progress}%` }} transition={{ duration: 0.9, delay: 0.3, ease: [0.2, 0.8, 0.2, 1] }} /></div>
+        </StatCard>
       </div>
 
+      {/* ── Charts ── */}
       <div className="grid2">
-        {/* 2 — The student's own upcoming lessons */}
-        <div className="card">
-          <h2>Upcoming Lessons <Link to="/schedules" style={{fontSize:12, color:'#f99652', fontWeight:700, marginLeft:8}}>View all →</Link></h2>
-          {lessonsLoading
-            ? <p style={{color:'#6b7280', fontSize:13}}>Loading your lessons…</p>
-            : lessons.length ? lessons.map(s=> (
-              <div key={s.id} style={{display:'flex', gap:10, alignItems:'center', padding:'8px 0', borderBottom:'1px solid #f2f3f5'}}>
-                <div style={{minWidth:86, fontWeight:800, fontSize:12}}>{s.date}<div style={{fontSize:11, color:'#6b7280', fontWeight:400}}>{(s.start_time||'').slice(0,5)} → {(s.end_time||'').slice(0,5)}</div></div>
-                <div style={{flex:1}}><strong style={{fontSize:13}}>{s.title}</strong><div style={{fontSize:11, color:'#6b7280'}}>{s.instructor ? `Instructor: ${s.instructor} • ` : ''}{s.location || s.period_label || s.period}</div></div>
-                <span style={{fontSize:11, fontWeight:700, background:'#fff2e8', border:'1px solid #ffd7b8', color:'#964905', padding:'3px 8px'}}>{s.status_label || s.status}</span>
-              </div>
-            )) : <p style={{color:'#6b7280', fontSize:13}}>No upcoming lessons assigned yet — your admin-assigned lessons will appear here.</p>}
-        </div>
-
-        {/* 3 — Public program catalog */}
-        <div className="card">
-          <h2>Available Programs</h2>
-          {courses.slice(0,4).map(c=> (
-            <div key={c.id} style={{display:'flex', gap:10, padding:'8px 0', borderBottom:'1px solid #f2f3f5'}}>
-              <div style={{width:48,height:32, background:'#f2f3f5', border:'1.5px solid #f99652', borderRadius:0, overflow:'hidden', display:'grid', placeItems:'center', flexShrink:0}}>
-                {c.image
-                  ? <img src={c.image} alt="" style={{width:'100%',height:'100%',objectFit:'cover'}} />
-                  : <span className="material-icons" style={{fontSize:18, color:'#9aa1b1'}}>directions_car</span>}
-              </div>
-              <div><strong style={{fontSize:13}}>{c.title}</strong><div style={{fontSize:11,color:'#6b7280'}}>{c.duration} • SLe {c.price}</div></div>
+        <motion.div className="card chart-card" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.22 }}>
+          <h2>Lessons by status</h2>
+          {statusData.length ? (
+            <div className="chart-wrap">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie data={statusData} dataKey="value" nameKey="name" innerRadius={52} outerRadius={78} paddingAngle={3} stroke="#fff" strokeWidth={2}>
+                    {statusData.map((_, i) => <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />)}
+                  </Pie>
+                  <Tooltip contentStyle={{ borderRadius: 0, border: '1.5px solid #f99652', fontSize: 12 }} />
+                </PieChart>
+              </ResponsiveContainer>
             </div>
-          ))}
-          {!courses.length && <p style={{color:'#6b7280', fontSize:13}}>Programs are loading…</p>}
-        </div>
+          ) : <p className="muted">No lesson data yet — charts appear once the admin assigns lessons.</p>}
+          {!!statusData.length && (
+            <div className="legend">
+              {statusData.map((s, i) => (
+                <span key={s.name}><i style={{ background: CHART_COLORS[i % CHART_COLORS.length] }} />{s.name} <b>{s.value}</b></span>
+              ))}
+            </div>
+          )}
+        </motion.div>
+
+        <motion.div className="card chart-card" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.28 }}>
+          <h2>Next 7 days</h2>
+          <div className="chart-wrap">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={weekData} margin={{ left: -18, right: 8, top: 8, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#f2f3f5" />
+                <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#6b7280' }} axisLine={false} tickLine={false} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#6b7280' }} axisLine={false} tickLine={false} />
+                <Tooltip contentStyle={{ borderRadius: 0, border: '1.5px solid #f99652', fontSize: 12 }} />
+                <Bar dataKey="value" fill={ORANGE} radius={[0, 0, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </motion.div>
       </div>
+
+      {/* ── Upcoming list ── */}
+      <motion.div className="card" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.32 }}>
+        <h2>Upcoming Lessons <Link to="/schedules" style={{ fontSize: 12, color: ORANGE, fontWeight: 700, marginLeft: 8 }}>View all →</Link></h2>
+        {lessonsLoading
+          ? <p className="muted">Loading your lessons…</p>
+          : upcoming.slice(0, 3).length ? upcoming.slice(0, 3).map((s, i) => (
+            <motion.div
+              key={s.id}
+              className="lesson-row"
+              initial={{ opacity: 0, x: 12 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: 0.34 + i * 0.06 }}
+              whileHover={{ x: 4 }}
+            >
+              <div className="lesson-date">{s.date}<span>{(s.start_time || '').slice(0, 5)} → {(s.end_time || '').slice(0, 5)}</span></div>
+              <div className="lesson-main"><strong>{s.title}</strong><span>{s.instructor ? `Instructor: ${s.instructor} • ` : ''}{s.location || s.period_label || s.period}</span></div>
+              <span className="lesson-status">{s.status_label || s.status}</span>
+            </motion.div>
+          )) : <p className="muted">No upcoming lessons assigned yet — your admin-assigned lessons will appear here.</p>}
+      </motion.div>
+
+      {/* ── Programs ── */}
+      <motion.div className="card" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.36 }}>
+        <h2>Available Programs</h2>
+        {courses.slice(0, 4).map((c, i) => (
+          <motion.div
+            key={c.id}
+            className="lesson-row"
+            initial={{ opacity: 0, x: 12 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: 0.38 + i * 0.05 }}
+            whileHover={{ x: 4 }}
+          >
+            <div className="lesson-thumb">{c.image ? <img src={c.image} alt="" /> : <span className="material-icons">directions_car</span>}</div>
+            <div className="lesson-main"><strong>{c.title}</strong><span>{c.duration} • SLe {c.price}</span></div>
+          </motion.div>
+        ))}
+        {!courses.length && <p className="muted">Programs are loading…</p>}
+      </motion.div>
 
       <div className="card">
         <h2>Quick Links</h2>
-        <ul style={{margin:0, paddingLeft:18, lineHeight:1.8, fontSize:13}}>
-          <li><Link to="/schedules" style={{color:'#f99652', fontWeight:700}}>My Schedules</Link> — see all assigned lessons</li>
+        <ul style={{ margin: 0, paddingLeft: 18, lineHeight: 1.8, fontSize: 13 }}>
+          <li><Link to="/schedules" style={{ color: ORANGE, fontWeight: 700 }}>My Schedules</Link> — see all assigned lessons</li>
           <li><a href="https://www.jandjdrivingschool.org/contact">Contact support</a></li>
           <li><a href="https://www.jandjdrivingschool.org/gallery">Gallery</a></li>
         </ul>
