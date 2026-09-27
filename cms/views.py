@@ -776,6 +776,92 @@ def portal_login_api(request):
 
 
 @csrf_exempt
+def portal_schedules_api(request):
+    """Student portal — schedules assigned to the logged-in student.
+
+    Auth: session or `Authorization: Bearer <base64(username:timestamp)>` token
+    (same token issued by portal_login_api). Matches schedules by the
+    student's email (Schedule.student_email or linked StudentApplication).
+    """
+    if request.method == 'OPTIONS':
+        resp = JsonResponse({})
+        return _add_cors(resp, request)
+    if request.method != 'GET':
+        resp = JsonResponse({'ok': False, 'error': 'Method not allowed.'}, status=405)
+        return _add_cors(resp, request)
+
+    user = None
+    if hasattr(request, 'user') and getattr(request.user, 'is_authenticated', False):
+        user = request.user
+    if user is None:
+        auth_header = request.headers.get('Authorization', '') or request.headers.get('authorization', '')
+        token = auth_header.strip()
+        if token.lower().startswith('bearer '):
+            token = token[7:].strip()
+        elif token.lower().startswith('token '):
+            token = token[6:].strip()
+        if token:
+            import base64
+            try:
+                username = base64.b64decode(token + '===').decode().split(':', 1)[0].strip()
+            except Exception:
+                username = token.strip()
+            if username:
+                from django.contrib.auth.models import User as AuthUser
+                user = AuthUser.objects.filter(username=username, is_active=True).first()
+    if user is None:
+        resp = JsonResponse({'ok': False, 'error': 'Authentication required. Please login.'}, status=401)
+        return _add_cors(resp, request)
+
+    from config.models import StudentApplication
+    from .models import Schedule
+    from django.db.models import Q
+    from datetime import date as date_cls
+
+    app_ids = list(StudentApplication.objects.filter(email__iexact=user.email).values_list('id', flat=True)) if user.email else []
+    if user.email or app_ids:
+        filt = Q()
+        if user.email:
+            filt = filt | Q(student_email__iexact=user.email)
+        if app_ids:
+            filt = filt | Q(student_application_id__in=app_ids)
+        qs = Schedule.objects.filter(filt).order_by('date', 'start_time')
+    else:
+        qs = Schedule.objects.none()
+
+    today = date_cls.today()
+    items = []
+    upcoming = 0
+    for s in qs[:200]:
+        is_upcoming = s.date >= today and s.status in ('scheduled', 'in_progress', 'rescheduled')
+        if is_upcoming:
+            upcoming += 1
+        items.append({
+            'id': s.id,
+            'title': s.title,
+            'description': s.description,
+            'date': s.date.isoformat(),
+            'start_time': s.start_time.strftime('%H:%M:%S'),
+            'end_time': s.end_time.strftime('%H:%M:%S'),
+            'duration_minutes': s.duration_minutes,
+            'period': s.period,
+            'period_label': s.get_period_display(),
+            'status': s.status,
+            'status_label': s.get_status_display(),
+            'day_label': s.get_day_of_week_display() if s.day_of_week is not None else '',
+            'instructor': s.instructor.name if s.instructor else '',
+            'course': s.course.title if s.course else '',
+            'location': s.location,
+            'vehicle': s.vehicle,
+            'color': s.color,
+            'is_upcoming': is_upcoming,
+        })
+    resp = JsonResponse({'ok': True, 'items': items, 'count': len(items),
+                         'upcoming': upcoming, 'username': user.username})
+    return _add_cors(resp, request)
+
+
+@csrf_exempt
 def programs_api(request):
     if request.method == 'OPTIONS':
         resp = JsonResponse({})

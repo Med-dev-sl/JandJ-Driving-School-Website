@@ -4,6 +4,7 @@ import Register from './pages/Register';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Courses from './pages/Courses';
+import Schedules from './pages/Schedules';
 import Profile from './pages/Profile';
 import logo from './assets/logo.jpeg';
 import './App.css';
@@ -34,6 +35,7 @@ function Layout({ children }) {
           <NavLink to="/" end onClick={()=> setOpen(false)}>Register</NavLink>
           <NavLink to="/login" onClick={()=> setOpen(false)}>Login here</NavLink>
           <NavLink to="/dashboard" onClick={()=> setOpen(false)}>Dashboard</NavLink>
+          <NavLink to="/schedules" onClick={()=> setOpen(false)}>My Schedules</NavLink>
           <NavLink to="/courses" onClick={()=> setOpen(false)}>My Courses</NavLink>
           <NavLink to="/profile" onClick={()=> setOpen(false)}>Profile</NavLink>
           <a href="https://www.jandjdrivingschool.org" target="_blank" rel="noreferrer" onClick={()=> setOpen(false)}>Main Site</a>
@@ -55,6 +57,7 @@ export default function App() {
       <Route path="/" element={<Layout><Register /></Layout>} />
       <Route path="/login" element={<Login />} />
       <Route path="/dashboard" element={<Layout><RequireAuth><Dashboard /></RequireAuth></Layout>} />
+      <Route path="/schedules" element={<Layout><RequireAuth><Schedules /></RequireAuth></Layout>} />
       <Route path="/courses" element={<Layout><RequireAuth><Courses /></RequireAuth></Layout>} />
       <Route path="/profile" element={<Layout><RequireAuth><Profile /></RequireAuth></Layout>} />
       <Route path="*" element={<Navigate to="/" replace />} />
