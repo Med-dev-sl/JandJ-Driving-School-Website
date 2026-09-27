@@ -631,19 +631,37 @@ class Schedule(models.Model):
         verbose_name_plural = "Schedules — Lessons & Bookings"
 
     def save(self, *args, **kwargs):
+        # Normalize string input from API/forms into date/time objects
+        # (Django keeps assigned strings as-is until DB prep, so .weekday()/.hour would fail)
+        from datetime import datetime, date as date_cls
+        if isinstance(self.date, str) and self.date.strip():
+            try:
+                self.date = date_cls.fromisoformat(self.date.strip())
+            except ValueError:
+                pass
+        for _attr in ('start_time', 'end_time'):
+            _val = getattr(self, _attr, None)
+            if isinstance(_val, str) and _val.strip():
+                _v = _val.strip()
+                try:
+                    _fmt = '%H:%M:%S' if _v.count(':') == 2 else '%H:%M'
+                    setattr(self, _attr, datetime.strptime(_v, _fmt).time())
+                except ValueError:
+                    pass
         # Auto-fill day_of_week/hour/minute/second from date/start_time
-        if self.date and self.start_time:
+        if self.date and self.start_time and not isinstance(self.date, str) and not isinstance(self.start_time, str):
             self.day_of_week = self.date.weekday()
             self.hour = self.start_time.hour
             self.minute = self.start_time.minute
             self.second = self.start_time.second
-            # auto period from hour
-            if 6 <= self.hour < 12:
-                self.period = 'morning'
-            elif 12 <= self.hour < 18:
-                self.period = 'afternoon'
-            elif 18 <= self.hour < 22:
-                self.period = 'evening'
+            # auto period from hour — only when blank so explicit choices (full_day/custom) are respected
+            if not self.period:
+                if 6 <= self.hour < 12:
+                    self.period = 'morning'
+                elif 12 <= self.hour < 18:
+                    self.period = 'afternoon'
+                elif 18 <= self.hour < 22:
+                    self.period = 'evening'
             # duration
             try:
                 from datetime import datetime
