@@ -14,7 +14,7 @@ export default function Register(){
   const [photoFile,setPhotoFile]=useState(null);
   const [photoPreview,setPhotoPreview]=useState(null);
   const [form,setForm]=useState({
-    username:'', password:'', confirm_password:'',
+    username:'', password:'', confirm_password:'', email:'',
     surname:'', other_names:'', gender:'', date_of_birth:'', nationality:'', birth_region:'', birth_city:'',
     marital_status:'', address:'', phone_numbers:'', occupation:'',
     eye_problem:false, mental_illness:false, severe_illness:false, temperament:'', health_explanation:'',
@@ -65,11 +65,12 @@ export default function Register(){
   };
 
   const validate=(s)=>{
-    const map={1:['username','password','confirm_password','surname','other_names','gender','date_of_birth','nationality','address','phone_numbers'], 2:['temperament'], 3:['training_type','training_duration','cost']};
+    const map={1:['username','password','confirm_password','surname','other_names','gender','date_of_birth','nationality','address','phone_numbers','email'], 2:['temperament'], 3:['training_type','training_duration','cost']};
     let ok=true; const ne={};
     (map[s]||[]).forEach(k=>{
       if(!form[k]){ ne[k]='Required'; ok=false; }
     });
+    if(s===1 && form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)){ ne.email='Invalid email'; ok=false; }
     if(s===1 && form.password!==form.confirm_password){ ne.confirm_password='Passwords do not match'; ok=false; }
     if(s===1 && form.password && form.password.length<8){ ne.password='Min 8 characters'; ok=false; }
     if(s===1 && !photoFile){ ne.passport_photo='Passport photo required'; ok=false; }
@@ -151,6 +152,7 @@ export default function Register(){
               <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Region<select value={form.birth_region} onChange={e=>handleChange('birth_region',e.target.value)} style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}}><option value="">Select</option>{filteredRegions.map(r=> <option key={r.name} value={r.name}>{r.name}</option>)}</select></label>
               <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>City<select value={form.birth_city} onChange={e=>handleChange('birth_city',e.target.value)} style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}}><option value="">Select</option>{filteredCities.map(c=> <option key={c.name} value={c.name}>{c.name}</option>)}</select></label>
               <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left', gridColumn:'1 / -1'}}>Address*<textarea value={form.address} onChange={e=>handleChange('address',e.target.value)} rows={2} style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}} />{errors.address && <small style={{color:'#b42318'}}>{errors.address}</small>}</label>
+              <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Email*<input type="email" value={form.email} onChange={e=>handleChange('email',e.target.value)} placeholder="student@example.com" style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}} />{errors.email && <small style={{color:'#b42318'}}>{errors.email}</small>}</label>
               <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Occupation<input value={form.occupation} onChange={e=>handleChange('occupation',e.target.value)} style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}} /></label>
             </div>
             <div style={{display:'flex', justifyContent:'flex-end', marginTop:12}}><button type="button" className="btn primary" onClick={()=> validate(1) && setStep(2)} style={{borderRadius:0}}>Continue →</button></div>

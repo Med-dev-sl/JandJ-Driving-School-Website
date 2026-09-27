@@ -127,6 +127,7 @@ class StudentApplication(models.Model):
     marital_status = models.CharField(max_length=60, blank=True, choices=MARITAL_CHOICES)
     address = models.TextField()
     phone_numbers = models.CharField(max_length=160)
+    email = models.EmailField(blank=True, help_text="Student email for portal login and alerts")
     occupation = models.CharField(max_length=120, blank=True)
     passport_photo = models.FileField(upload_to=student_passport_path, blank=True, null=True)
 

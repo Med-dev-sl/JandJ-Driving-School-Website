@@ -627,8 +627,19 @@ def public_registration_api(request):
         form.add_error(None, portal_username_error)
     if form.is_valid() and not portal_username_error:
         portal_user = None
+        # Use email from StudentApplication form if provided, else fallback
+        email_val = (request.POST.get('email') or '').strip()
         if username:
-            portal_user = AuthUser.objects.create_user(username=username, password=password, email=f"{username}@jandjdrivingschool.org")
+            # Prefer form's email if valid, else username@jandjdrivingschool.org
+            if not email_val or '@' not in email_val:
+                # Try to get from cleaned_data after form.is_valid
+                try:
+                    email_val = form.cleaned_data.get('email') or email_val
+                except:
+                    pass
+                if not email_val or '@' not in email_val:
+                    email_val = f"{username}@jandjdrivingschool.org"
+            portal_user = AuthUser.objects.create_user(username=username, password=password, email=email_val)
             portal_user.is_staff = False
             portal_user.is_active = True
             portal_user.save()

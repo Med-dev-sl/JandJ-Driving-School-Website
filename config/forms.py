@@ -94,6 +94,11 @@ class StudentApplicationForm(forms.ModelForm):
             'placeholder': 'e.g. 232 00 000 000',
             'data-calling-code': '',
         })
+        # Email field for portal + alerts
+        if 'email' in self.fields:
+            self.fields['email'].widget = forms.EmailInput(attrs={'placeholder': 'student@example.com', 'autocomplete': 'email'})
+            self.fields['email'].required = False
+            self.fields['email'].help_text = 'For portal login and email alerts'
 
         # Birth place: region + city cascade based on nationality
         birth_country_name = (self.data.get('nationality') if self.data else None) or (self.instance.nationality if self.instance else '') or ''

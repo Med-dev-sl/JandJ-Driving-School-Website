@@ -1302,7 +1302,7 @@ def schedules_admin(request, pk=None):
             'id': s.id, 'title': s.title, 'description': s.description,
             'instructor': s.instructor_id, 'instructor_name': s.instructor.name if s.instructor else '',
             'course': s.course_id, 'course_title': s.course.title if s.course else '',
-            'student_name': s.student_name, 'student_phone': s.student_phone, 'student_application': s.student_application_id,
+            'student_name': s.student_name, 'student_phone': s.student_phone, 'student_email': getattr(s, 'student_email', ''), 'student_application': s.student_application_id,
             'date': s.date.isoformat(), 'start_time': s.start_time.strftime('%H:%M:%S'), 'end_time': s.end_time.strftime('%H:%M:%S'),
             'duration_minutes': s.duration_minutes, 'hour': s.hour, 'minute': s.minute, 'second': s.second,
             'day_of_week': s.day_of_week, 'day_label': s.get_day_of_week_display() if s.day_of_week is not None else '',
@@ -1366,6 +1366,7 @@ def schedules_admin(request, pk=None):
                 course=course,
                 student_name=d.get('student_name',''),
                 student_phone=d.get('student_phone',''),
+                student_email=d.get('student_email',''),
                 date=date_val,
                 start_time=start_val,
                 end_time=end_val,
@@ -1401,7 +1402,7 @@ def schedules_admin(request, pk=None):
         if request.method in ('POST','PUT','PATCH'):
             d = _parse(request)
             try:
-                for f in ['title','description','student_name','student_phone','days','period','recurrence_rule','status','location','vehicle','color']:
+                for f in ['title','description','student_name','student_phone','student_email','days','period','recurrence_rule','status','location','vehicle','color']:
                     if f in d:
                         setattr(s, f, d[f])
                 if 'is_recurring' in d:
@@ -1491,7 +1492,7 @@ def approved_students_admin(request):
     if request.method == 'GET':
         from config.models import StudentApplication
         qs = StudentApplication.objects.filter(status='approved').order_by('-created_at')[:100]
-        data = [{'id': s.id, 'name': f"{s.surname}, {s.other_names}", 'surname': s.surname, 'other_names': s.other_names, 'phone': s.phone_numbers, 'training_type': s.training_type} for s in qs]
+        data = [{'id': s.id, 'name': f"{s.surname}, {s.other_names}", 'surname': s.surname, 'other_names': s.other_names, 'phone': s.phone_numbers, 'email': getattr(s, 'email', ''), 'training_type': s.training_type} for s in qs]
         return _add_cors(JsonResponse({'ok': True, 'items': data}), request)
     return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
 

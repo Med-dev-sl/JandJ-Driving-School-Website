@@ -33,7 +33,7 @@ export default function Schedules(){
   const [confirmDelete, setConfirmDelete] = useState(null)
 
   const [form, setForm] = useState({
-    title:'', description:'', instructor:'', course:'', student_name:'', student_phone:'',
+    title:'', description:'', instructor:'', course:'', student_name:'', student_phone:'', student_email:'',
     date: new Date().toISOString().slice(0,10), start_time:'09:00:00', end_time:'10:00:00',
     days:'', period:'morning', status:'scheduled', location:'', vehicle:'', color:'#f99652', is_recurring:false
   })
@@ -110,13 +110,13 @@ export default function Schedules(){
 
   const openAdd = ()=>{
     setEditing(null)
-    setForm({ title:'', description:'', instructor:'', course:'', student_name:'', student_phone:'', date: new Date().toISOString().slice(0,10), start_time:'09:00:00', end_time:'10:00:00', days:'', period:'morning', status:'scheduled', location:'', vehicle:'', color:'#f99652', is_recurring:false })
+    setForm({ title:'', description:'', instructor:'', course:'', student_name:'', student_phone:'', student_email:'', date: new Date().toISOString().slice(0,10), start_time:'09:00:00', end_time:'10:00:00', days:'', period:'morning', status:'scheduled', location:'', vehicle:'', color:'#f99652', is_recurring:false })
     setShowForm(true)
   }
   const openEdit = (s)=>{
     setEditing(s)
     setForm({
-      title:s.title, description:s.description||'', instructor: s.instructor||'', course: s.course||'', student_name:s.student_name||'', student_phone:s.student_phone||'',
+      title:s.title, description:s.description||'', instructor: s.instructor||'', course: s.course||'', student_name:s.student_name||'', student_phone:s.student_phone||'', student_email:s.student_email||'',
       date:s.date, start_time:s.start_time, end_time:s.end_time, days:s.days||'', period:s.period||'morning', status:s.status||'scheduled', location:s.location||'', vehicle:s.vehicle||'', color:s.color||'#f99652', is_recurring: s.is_recurring||false
     })
     setShowForm(true)
@@ -212,7 +212,7 @@ export default function Schedules(){
                           </div>
                         </div>
                       </td>
-                      <td><div style={{fontWeight:600, fontSize:13}}>{s.student_name||'—'}</div><div style={{fontSize:11, color:'#6b7280'}}>{s.student_phone||''}</div></td>
+                      <td><div style={{fontWeight:600, fontSize:13}}>{s.student_name||'—'}</div><div style={{fontSize:11, color:'#6b7280'}}>{s.student_phone||''} {s.student_email ? `• ${s.student_email}` : ''}</div></td>
                       <td style={{fontSize:12}}>{s.instructor_name||'—'}</td>
                       <td>
                         <div style={{fontFamily:'ui-monospace, monospace', fontSize:12, fontWeight:700}}>{s.date} {s.start_time} → {s.end_time}</div>
@@ -266,10 +266,10 @@ export default function Schedules(){
                 {approvedStudents.length ? (
                   <select value={form.student_name} onChange={e=>{
                     const sel = approvedStudents.find(s=> s.name===e.target.value)
-                    setForm({...form, student_name: e.target.value, student_phone: sel?.phone || form.student_phone})
+                    setForm({...form, student_name: e.target.value, student_phone: sel?.phone || form.student_phone, student_email: sel?.email || form.student_email})
                   }}>
                     <option value="">Select approved student</option>
-                    {approvedStudents.map(s=> <option key={s.id} value={s.name}>{s.name} — {s.phone} • {s.training_type||''}</option>)}
+                    {approvedStudents.map(s=> <option key={s.id} value={s.name}>{s.name} — {s.phone} • {s.email||'no email'} • {s.training_type||''}</option>)}
                   </select>
                 ) : (
                   <input value={form.student_name} onChange={e=>setForm({...form, student_name:e.target.value})} placeholder="No approved students yet — type name" />
@@ -277,6 +277,7 @@ export default function Schedules(){
                 <small style={{fontSize:11, color:'#6b7280'}}>{approvedStudents.length} approved • from StudentApplication (status=approved)</small>
               </div>
               <div className="admin-field"><label>Student phone</label><input value={form.student_phone} onChange={e=>setForm({...form, student_phone:e.target.value})} placeholder="+232 76 ..." /></div>
+              <div className="admin-field"><label>Student email</label><input type="email" value={form.student_email} onChange={e=>setForm({...form, student_email:e.target.value})} placeholder="student@example.com" /></div>
               <div className="admin-field"><label>Course</label><select value={form.course} onChange={e=>setForm({...form, course:e.target.value})}><option value="">Select</option>{courses.map(c=> <option key={c.id} value={c.id}>{c.title}</option>)}</select></div>
               <div className="admin-field"><label>Instructor (all users)</label>
                 <select value={form.instructor} onChange={e=>setForm({...form, instructor:e.target.value})}>

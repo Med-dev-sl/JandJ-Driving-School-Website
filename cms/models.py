@@ -596,6 +596,7 @@ class Schedule(models.Model):
     course = models.ForeignKey('cms.Course', on_delete=models.SET_NULL, null=True, blank=True, related_name='schedules')
     student_name = models.CharField(max_length=200, blank=True, help_text="Student full name")
     student_phone = models.CharField(max_length=50, blank=True)
+    student_email = models.EmailField(blank=True, help_text="Student email")
     student_application = models.ForeignKey('config.StudentApplication', on_delete=models.SET_NULL, null=True, blank=True, related_name='schedules')
 
     # Core scheduling — date + precise time (hour/minute/second)
