@@ -41,9 +41,9 @@ services:
       - key: DJANGO_ALLOWED_HOSTS
         value: .onrender.com,.vercel.app,jandjdrivingschool.org,www.jandjdrivingschool.org
       - key: CSRF_TRUSTED_ORIGINS
-        value: https://*.onrender.com,https://*.vercel.app,https://www.jandjdrivingschool.org,https://jandjdrivingschool.org
+        value: https://*.onrender.com,https://*.vercel.app,https://www.jandjdrivingschool.org,https://jandjdrivingschool.org,https://studentportal.jandjdrivingschool.org
       - key: CORS_ALLOWED_ORIGINS
-        value: https://www.jandjdrivingschool.org,https://jandjdrivingschool.org,https://jand-j-driving-school-website.vercel.app,https://*.vercel.app,https://*.onrender.com
+        value: https://www.jandjdrivingschool.org,https://jandjdrivingschool.org,https://studentportal.jandjdrivingschool.org,https://jand-j-driving-school-website.vercel.app,https://*.vercel.app,https://*.onrender.com
       - key: DEFAULT_FROM_EMAIL
         value: J & J Driving School <info@jandjdrivingschool.org>
 

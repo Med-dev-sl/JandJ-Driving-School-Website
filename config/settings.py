@@ -75,7 +75,7 @@ else:
 SESSION_COOKIE_AGE = 1209600
 # Allow frontend origins for CSRF + session cookie (must be exact https origins, not wildcard)
 # Render will inject via env: CSRF_TRUSTED_ORIGINS=https://www.jandjdrivingschool.org,https://jand-j-driving-school-website.vercel.app
-_csrf_default = 'http://127.0.0.1:8000,http://localhost:5173,https://www.jandjdrivingschool.org,https://jandjdrivingschool.org,https://jand-j-driving-school-website.vercel.app,https://*.vercel.app,https://*.onrender.com'
+_csrf_default = 'http://127.0.0.1:8000,http://localhost:5173,https://www.jandjdrivingschool.org,https://jandjdrivingschool.org,https://studentportal.jandjdrivingschool.org,https://jand-j-driving-school-website.vercel.app,https://*.vercel.app,https://*.onrender.com'
 CSRF_TRUSTED_ORIGINS = [o.strip() for o in os.environ.get('CSRF_TRUSTED_ORIGINS', _csrf_default).split(',') if o.strip()]
 
 
@@ -266,7 +266,7 @@ CACHES = {
 DATA_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024  # 5 MB
 FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
 # CORS — restrict to frontend origin (strict even in DEBUG for pen test)
-_cors_default = 'http://localhost:5173,http://127.0.0.1:5173,https://www.jandjdrivingschool.org,https://jandjdrivingschool.org,https://jand-j-driving-school-website.vercel.app'
+_cors_default = 'http://localhost:5173,http://127.0.0.1:5173,https://www.jandjdrivingschool.org,https://jandjdrivingschool.org,https://studentportal.jandjdrivingschool.org,https://jand-j-driving-school-website.vercel.app'
 CORS_ALLOWED_ORIGINS = [o.strip() for o in os.environ.get('CORS_ALLOWED_ORIGINS', _cors_default).split(',') if o.strip() if '*' not in o.strip()]
 # Wildcard preview deploys: *.vercel.app, *.onrender.com
 CORS_ALLOWED_ORIGIN_REGEXES = [r"^https://.*\.vercel\.app$", r"^https://.*\.onrender\.com$"]
