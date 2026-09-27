@@ -56,5 +56,9 @@ urlpatterns = [
     path('schedules/<int:pk>/', admin_api.schedules_admin, name='admin-schedules-detail'),
     # Students (approved) + Users for Schedule selects
     path('students/approved/', admin_api.approved_students_admin, name='admin-approved-students'),
+    path('students/', admin_api.students_admin, name='admin-students-list'),
+    path('students/<int:pk>/', admin_api.students_admin, name='admin-students-detail'),
+    path('students/<int:pk>/status/', admin_api.student_status_api, name='admin-students-status'),
+    path('students/<int:pk>/document/', admin_api.student_document_api, name='admin-students-document'),
     path('users/', admin_api.users_admin, name='admin-users'),
 ]

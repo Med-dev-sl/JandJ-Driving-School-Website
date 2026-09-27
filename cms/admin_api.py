@@ -1509,3 +1509,264 @@ def users_admin(request):
         data = [{'id': u.id, 'username': u.username, 'email': u.email, 'first_name': u.first_name, 'last_name': u.last_name, 'full_name': u.get_full_name() or u.username, 'is_staff': u.is_staff, 'is_superuser': u.is_superuser} for u in qs]
         return _add_cors(JsonResponse({'ok': True, 'items': data}), request)
     return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
+
+
+# ── Students (StudentApplication) full CRUD for React admin ──
+def _student_to_dict(request, s):
+    photo_url = _abs(request, s.passport_photo) if getattr(s, 'passport_photo', None) else None
+    return {
+        'id': s.id,
+        'application_number': s.application_number,
+        'status': s.status,
+        'surname': s.surname,
+        'other_names': s.other_names,
+        'gender': s.gender,
+        'date_of_birth': s.date_of_birth.isoformat() if s.date_of_birth else None,
+        'dob': s.date_of_birth.isoformat() if s.date_of_birth else None,
+        'nationality': s.nationality,
+        'birth_region': s.birth_region,
+        'birth_city': s.birth_city,
+        'marital_status': s.marital_status,
+        'address': s.address,
+        'phone_numbers': s.phone_numbers,
+        'phone': s.phone_numbers,
+        'email': getattr(s, 'email', '') or '',
+        'occupation': s.occupation,
+        'passport_photo': photo_url,
+        'photo': photo_url,
+        'image': photo_url,
+        'eye_problem': s.eye_problem,
+        'mental_illness': s.mental_illness,
+        'severe_illness': s.severe_illness,
+        'temperament': s.temperament,
+        'health_explanation': s.health_explanation,
+        'invited_to_police': s.invited_to_police,
+        'arrested_by_police': s.arrested_by_police,
+        'detained': s.detained,
+        'charged_with_offence': s.charged_with_offence,
+        'jailed': s.jailed,
+        'driven_before': s.driven_before,
+        'vehicle_class': s.vehicle_class,
+        'ready_to_start': s.ready_to_start,
+        'accepts_other_class': s.accepts_other_class,
+        'training_type': s.training_type,
+        'training_duration': s.training_duration,
+        'cost': str(s.cost) if s.cost is not None else '',
+        'applicant_choice': s.applicant_choice,
+        'created_at': s.created_at.isoformat() if s.created_at else None,
+        'updated_at': s.updated_at.isoformat() if s.updated_at else None,
+        'submitted_at': s.submitted_at.isoformat() if s.submitted_at else None,
+    }
+
+
+@csrf_exempt
+def students_admin(request, pk=None):
+    if request.method == 'OPTIONS':
+        return _options(request)
+    err = _require_staff(request)
+    if err:
+        return _add_cors(err, request)
+    from config.models import StudentApplication
+
+    # LIST
+    if request.method == 'GET' and pk is None:
+        qs = StudentApplication.objects.all().order_by('-created_at')
+        status = request.GET.get('status')
+        q = (request.GET.get('q') or '').strip().lower()
+        if status and status != 'all':
+            qs = qs.filter(status=status)
+        if q:
+            from django.db.models import Q
+            qs = qs.filter(Q(application_number__icontains=q) | Q(surname__icontains=q) | Q(other_names__icontains=q) | Q(phone_numbers__icontains=q) | Q(email__icontains=q))
+        total = qs.count()
+        qs = qs[:200]
+        data = [_student_to_dict(request, s) for s in qs]
+        return _add_cors(JsonResponse({'ok': True, 'items': data, 'count': total}), request)
+
+    # DETAIL
+    if request.method == 'GET' and pk is not None:
+        try:
+            s = StudentApplication.objects.get(pk=pk)
+        except StudentApplication.DoesNotExist:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
+        return _add_cors(JsonResponse({'ok': True, 'item': _student_to_dict(request, s)}), request)
+
+    # CREATE — reuse StudentApplicationForm validation
+    if request.method == 'POST' and pk is None:
+        from config.forms import StudentApplicationForm
+        from django.utils import timezone
+        if request.content_type and 'application/json' in request.content_type:
+            data = _parse(request)
+            form = StudentApplicationForm(data, {})
+        else:
+            form = StudentApplicationForm(request.POST, request.FILES)
+        if form.is_valid():
+            app = form.save(commit=False)
+            status_val = (request.POST.get('status') if request.content_type and 'multipart' in (request.content_type or '') else _parse(request).get('status', None)) or 'submitted'
+            if status_val not in dict(StudentApplication.STATUS_CHOICES):
+                status_val = 'submitted'
+            app.status = status_val
+            if status_val == 'submitted' and not app.submitted_at:
+                app.submitted_at = timezone.now()
+            err_msg = _save_with_fallback(app)
+            if err_msg:
+                return _add_cors(JsonResponse({'ok': False, 'error': f'Save failed: {err_msg}'}, status=400), request)
+            return _add_cors(JsonResponse({'ok': True, 'id': app.pk, 'application_number': app.application_number, 'item': _student_to_dict(request, app)}), request)
+        errors = {name: [str(e) for e in errs] for name, errs in form.errors.items()}
+        return _add_cors(JsonResponse({'ok': False, 'errors': errors, 'non_field': [str(e) for e in form.non_field_errors()]}, status=400), request)
+
+    # UPDATE — allow partial edits; keep existing photo if none uploaded
+    if request.method in ('POST', 'PUT', 'PATCH') and pk is not None:
+        try:
+            s = StudentApplication.objects.get(pk=pk)
+        except StudentApplication.DoesNotExist:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
+        from config.forms import StudentApplicationForm
+        is_json = bool(request.content_type and 'application/json' in request.content_type)
+        if is_json:
+            data = _parse(request)
+            # merge with existing for required-field validation
+            merged = {
+                'surname': s.surname, 'other_names': s.other_names, 'gender': s.gender,
+                'date_of_birth': s.date_of_birth.isoformat() if s.date_of_birth else '',
+                'nationality': s.nationality, 'birth_region': s.birth_region or '', 'birth_city': s.birth_city or '',
+                'marital_status': s.marital_status or '', 'address': s.address, 'phone_numbers': s.phone_numbers,
+                'email': getattr(s, 'email', '') or '', 'occupation': s.occupation or '',
+                'temperament': s.temperament or '', 'health_explanation': s.health_explanation or '',
+                'vehicle_class': s.vehicle_class or '', 'training_type': s.training_type,
+                'training_duration': s.training_duration, 'cost': str(s.cost) if s.cost is not None else '',
+                'applicant_choice': s.applicant_choice or '',
+            }
+            merged.update({k: v for k, v in data.items() if v is not None})
+            # booleans
+            for b in ['eye_problem', 'mental_illness', 'severe_illness', 'invited_to_police', 'arrested_by_police',
+                      'detained', 'charged_with_offence', 'jailed', 'driven_before', 'ready_to_start', 'accepts_other_class']:
+                if b in data:
+                    merged[b] = _bool(data[b], getattr(s, b))
+                else:
+                    merged[b] = getattr(s, b)
+            form = StudentApplicationForm(merged, {}, instance=s)
+            # photo already exists — don't require re-upload
+            try:
+                form.fields['passport_photo'].required = False
+            except Exception:
+                pass
+        else:
+            # multipart: POST dict + FILES; allow missing photo if one exists
+            form = StudentApplicationForm(request.POST, request.FILES, instance=s)
+            if s.passport_photo and 'passport_photo' not in request.FILES:
+                try:
+                    form.fields['passport_photo'].required = False
+                except Exception:
+                    pass
+        if form.is_valid():
+            app = form.save(commit=False)
+            # allow status change via same endpoint
+            status_val = None
+            if is_json:
+                status_val = _parse(request).get('status')
+            else:
+                status_val = request.POST.get('status')
+            if status_val and status_val in dict(StudentApplication.STATUS_CHOICES):
+                app.status = status_val
+                if status_val == 'submitted' and not app.submitted_at:
+                    from django.utils import timezone
+                    app.submitted_at = timezone.now()
+            err_msg = _save_with_fallback(app)
+            if err_msg:
+                return _add_cors(JsonResponse({'ok': False, 'error': f'Save failed: {err_msg}'}, status=400), request)
+            return _add_cors(JsonResponse({'ok': True, 'id': app.pk, 'item': _student_to_dict(request, app)}), request)
+        errors = {name: [str(e) for e in errs] for name, errs in form.errors.items()}
+        return _add_cors(JsonResponse({'ok': False, 'errors': errors, 'non_field': [str(e) for e in form.non_field_errors()]}, status=400), request)
+
+    # DELETE
+    if request.method == 'DELETE' and pk is not None:
+        try:
+            s = StudentApplication.objects.get(pk=pk)
+        except StudentApplication.DoesNotExist:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
+        # delete file from storage best-effort
+        try:
+            if s.passport_photo:
+                s.passport_photo.delete(save=False)
+        except Exception:
+            pass
+        s.delete()
+        return _add_cors(JsonResponse({'ok': True}), request)
+
+    return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
+
+
+@csrf_exempt
+def student_status_api(request, pk):
+    if request.method == 'OPTIONS':
+        return _options(request)
+    if request.method != 'POST':
+        return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
+    err = _require_staff(request)
+    if err:
+        return _add_cors(err, request)
+    from config.models import StudentApplication
+    try:
+        s = StudentApplication.objects.get(pk=pk)
+    except StudentApplication.DoesNotExist:
+        return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
+    data = _parse(request)
+    status_val = (data.get('status') or '').strip()
+    if status_val not in dict(StudentApplication.STATUS_CHOICES):
+        return _add_cors(JsonResponse({'ok': False, 'error': 'Invalid status. Use draft/submitted/approved/rejected.'}, status=400), request)
+    s.status = status_val
+    if status_val == 'submitted' and not s.submitted_at:
+        from django.utils import timezone
+        s.submitted_at = timezone.now()
+    err_msg = _save_with_fallback(s)
+    if err_msg:
+        return _add_cors(JsonResponse({'ok': False, 'error': f'Save failed: {err_msg}'}, status=400), request)
+    # email the student on approve/reject if email available
+    if status_val in ('approved', 'rejected') and getattr(s, 'email', ''):
+        try:
+            from config.email_utils import send_branded_mail
+            if status_val == 'approved':
+                send_branded_mail(
+                    subject=f"Application {s.application_number} approved — J & J Driving School",
+                    heading="Congratulations! You're approved",
+                    body_html=f"<p>Hi {s.surname}, {s.other_names},</p><p>Your application <strong>{s.application_number}</strong> for <strong>{s.training_type}</strong> has been <strong>approved</strong>. Our team will contact you at {s.phone_numbers} shortly to schedule your first lesson.</p>",
+                    to_emails=s.email, title="Approved", cta_text="Student Portal", cta_url="https://studentportal.jandjdrivingschool.org",
+                )
+            else:
+                send_branded_mail(
+                    subject=f"Application {s.application_number} update — J & J Driving School",
+                    heading="Application update",
+                    body_html=f"<p>Hi {s.surname}, {s.other_names},</p><p>Your application <strong>{s.application_number}</strong> could not be approved at this time. Please contact us at info@jandjdrivingschool.org or 1-800-DRIVE-JJ for next steps.</p>",
+                    to_emails=s.email, title="Update",
+                )
+        except Exception:
+            import traceback; traceback.print_exc()
+    return _add_cors(JsonResponse({'ok': True, 'id': s.id, 'status': s.status, 'item': _student_to_dict(request, s)}), request)
+
+
+@csrf_exempt
+def student_document_api(request, pk):
+    if request.method == 'OPTIONS':
+        return _options(request)
+    if request.method != 'GET':
+        return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
+    err = _require_staff(request)
+    if err:
+        return _add_cors(err, request)
+    from config.models import StudentApplication, Country, LetterheadSetting
+    try:
+        s = StudentApplication.objects.get(pk=pk)
+    except StudentApplication.DoesNotExist:
+        return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
+    from django.template.loader import render_to_string
+    try:
+        html = render_to_string('admin/student_application_document.html', {
+            'application': s,
+            'letterhead': LetterheadSetting.current(),
+            'country': Country.objects.filter(is_active=True, name=s.nationality).first(),
+        }, request=request)
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        return _add_cors(JsonResponse({'ok': False, 'error': f'Document render failed: {e}'}, status=500), request)
+    return _add_cors(JsonResponse({'ok': True, 'id': s.id, 'application_number': s.application_number, 'html': html, 'item': _student_to_dict(request, s)}), request)
