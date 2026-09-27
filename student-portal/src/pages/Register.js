@@ -106,7 +106,7 @@ export default function Register(){
         <div style={{width:56,height:56, borderRadius:0, background:'#e8f5ee', color:'#0f5132', display:'grid', placeItems:'center', margin:'0 auto 12px', fontSize:28}}>✓</div>
         <h2 style={{fontFamily:'Fraunces,serif', margin:'0 0 6px'}}>Application submitted!</h2>
         <p>Reference: <code>{success.application_number}</code></p>
-        <p style={{color:'#6b7280', fontSize:13}}>Your account <strong>{form.username}</strong> has been created. You can now login at <a href="https://studentportal.jandjdrivingschool.org" style={{color:'#f99652'}}>studentportal.jandjdrivingschool.org</a></p>
+        <p style={{color:'#6b7280', fontSize:13}}>Your account <strong>{form.username}</strong> has been created and is pending review. Once approved you can <a href="/login" style={{color:'#f99652', fontWeight:700}}>login here</a> with the same username and password.</p>
         <button className="btn primary" onClick={()=> window.location.reload()}>Register another</button>
       </div>
     );
@@ -116,7 +116,7 @@ export default function Register(){
     <div style={{maxWidth:760, margin:'0 auto'}}>
       <div style={{textAlign:'center', marginBottom:16}}>
         <h1 style={{fontFamily:'Fraunces,serif', fontSize:28, margin:'0 0 6px'}}>Student Registration</h1>
-        <p style={{color:'#6b7280', margin:0}}>Create your account and apply for a driving program. Already have an account? <a href="https://studentportal.jandjdrivingschool.org" style={{color:'#f99652'}}>Login here</a></p>
+        <p style={{color:'#6b7280', margin:0}}>Create your account and apply for a driving program. Already have an account? <a href="/login" style={{color:'#f99652', fontWeight:700}}>Login here</a></p>
         <div style={{display:'flex', gap:8, justifyContent:'center', marginTop:12}}>
           <span style={{padding:'6px 10px', borderRadius:0, background: step===1?'#f99652':'#fff', color: step===1?'#fff':'#6b7280', border:'1.5px solid #f99652', fontSize:12, fontWeight:700}}>1. Account & Personal</span>
           <span style={{padding:'6px 10px', borderRadius:0, background: step===2?'#f99652':'#fff', color: step===2?'#fff':'#6b7280', border:'1.5px solid #f99652', fontSize:12, fontWeight:700}}>2. Health</span>

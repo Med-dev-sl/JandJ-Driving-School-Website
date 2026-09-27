@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
+import logo from '../assets/logo.jpeg';
 
 const API = process.env.REACT_APP_API_URL || 'http://127.0.0.1:8000';
 
@@ -11,33 +12,33 @@ export default function Login(){
   const onSubmit=async e=>{
     e.preventDefault(); setError(''); setLoading(true);
     try{
-      const res=await fetch(`${API}/api/admin/login/`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(form),credentials:'include'});
-      const data=await res.json();
-      if(!res.ok||!data.ok) throw new Error(data.error||'Invalid credentials');
+      const res=await fetch(`${API}/api/cms/portal/login/`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(form),credentials:'include'});
+      const data=await res.json().catch(()=> ({}));
+      if(!res.ok||!data.ok) throw new Error(data.error||'Invalid username or password.');
       localStorage.setItem('student_token', data.token);
-      localStorage.setItem('student_user', JSON.stringify({name:data.username,email:data.email}));
-      nav('/',{replace:true});
+      localStorage.setItem('student_user', JSON.stringify({name:data.username,email:data.email,application:data.application||null}));
+      nav('/dashboard',{replace:true});
     }catch(err){
-      // demo fallback for local dev without backend
-      if(form.username==='student' && form.password==='student'){
-        localStorage.setItem('student_token','demo');
-        localStorage.setItem('student_user',JSON.stringify({name:'Demo Student',email:'student@demo.com'}));
-        nav('/',{replace:true});
-      }else{
-        setError(err.message);
-      }
+      setError(err.message || 'Invalid username or password.');
     }finally{setLoading(false)}
   };
   return (
     <div style={{minHeight:'100vh', display:'grid', placeItems:'center', background:'radial-gradient(800px 400px at 20% 10%, rgba(249,150,82,0.18), transparent 60%), #f8f9fb', padding:24}}>
       <form onSubmit={onSubmit} style={{width:'min(420px,100%)', background:'#fff', border:'2px solid #f99652', borderRadius:0, padding:22}}>
-        <h1 style={{fontFamily:'Fraunces,serif', margin:'0 0 6px'}}>Student Portal</h1>
-        <p style={{margin:'0 0 12px', color:'#6b7280', fontSize:13}}>Sign in with your student account (or use student / student for demo)</p>
-        {error && <div style={{background:'#fef3f2', border:'1px solid #fecdc9', color:'#b42318', padding:8, marginBottom:12, fontSize:12}}>{error}</div>}
+        <div style={{display:'flex', gap:12, alignItems:'center', marginBottom:12}}>
+          <img src={logo} alt="J&J" style={{width:42, height:42, borderRadius:8, objectFit:'cover', border:'1px solid #e6e8ec'}} />
+          <div>
+            <h1 style={{fontFamily:'Fraunces,serif', margin:0, fontSize:20}}>Student Login</h1>
+            <p style={{margin:0, color:'#6b7280', fontSize:12}}>Use the username & password from registration</p>
+          </div>
+        </div>
+        {error && <div role="alert" style={{background:'#fef3f2', border:'1px solid #fecdc9', color:'#b42318', padding:10, marginBottom:12, fontSize:12}}>{error}</div>}
         <div style={{display:'grid', gap:10}}>
-          <label style={{display:'grid', gap:4, textAlign:'left', fontSize:12, fontWeight:700}}>Username<input value={form.username} onChange={e=>setForm({...form,username:e.target.value})} placeholder="JandJ0001 or student" style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}} required /></label>
-          <label style={{display:'grid', gap:4, textAlign:'left', fontSize:12, fontWeight:700}}>Password<input type="password" value={form.password} onChange={e=>setForm({...form,password:e.target.value})} placeholder="••••••••" style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}} required /></label>
-          <button className="btn primary" disabled={loading} style={{borderRadius:0, border:'1.5px solid #f99652', width:'100%', justifyContent:'center'}}>{loading?'Signing in…':'Sign in'}</button>
+          <label style={{display:'grid', gap:4, textAlign:'left', fontSize:12, fontWeight:700}}>Username<input value={form.username} onChange={e=>setForm({...form,username:e.target.value})} placeholder="Username from registration" autoComplete="username" style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}} required /></label>
+          <label style={{display:'grid', gap:4, textAlign:'left', fontSize:12, fontWeight:700}}>Password<input type="password" value={form.password} onChange={e=>setForm({...form,password:e.target.value})} placeholder="••••••••" autoComplete="current-password" style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}} required /></label>
+          <button className="btn primary" disabled={loading} style={{borderRadius:0, border:'1.5px solid #f99652', width:'100%', justifyContent:'center'}}>{loading?'Signing in…':'Login'}</button>
+          <p style={{fontSize:12, color:'#6b7280', margin:'4px 0 0', textAlign:'center'}}>No account yet? <Link to="/" style={{color:'#f99652', fontWeight:700}}>Register here</Link></p>
+          <p style={{fontSize:11, color:'#9aa1b1', margin:0, textAlign:'center'}}>Only approved applications can login. Pending or rejected applications will show an error.</p>
         </div>
       </form>
     </div>

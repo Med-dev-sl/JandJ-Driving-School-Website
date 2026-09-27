@@ -1,11 +1,18 @@
 import { useState } from 'react';
 import { Routes, Route, Navigate, NavLink } from 'react-router-dom';
 import Register from './pages/Register';
+import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Courses from './pages/Courses';
 import Profile from './pages/Profile';
 import logo from './assets/logo.jpeg';
 import './App.css';
+
+function RequireAuth({ children }) {
+  const token = localStorage.getItem('student_token');
+  if (!token) return <Navigate to="/login" replace />;
+  return children;
+}
 
 function Layout({ children }) {
   const [open, setOpen] = useState(false);
@@ -25,6 +32,7 @@ function Layout({ children }) {
         </div>
         <nav>
           <NavLink to="/" end onClick={()=> setOpen(false)}>Register</NavLink>
+          <NavLink to="/login" onClick={()=> setOpen(false)}>Login here</NavLink>
           <NavLink to="/dashboard" onClick={()=> setOpen(false)}>Dashboard</NavLink>
           <NavLink to="/courses" onClick={()=> setOpen(false)}>My Courses</NavLink>
           <NavLink to="/profile" onClick={()=> setOpen(false)}>Profile</NavLink>
@@ -33,7 +41,7 @@ function Layout({ children }) {
         <div className="portal-user">
           <div className="avatar">{(user?.name||'S')[0].toUpperCase()}</div>
           <div style={{flex:1, minWidth:0}}><strong style={{display:'block', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis'}}>{user?.name || 'Student'}</strong><small>{user?.email || 'student@jandj.com'}</small></div>
-          <button onClick={()=>{localStorage.removeItem('student_token'); localStorage.removeItem('student_user'); window.location='/';}} title="Logout"><span className="material-icons">logout</span></button>
+          <button onClick={()=>{localStorage.removeItem('student_token'); localStorage.removeItem('student_user'); window.location='/login';}} title="Logout"><span className="material-icons">logout</span></button>
         </div>
       </aside>
       <main className="portal-main">{children}</main>
@@ -45,9 +53,10 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<Layout><Register /></Layout>} />
-      <Route path="/dashboard" element={<Layout><Dashboard /></Layout>} />
-      <Route path="/courses" element={<Layout><Courses /></Layout>} />
-      <Route path="/profile" element={<Layout><Profile /></Layout>} />
+      <Route path="/login" element={<Login />} />
+      <Route path="/dashboard" element={<Layout><RequireAuth><Dashboard /></RequireAuth></Layout>} />
+      <Route path="/courses" element={<Layout><RequireAuth><Courses /></RequireAuth></Layout>} />
+      <Route path="/profile" element={<Layout><RequireAuth><Profile /></RequireAuth></Layout>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

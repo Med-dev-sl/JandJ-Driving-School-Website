@@ -702,12 +702,86 @@ def testimonials_api(request):
     return _add_cors(resp, request)
 
 @csrf_exempt
+def portal_login_api(request):
+    """Student portal login — username + password created during registration.
+
+    Only approved students may login. Returns 401 for bad credentials,
+    403 with a clear message for pending/rejected/missing applications.
+    Staff users bypass the application check (for testing).
+    """
+    if request.method == 'OPTIONS':
+        resp = JsonResponse({})
+        return _add_cors(resp, request)
+    if request.method != 'POST':
+        resp = JsonResponse({'ok': False, 'error': 'Method not allowed.'}, status=405)
+        return _add_cors(resp, request)
+    try:
+        payload = json.loads(request.body or '{}')
+    except json.JSONDecodeError:
+        payload = request.POST.dict() if hasattr(request, 'POST') else {}
+    username = (payload.get('username') or '').strip()
+    password = (payload.get('password') or '').strip()
+    if not username or not password:
+        resp = JsonResponse({'ok': False, 'error': 'Username and password are required.'}, status=400)
+        return _add_cors(resp, request)
+
+    from django.contrib.auth import authenticate
+    from django.contrib.auth.models import User as AuthUser
+    from config.models import StudentApplication
+
+    user = authenticate(request, username=username, password=password)
+    if user is None:
+        # allow login via email address as username
+        try:
+            u = AuthUser.objects.filter(email__iexact=username).first()
+            if u:
+                user = authenticate(request, username=u.username, password=password)
+        except Exception:
+            pass
+    if user is None or not user.is_active:
+        resp = JsonResponse({'ok': False, 'error': 'Invalid username or password.'}, status=401)
+        return _add_cors(resp, request)
+
+    # Staff can always log in to the portal (for testing / support)
+    if user.is_staff:
+        import base64
+        import time
+        token = base64.b64encode(f"{user.username}:{int(time.time())}".encode()).decode()
+        resp = JsonResponse({'ok': True, 'username': user.username, 'email': user.email,
+                             'token': token, 'is_staff': True,
+                             'application': None, 'message': 'Staff login — no application check.'})
+        return _add_cors(resp, request)
+
+    # Link portal User -> StudentApplication via matching email
+    apps = StudentApplication.objects.filter(email__iexact=user.email).order_by('-created_at') if user.email else StudentApplication.objects.none()
+    app = apps.first() if apps else None
+    if app is None:
+        resp = JsonResponse({'ok': False, 'error': 'No application found for this account. Please register first.'}, status=403)
+        return _add_cors(resp, request)
+    if app.status == 'approved':
+        import base64
+        import time
+        token = base64.b64encode(f"{user.username}:{int(time.time())}".encode()).decode()
+        resp = JsonResponse({'ok': True, 'username': user.username, 'email': user.email, 'token': token,
+                             'application': {'id': app.pk, 'application_number': app.application_number,
+                                             'status': app.status, 'training_type': app.training_type,
+                                             'applicant': f"{app.surname}, {app.other_names}"}})
+        return _add_cors(resp, request)
+    if app.status in ('submitted', 'draft'):
+        resp = JsonResponse({'ok': False, 'error': f"Application {app.application_number} is still pending review (status: {app.status}). You'll be able to login once approved.", 'status': app.status, 'application_number': app.application_number}, status=403)
+        return _add_cors(resp, request)
+    # rejected (or anything else)
+    resp = JsonResponse({'ok': False, 'error': f"Application {app.application_number} was rejected. Please contact info@jandjdrivingschool.org for next steps.", 'status': app.status, 'application_number': app.application_number}, status=403)
+    return _add_cors(resp, request)
+
+
+@csrf_exempt
 def programs_api(request):
     if request.method == 'OPTIONS':
         resp = JsonResponse({})
         return _add_cors(resp, request)
     if request.method != 'GET':
-        resp = JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405)
+        resp = JsonResponse({'ok': False, 'error': 'Method not allowed.'}, status=405)
         return _add_cors(resp, request)
     hero = ProgramHero.objects.filter(is_active=True).order_by('-updated_at').first()
     heroes = ProgramHero.objects.order_by('-updated_at').first()
