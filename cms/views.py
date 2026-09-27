@@ -748,7 +748,7 @@ def portal_login_api(request):
         import time
         token = base64.b64encode(f"{user.username}:{int(time.time())}".encode()).decode()
         resp = JsonResponse({'ok': True, 'username': user.username, 'email': user.email,
-                             'token': token, 'is_staff': True,
+                             'token': token, 'is_staff': True, 'photo': None,
                              'application': None, 'message': 'Staff login — no application check.'})
         return _add_cors(resp, request)
 
@@ -762,10 +762,15 @@ def portal_login_api(request):
         import base64
         import time
         token = base64.b64encode(f"{user.username}:{int(time.time())}".encode()).decode()
+        photo_url = request.build_absolute_uri(app.passport_photo.url) if app.passport_photo else None
         resp = JsonResponse({'ok': True, 'username': user.username, 'email': user.email, 'token': token,
+                             'photo': photo_url,
                              'application': {'id': app.pk, 'application_number': app.application_number,
                                              'status': app.status, 'training_type': app.training_type,
-                                             'applicant': f"{app.surname}, {app.other_names}"}})
+                                             'training_duration': app.training_duration,
+                                             'applicant': f"{app.surname}, {app.other_names}",
+                                             'phone': app.phone_numbers,
+                                             'photo': photo_url}})
         return _add_cors(resp, request)
     if app.status in ('submitted', 'draft'):
         resp = JsonResponse({'ok': False, 'error': f"Application {app.application_number} is still pending review (status: {app.status}). You'll be able to login once approved.", 'status': app.status, 'application_number': app.application_number}, status=403)

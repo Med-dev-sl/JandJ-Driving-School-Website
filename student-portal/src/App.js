@@ -41,8 +41,16 @@ function Layout({ children }) {
           <a href="https://www.jandjdrivingschool.org" target="_blank" rel="noreferrer" onClick={()=> setOpen(false)}>Main Site</a>
         </nav>
         <div className="portal-user">
-          <div className="avatar">{(user?.name||'S')[0].toUpperCase()}</div>
-          <div style={{flex:1, minWidth:0}}><strong style={{display:'block', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis'}}>{user?.name || 'Student'}</strong><small>{user?.email || 'student@jandj.com'}</small></div>
+          <div className="avatar" style={{overflow:'hidden', padding:0}}>
+            {user?.photo
+              ? <img src={user.photo} alt="" style={{width:'100%',height:'100%',objectFit:'cover'}} />
+              : (user?.name||'S')[0].toUpperCase()}
+          </div>
+          <div style={{flex:1, minWidth:0}}>
+            <small style={{fontSize:10, color:'#9aa1b1', letterSpacing:'.06em', textTransform:'uppercase'}}>Name</small>
+            <strong style={{display:'block', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis'}}>{user?.name || 'Student'}</strong>
+            <small>{user?.email || 'student@jandj.com'}</small>
+          </div>
           <button onClick={()=>{localStorage.removeItem('student_token'); localStorage.removeItem('student_user'); window.location='/login';}} title="Logout"><span className="material-icons">logout</span></button>
         </div>
       </aside>

@@ -16,7 +16,7 @@ export default function Login(){
       const data=await res.json().catch(()=> ({}));
       if(!res.ok||!data.ok) throw new Error(data.error||'Invalid username or password.');
       localStorage.setItem('student_token', data.token);
-      localStorage.setItem('student_user', JSON.stringify({name:data.username,email:data.email,application:data.application||null}));
+      localStorage.setItem('student_user', JSON.stringify({name:(data.application && data.application.applicant) || data.username,email:data.email,photo:data.photo || null,application:data.application||null}));
       nav('/dashboard',{replace:true});
     }catch(err){
       setError(err.message || 'Invalid username or password.');
