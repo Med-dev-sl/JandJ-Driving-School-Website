@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import logo from '../assets/logo.jpeg';
 
 const API = process.env.REACT_APP_API_URL || 'http://127.0.0.1:8000';
@@ -24,7 +25,13 @@ export default function Login(){
   };
   return (
     <div style={{minHeight:'100vh', display:'grid', placeItems:'center', background:'radial-gradient(800px 400px at 20% 10%, rgba(249,150,82,0.18), transparent 60%), #f8f9fb', padding:24}}>
-      <form onSubmit={onSubmit} style={{width:'min(420px,100%)', background:'#fff', border:'2px solid #f99652', borderRadius:0, padding:22}}>
+      <motion.form
+        onSubmit={onSubmit}
+        style={{width:'min(420px,100%)', background:'#fff', border:'2px solid #f99652', borderRadius:0, padding:22}}
+        initial={{ opacity: 0, y: 18, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ duration: 0.45, ease: [0.2, 0.8, 0.2, 1] }}
+      >
         <div style={{display:'flex', gap:12, alignItems:'center', marginBottom:12}}>
           <img src={logo} alt="J&J" style={{width:42, height:42, borderRadius:8, objectFit:'cover', border:'1px solid #e6e8ec'}} />
           <div>
@@ -40,7 +47,7 @@ export default function Login(){
           <p style={{fontSize:12, color:'#6b7280', margin:'4px 0 0', textAlign:'center'}}>No account yet? <Link to="/" style={{color:'#f99652', fontWeight:700}}>Register here</Link></p>
           <p style={{fontSize:11, color:'#9aa1b1', margin:0, textAlign:'center'}}>Only approved applications can login. Pending or rejected applications will show an error.</p>
         </div>
-      </form>
+      </motion.form>
     </div>
   );
 }

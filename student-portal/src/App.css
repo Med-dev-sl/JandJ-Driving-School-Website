@@ -110,3 +110,66 @@
   .card table{font-size:12px}
   .card input,.card select,.card textarea{font-size:16px} /* prevent iOS zoom */
 }
+
+/* ── Shared page hero (compact variant for inner modules) ── */
+.dash-hero-slim{padding:16px 20px}
+.dash-hero-slim h1{font-size:22px}
+.dash-hero-avatar-lg{width:96px; height:120px}
+
+/* ── Charts ── */
+.chart-wrap{width:100%; height:220px}
+.chart-wrap-sm{height:180px}
+.legend{display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:8px; font-size:11px; color:#6b7280}
+.legend i{display:inline-block; width:8px; height:8px; margin-right:6px}
+
+/* ── Schedule slot rows ── */
+.slot-row{display:flex; gap:12px; align-items:center; padding:10px 12px; border-left:4px solid #f99652; background:#fcfcfd; border-top:1px solid #e6e8ec; border-right:1px solid #e6e8ec; border-bottom:1px solid #e6e8ec}
+.slot-time{font-weight:800; font-size:13px; min-width:120px}
+.slot-time span{color:#9aa1b1; font-weight:400}
+.slot-time div{font-size:11px; color:#6b7280; font-weight:400}
+.slot-status{font-size:11px; font-weight:800; padding:3px 8px; white-space:nowrap}
+
+/* ── Search ── */
+.search-bar{display:flex; align-items:center; gap:8px; background:#fff; border:1.5px solid #f99652; border-radius:0; padding:8px 12px; margin-bottom:12px}
+.search-bar .material-icons{font-size:20px; color:#9aa1b1}
+.search-bar input{border:0; background:transparent; outline:0; font-size:13px; width:100%; color:#181a1f}
+
+/* ── Course rows ── */
+.course-row{display:flex; gap:12px; align-items:center}
+.course-thumb{width:80px; height:56px; border:1.5px solid #f99652; border-radius:0; overflow:hidden; background:#f2f3f5; display:grid; place-items:center; flex-shrink:0; color:#9aa1b1}
+.course-thumb img{width:100%; height:100%; object-fit:cover}
+.course-title{font-size:14px}
+.course-tag{background:#fff2e8; border:1px solid #ffd7b8; color:#964905; padding:4px 8px; font-size:11px; font-weight:700; border-radius:0; white-space:nowrap}
+.mini-price-track{height:5px; background:#f2f3f5; border:1px solid #ffd7b8; overflow:hidden; margin-top:6px; max-width:220px}
+.mini-price-bar{height:100%; background:linear-gradient(90deg,#f99652,#e67a2d)}
+
+/* ── Profile info grid + timeline ── */
+.info-grid{display:grid; grid-template-columns:1fr 1fr; gap:10px; font-size:13px}
+.info-grid span{display:block; font-size:11px; color:#9aa1b1; font-weight:700}
+.timeline{display:grid; gap:4px}
+.timeline-step{display:flex; gap:12px; align-items:flex-start; padding:10px 4px; border-bottom:1px solid #f2f3f5; opacity:.45}
+.timeline-step:last-child{border-bottom:0}
+.timeline-step.done{opacity:1}
+.timeline-step.current .timeline-dot{background:#f99652; color:#fff; border-color:#f99652; box-shadow:0 0 0 4px rgba(249,150,82,.18)}
+.timeline-dot{width:28px; height:28px; border-radius:0; border:1.5px solid #e6e8ec; background:#fff; display:grid; place-items:center; font-weight:800; font-size:12px; flex-shrink:0; color:#6b7280}
+.timeline-step.done .timeline-dot{background:#0f5132; border-color:#0f5132; color:#fff}
+.timeline-step strong{display:block; font-size:13px}
+.timeline-step span{font-size:11px; color:#6b7280}
+
+/* ── Loading shimmer ── */
+.shimmer-card{position:relative; overflow:hidden}
+.shimmer-line{height:14px; background:linear-gradient(90deg,#f2f3f5 25%,#e6e8ec 37%,#f2f3f5 63%); background-size:400% 100%; animation:dashShimmerLocal 1.2s ease-in-out infinite; margin-bottom:8px}
+.shimmer-line.short{width:60%}
+@keyframes dashShimmerLocal{0%{background-position:200% 0}100%{background-position:-200% 0}}
+
+@media(max-width:860px){
+  .stat-grid-3{grid-template-columns:1fr 1fr}
+  .info-grid{grid-template-columns:1fr}
+  .slot-row{flex-direction:column; align-items:flex-start}
+  .course-row{flex-direction:column; align-items:flex-start}
+  .course-thumb{width:100%; height:120px}
+}
+@media(max-width:480px){
+  .stat-grid-3{grid-template-columns:1fr}
+  .legend{grid-template-columns:1fr}
+}

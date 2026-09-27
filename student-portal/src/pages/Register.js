@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 
 const API = process.env.REACT_APP_API_URL || 'http://127.0.0.1:8000';
 
@@ -113,7 +114,12 @@ export default function Register(){
   }
 
   return (
-    <div style={{maxWidth:760, margin:'0 auto'}}>
+    <motion.div
+      style={{maxWidth:760, margin:'0 auto'}}
+      initial={{ opacity: 0, y: 14 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.45, ease: [0.2, 0.8, 0.2, 1] }}
+    >
       <div style={{textAlign:'center', marginBottom:16}}>
         <h1 style={{fontFamily:'Fraunces,serif', fontSize:28, margin:'0 0 6px'}}>Student Registration</h1>
         <p style={{color:'#6b7280', margin:0}}>Create your account and apply for a driving program. Already have an account? <a href="/login" style={{color:'#f99652', fontWeight:700}}>Login here</a></p>
@@ -127,8 +133,9 @@ export default function Register(){
       {error && <div style={{background:'#fef3f2', border:'1px solid #fecdc9', color:'#b42318', padding:10, marginBottom:12, fontSize:12}}>{error}</div>}
 
       <form onSubmit={submit} noValidate>
+      <AnimatePresence mode="wait">
         {step===1 && (
-          <div className="card">
+          <motion.div key="reg-step-1" className="card" initial={{opacity:0,x:24}} animate={{opacity:1,x:0}} exit={{opacity:0,x:-24}} transition={{duration:0.28, ease:[0.2,0.8,0.2,1]}}>
             <h3 style={{margin:'0 0 8px'}}>Account</h3>
             <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:12}}>
               <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Username*<input value={form.username} onChange={e=>handleChange('username',e.target.value)} placeholder="jandj_student01" style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}} />{errors.username && <small style={{color:'#b42318'}}>{errors.username}</small>}</label>
@@ -156,20 +163,20 @@ export default function Register(){
               <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Occupation<input value={form.occupation} onChange={e=>handleChange('occupation',e.target.value)} style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}} /></label>
             </div>
             <div style={{display:'flex', justifyContent:'flex-end', marginTop:12}}><button type="button" className="btn primary" onClick={()=> validate(1) && setStep(2)} style={{borderRadius:0}}>Continue →</button></div>
-          </div>
+          </motion.div>
         )}
         {step===2 && (
-          <div className="card">
+          <motion.div key="reg-step-2" className="card" initial={{opacity:0,x:24}} animate={{opacity:1,x:0}} exit={{opacity:0,x:-24}} transition={{duration:0.28, ease:[0.2,0.8,0.2,1]}}>
             <h3>Health & Character</h3>
             {['eye_problem','mental_illness','severe_illness'].map(k=> <label key={k} style={{display:'flex', gap:8, padding:'8px 10px', border:'1.5px solid #f99652', borderRadius:0, marginBottom:6, background: form[k]?'#fff7ed':'#fff'}}><input type="checkbox" checked={form[k]} onChange={()=>handleCheck(k)} /> <span style={{fontSize:13}}>{k.replace(/_/g,' ')}</span></label>)}
             <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left', marginTop:8}}>Temperament<input value={form.temperament} onChange={e=>handleChange('temperament',e.target.value)} style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}} /></label>
             <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Health explanation<textarea value={form.health_explanation} onChange={e=>handleChange('health_explanation',e.target.value)} rows={2} style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}} /></label>
             <div style={{marginTop:8}}>{['invited_to_police','arrested_by_police','detained','charged_with_offence','jailed'].map(k=> <label key={k} style={{display:'flex', gap:8, padding:'8px 10px', border:'1.5px solid #f99652', borderRadius:0, marginBottom:6, background: form[k]?'#fff7ed':'#fff'}}><input type="checkbox" checked={form[k]} onChange={()=>handleCheck(k)} /> <span style={{fontSize:13}}>{k.replace(/_/g,' ')}</span></label>)}</div>
             <div style={{display:'flex', justifyContent:'space-between', marginTop:12}}><button type="button" className="btn" onClick={()=>setStep(1)} style={{borderRadius:0}}>Back</button><button type="button" className="btn primary" onClick={()=> validate(2) && setStep(3)} style={{borderRadius:0}}>Continue →</button></div>
-          </div>
+          </motion.div>
         )}
         {step===3 && (
-          <div className="card">
+          <motion.div key="reg-step-3" className="card" initial={{opacity:0,x:24}} animate={{opacity:1,x:0}} exit={{opacity:0,x:-24}} transition={{duration:0.28, ease:[0.2,0.8,0.2,1]}}>
             <h3>Training</h3>
             <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:12}}>
               <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Training type*<select value={form.training_type} onChange={e=>handleChange('training_type',e.target.value)} style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}}><option value="">Select</option>{courses.map(c=> <option key={c.title} value={c.title}>{c.title}</option>)}</select>{errors.training_type && <small style={{color:'#b42318'}}>{errors.training_type}</small>}</label>
@@ -180,9 +187,10 @@ export default function Register(){
             <label style={{display:'flex', gap:8, marginTop:8, padding:'8px 10px', border:'1.5px solid #f99652', borderRadius:0}}><input type="checkbox" checked={form.driven_before} onChange={()=>handleCheck('driven_before')} /> <span style={{fontSize:13}}>Has driven before</span></label>
             <div style={{display:'flex', justifyContent:'space-between', marginTop:12}}><button type="button" className="btn" onClick={()=>setStep(2)} style={{borderRadius:0}}>Back</button><button type="submit" className="btn primary" disabled={submitting} style={{borderRadius:0}}>{submitting?'Submitting…':'Submit Application'}</button></div>
             <p style={{fontSize:11, color:'#6b7280', marginTop:8}}>Course booking is linked to <a href="https://studentportal.jandjdrivingschool.org" style={{color:'#f99652'}}>studentportal.jandjdrivingschool.org</a> — after submit you’ll be redirected there.</p>
-          </div>
+          </motion.div>
         )}
+      </AnimatePresence>
       </form>
-    </div>
+    </motion.div>
   );
 }

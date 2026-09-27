@@ -1,52 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion, animate } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
+import { StatCard, CHART_COLORS, ORANGE } from '../components/ui';
 
 const API = process.env.REACT_APP_API_URL || 'http://127.0.0.1:8000';
-const ORANGE = '#f99652';
-const CHART_COLORS = ['#f99652', '#0f5132', '#7c3aed', '#964905', '#06b6d4', '#9aa1b1'];
-
 const APP_STATUS = {
   approved: { bg: '#e8f5ee', fg: '#0f5132', border: '#c6e9d6', label: 'Approved' },
   submitted: { bg: '#fff2e8', fg: '#964905', border: '#ffd7b8', label: 'Under review' },
   draft: { bg: '#f2f3f5', fg: '#475467', border: '#e6e8ec', label: 'Draft' },
   rejected: { bg: '#fef3f2', fg: '#b42318', border: '#fecdc9', label: 'Rejected' },
 };
-
-function CountUp({ value, suffix = '' }) {
-  const [display, setDisplay] = useState(0);
-  useEffect(() => {
-    const controls = animate(0, Number(value) || 0, {
-      duration: 0.9, ease: [0.2, 0.8, 0.2, 1],
-      onUpdate: (v) => setDisplay(Math.round(v)),
-    });
-    return () => controls.stop();
-  }, [value]);
-  return <span>{display.toLocaleString()}{suffix}</span>;
-}
-
-function StatCard({ icon, label, value, hint, accent, delay, children }) {
-  return (
-    <motion.div
-      className="stat-card"
-      initial={{ opacity: 0, y: 14, scale: 0.98 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ duration: 0.45, delay, ease: [0.2, 0.8, 0.2, 1] }}
-      whileHover={{ y: -4 }}
-    >
-      <div className="stat-top">
-        <span className="stat-label">{label}</span>
-        <span className="stat-icon" style={{ background: accent }}>
-          <span className="material-icons" style={{ fontSize: 18 }}>{icon}</span>
-        </span>
-      </div>
-      <div className="stat-value"><CountUp value={value} /></div>
-      <div className="stat-hint">{hint}</div>
-      {children}
-    </motion.div>
-  );
-}
 
 function dayKey(d) { return d.toISOString().slice(0, 10); }
 
