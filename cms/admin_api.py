@@ -14,7 +14,7 @@ from .models import (
     AboutPage, AboutPillar, AboutMentor,
     ContactPage, ContactCard, Faq, ContactInquiry,
     SiteFooter, FooterLink, FooterSocial,
-    GalleryHero, GalleryItem, Language, Translation
+    GalleryHero, GalleryItem, Language, Translation, Schedule
 )
 
 # ── Admin login (cross-origin, JSON, csrf_exempt) ──
