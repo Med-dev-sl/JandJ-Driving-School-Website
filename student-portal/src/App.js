@@ -17,6 +17,7 @@ function RequireAuth({ children }) {
 
 function Layout({ children }) {
   const [open, setOpen] = useState(false);
+  const isLoggedIn = !!localStorage.getItem('student_token');
   const user = JSON.parse(localStorage.getItem('student_user') || 'null');
   return (
     <div className="portal">
@@ -32,14 +33,18 @@ function Layout({ children }) {
           <div><strong>J&J Student</strong><span>Portal</span></div>
         </div>
         <nav>
-          <NavLink to="/" end onClick={()=> setOpen(false)}>Register</NavLink>
-          <NavLink to="/login" onClick={()=> setOpen(false)}>Login here</NavLink>
-          <NavLink to="/dashboard" onClick={()=> setOpen(false)}>Dashboard</NavLink>
-          <NavLink to="/schedules" onClick={()=> setOpen(false)}>My Schedules</NavLink>
-          <NavLink to="/courses" onClick={()=> setOpen(false)}>My Courses</NavLink>
-          <NavLink to="/profile" onClick={()=> setOpen(false)}>Profile</NavLink>
-          <a href="https://www.jandjdrivingschool.org" target="_blank" rel="noreferrer" onClick={()=> setOpen(false)}>Main Site</a>
+          {!isLoggedIn && (<>
+            <NavLink to="/" end onClick={()=> setOpen(false)}>Register</NavLink>
+            <NavLink to="/login" onClick={()=> setOpen(false)}>Login here</NavLink>
+          </>)}
+          {isLoggedIn && (<>
+            <NavLink to="/dashboard" onClick={()=> setOpen(false)}>Dashboard</NavLink>
+            <NavLink to="/schedules" onClick={()=> setOpen(false)}>My Schedules</NavLink>
+            <NavLink to="/courses" onClick={()=> setOpen(false)}>My Courses</NavLink>
+            <NavLink to="/profile" onClick={()=> setOpen(false)}>Profile</NavLink>
+          </>)}
         </nav>
+        {isLoggedIn && (
         <div className="portal-user">
           <div className="avatar" style={{overflow:'hidden', padding:0}}>
             {user?.photo
@@ -53,6 +58,7 @@ function Layout({ children }) {
           </div>
           <button onClick={()=>{localStorage.removeItem('student_token'); localStorage.removeItem('student_user'); window.location='/login';}} title="Logout"><span className="material-icons">logout</span></button>
         </div>
+        )}
       </aside>
       <main className="portal-main">{children}</main>
     </div>
