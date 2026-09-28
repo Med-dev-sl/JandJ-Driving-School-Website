@@ -35,6 +35,7 @@ import Languages from './admin/pages/Languages'
 import Users from './admin/pages/Users'
 import StatisticsPage from './admin/pages/Statistics'
 import Schedules from './admin/pages/Schedules'
+import IDCards from './admin/pages/IDCards'
 
 function MainLayout() {
   return (
@@ -72,6 +73,7 @@ function App() {
             <Route path="banners" element={<Banners />} />
             <Route path="inquiries" element={<Inquiries />} />
             <Route path="students" element={<Students />} />
+            <Route path="id-cards" element={<IDCards />} />
             <Route path="gallery" element={<GalleryAdmin />} />
             <Route path="testimonials" element={<Testimonials />} />
             <Route path="about" element={<AboutEditor />} />

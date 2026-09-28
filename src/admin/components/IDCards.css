@@ -1,0 +1,65 @@
+/* ── J&J Student ID Cards — CR80 54mm × 85.6mm ─────────────────────────── */
+.idcard-grid{display:flex; flex-wrap:wrap; gap:18px; align-items:flex-start}
+.idcard-zoom{zoom:2.05}
+.idcard{
+  width:54mm; height:85.6mm; background:#fff; color:#101418;
+  font-family:'Public Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  position:relative; overflow:hidden; border-radius:2.4mm; flex-shrink:0;
+  box-shadow:0 12px 32px rgba(16,24,40,.18);
+  -webkit-print-color-adjust:exact; print-color-adjust:exact;
+}
+/* FRONT */
+.idf-head{background:#101418; color:#fff; padding:2.6mm 3mm 2.4mm; display:flex; gap:2.2mm; align-items:center}
+.idf-logo{width:7.6mm; height:7.6mm; border-radius:1.2mm; object-fit:cover; background:#fff; flex-shrink:0}
+.idf-brand{min-width:0}
+.idf-brand b{display:block; font-family:Fraunces,Georgia,serif; font-size:3.2mm; letter-spacing:.01em; line-height:1.05}
+.idf-brand span{display:block; font-size:1.85mm; font-weight:800; letter-spacing:.22em; color:#f99652; margin-top:.7mm}
+.idf-rule{height:1.1mm; background:linear-gradient(90deg,#f99652,#e67a2d 60%,#964905)}
+.idf-body{display:flex; gap:2.6mm; padding:2.8mm 3mm 0}
+.idf-photo{width:16mm; height:20mm; object-fit:cover; border:.6mm solid #f99652; border-radius:1mm; background:#f2f3f5; flex-shrink:0}
+.idf-photo-ph{width:16mm; height:20mm; border:.6mm solid #d9dce1; border-radius:1mm; background:#f2f3f5; display:grid; place-items:center; color:#9aa1b1; font-size:5mm; font-weight:800; flex-shrink:0}
+.idf-fields{flex:1; min-width:0}
+.idf-label{font-size:1.7mm; color:#9aa1b1; font-weight:800; letter-spacing:.09em}
+.idf-value{font-size:2.55mm; font-weight:800; margin:.2mm 0 1.3mm; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.idf-value.name{font-size:2.9mm}
+.idf-meta{display:flex; gap:2mm; padding:0 3mm}
+.idf-meta .m{flex:1}
+.idf-sign{margin:1.8mm 3mm 0}
+.idf-signbox{height:6.6mm; border:.4mm solid #d9dce1; border-radius:.8mm; background:linear-gradient(#fff,#fff) padding-box, repeating-linear-gradient(135deg,#f2f3f5 0 1mm,#fff 1mm 2mm); border-bottom:.5mm solid #101418}
+.idf-signcap{font-size:1.7mm; color:#9aa1b1; letter-spacing:.06em; margin-top:.6mm}
+.idf-holo{position:absolute; right:2.6mm; bottom:12.5mm; width:8.6mm; height:8.6mm; border-radius:50%;
+  background:radial-gradient(circle at 35% 32%,#ffe9d2 0%,#f99652 45%,#964905 78%,#5b2c05 100%);
+  box-shadow:0 0 0 .5mm rgba(255,255,255,.7), 0 1mm 2mm rgba(0,0,0,.25)}
+.idf-holo::after{content:"J&J"; position:absolute; inset:0; display:grid; place-items:center; color:#fff; font-size:2mm; font-weight:800; letter-spacing:.05em}
+.idf-foot{position:absolute; left:0; right:0; bottom:0; background:#f99652; color:#fff; font-size:1.85mm; font-weight:800; letter-spacing:.04em; text-align:center; padding:1.5mm 2mm}
+/* BACK */
+.idb-mag{height:9mm; background:#0b0b0c; margin-top:4.5mm}
+.idb-body{padding:2.6mm 3mm 0}
+.idb-title{font-size:2.2mm; font-weight:800; letter-spacing:.14em; color:#964905; margin-bottom:1mm}
+.idb-terms{font-size:1.9mm; line-height:1.5; color:#475467}
+.idb-qrrow{display:flex; gap:2.6mm; align-items:center; margin-top:2.2mm}
+.idb-qr{width:20mm; height:20mm; border:.5mm solid #e6e8ec; border-radius:1mm; background:#fff; object-fit:contain; flex-shrink:0}
+.idb-qrmeta{font-size:1.9mm; color:#475467}
+.idb-qrmeta b{display:block; font-size:2.2mm; color:#101418; letter-spacing:.1em}
+.idb-qrmeta code{font-size:1.8mm; background:#f2f3f5; border:1px solid #e6e8ec; padding:.3mm 1mm; word-break:break-all}
+.idb-issued{display:flex; gap:2mm; margin-top:2.2mm}
+.idb-issued .m{flex:1}
+.idb-signline{border-bottom:.5mm solid #101418; height:5.5mm}
+.idb-foot{position:absolute; left:0; right:0; bottom:0; background:#101418; color:#cbd0d8; font-size:1.8mm; text-align:center; padding:1.8mm 2mm; letter-spacing:.03em}
+/* capture staging (off-screen, zoom 1 for exact 638px render) */
+.idcard-capture{position:fixed; left:-10000px; top:0; z-index:-1}
+/* screen-only vs print-only */
+@media screen{ .idcard-print-area{display:none} }
+@media print{
+  @page{size:54mm 85.6mm; margin:0}
+  body{background:#fff !important}
+  body *{visibility:hidden}
+  .idcard-print-area, .idcard-print-area *{visibility:visible}
+  .idcard-print-area{display:block !important; position:absolute; left:0; top:0}
+  .admin-sidebar, .admin-topbar, .no-print{display:none !important}
+  .admin-main{margin-left:0 !important}
+  .admin-content{padding:0 !important}
+  .idcard{box-shadow:none; margin:0}
+  .idcard-page{width:54mm; height:85.6mm; page-break-after:always; page-break-inside:avoid}
+  .idcard-page:last-child{page-break-after:auto}
+}

@@ -13,6 +13,7 @@ const navGroups = [
       { to: '/admin/schedules', label: 'Schedules', icon: 'calendar_month' },
       { to: '/admin/inquiries', label: 'Inquiries', icon: 'mail' },
       { to: '/admin/students', label: 'Registrations', icon: 'how_to_reg' },
+      { to: '/admin/id-cards', label: 'ID Cards', icon: 'badge' },
     ],
   },
   {
