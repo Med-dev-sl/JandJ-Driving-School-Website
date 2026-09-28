@@ -64,7 +64,7 @@ function IDFront({ s, photo }){
         <div><div className="idf-label">VALID THRU</div><div className="idf-value">{validThru()}</div></div>
       </div>
       <div className="idf-holo" />
-      <div className="idf-foot">www.jandjdrivingschool.org • info@jandjdrivingschool.org</div>
+      <div className="idf-foot">68 Sombo Street, Kenema, Eastern Region • info@jandjdrivingschool.org</div>
     </div>
   )
 }
@@ -79,15 +79,15 @@ function IDBack({ s, qr }){
       <div className="idb-lbody">
         <div className="idb-left">
           <div className="idb-title">TERMS OF USE</div>
-          <div className="idb-terms">
-            This card remains the property of J &amp; J Driving School. It is non-transferable
-            and must be presented on request. If found, please return to 7420 Ridge Blvd,
-            Brooklyn, NY 11209 or call 1-800-DRIVE-JJ.
-          </div>
+        <div className="idb-terms">
+          This card remains the property of J &amp; J Driving School. It is non-transferable
+          and must be presented on request. If found, please return to 68 Sombo Street,
+          Kenema, Eastern Region or call 1-800-DRIVE-JJ.
+        </div>
           <div className="idb-signrow">
             <div className="m"><div className="idf-label">ISSUED</div><div className="idf-value">{ISSUED}</div></div>
             <div className="m"><div className="idf-signline" /><div className="idf-signcap">HOLDER'S SIGNATURE</div></div>
-            <div className="m"><div className="idf-signline" /><div className="idf-signcap">REGISTRAR</div></div>
+            <div className="m"><div className="idf-signline" /><div className="idf-signcap">PROPRIETOR</div></div>
           </div>
         </div>
         <div className="idb-right">
@@ -101,7 +101,7 @@ function IDBack({ s, qr }){
           </div>
         </div>
       </div>
-      <div className="idb-foot">Freetown, Sierra Leone • Brooklyn, NY • Drive with confidence</div>
+      <div className="idb-foot">68 Sombo Street, Kenema, Eastern Region • Drive with confidence</div>
     </div>
   )
 }
@@ -312,14 +312,21 @@ export default function IDCards(){
             {!selected.length && <div style={{padding:20, textAlign:'center', color:'#6b7280', fontSize:13}}>Select students above to preview their ID cards.</div>}
             <div className="idcard-grid">
               {selected.map(s=>(
-                <motion.div key={s.id} initial={{opacity:0, scale:0.97}} animate={{opacity:1, scale:1}} style={{display:'flex', gap:12, flexWrap:'wrap', alignItems:'flex-start'}}>
-                  <div>
-                    <div style={{fontSize:11, fontWeight:800, color:'#6b7280', marginBottom:6}}>FRONT — {s.application_number}</div>
-                    <div className="idcard-zoom-land"><IDFront s={s} photo={photos[s.id] || s.passport_photo || s.photo || s.image} /></div>
+                <motion.div key={s.id} initial={{opacity:0, scale:0.97}} animate={{opacity:1, scale:1}} style={{border:'1px solid #e6e8ec', borderRadius:10, overflow:'hidden', background:'#fcfcfd'}}>
+                  <div style={{display:'flex', alignItems:'center', gap:8, padding:'8px 12px', borderBottom:'1px solid #e6e8ec', background:'#fff'}}>
+                    <span className="material-icons" style={{fontSize:16, color:'#f99652'}}>badge</span>
+                    <strong style={{fontSize:12}}>{s.application_number}</strong>
+                    <span style={{fontSize:11, color:'#6b7280'}}>{`${s.other_names || ''} ${s.surname || ''}`.trim() || '—'}</span>
                   </div>
-                  <div>
-                    <div style={{fontSize:11, fontWeight:800, color:'#6b7280', marginBottom:6}}>BACK — {s.application_number}</div>
-                    <div className="idcard-zoom-land"><IDBack s={s} qr={qrs[s.id]} /></div>
+                  <div style={{display:'flex', gap:0, flexWrap:'wrap', alignItems:'stretch'}}>
+                    <div style={{padding:12, borderRight:'1px dashed #e6e8ec'}}>
+                      <div style={{fontSize:11, fontWeight:800, color:'#964905', background:'#fff2e8', border:'1px solid #ffd7b8', display:'inline-block', padding:'2px 8px', marginBottom:6}}>FRONT</div>
+                      <div className="idcard-zoom-land"><IDFront s={s} photo={photos[s.id] || s.passport_photo || s.photo || s.image} /></div>
+                    </div>
+                    <div style={{padding:12}}>
+                      <div style={{fontSize:11, fontWeight:800, color:'#0f5132', background:'#e8f5ee', border:'1px solid #c6e9d6', display:'inline-block', padding:'2px 8px', marginBottom:6}}>BACK</div>
+                      <div className="idcard-zoom-land"><IDBack s={s} qr={qrs[s.id]} /></div>
+                    </div>
                   </div>
                 </motion.div>
               ))}
