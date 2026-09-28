@@ -1,0 +1,48 @@
+/* ── Public credential verification (QR landing) ───────────────────────── */
+.verify-page{
+  min-height:100svh; display:grid; place-items:center; padding:32px 16px;
+  background:
+    radial-gradient(900px 420px at 15% 0%, rgba(249,150,82,.14), transparent 60%),
+    radial-gradient(700px 380px at 90% 100%, rgba(150,73,5,.10), transparent 60%),
+    #f8f9fb;
+}
+.verify-shell{width:min(560px,100%)}
+.verify-brand{display:flex; gap:12px; align-items:center; justify-content:center; margin-bottom:18px}
+.verify-brand img{width:46px; height:46px; border-radius:10px; object-fit:cover; border:1px solid #e6e8ec; background:#fff}
+.verify-brand strong{display:block; font-family:Fraunces,Georgia,serif; font-size:17px; letter-spacing:-.01em}
+.verify-brand span{font-size:12px; color:#6b7280}
+.verify-card{
+  background:#fff; border:1.5px solid #e6e8ec; border-radius:16px; padding:28px 26px;
+  box-shadow:0 12px 32px rgba(16,24,40,.10); text-align:center;
+  animation:verifyIn .45s cubic-bezier(.2,.8,.2,1) both;
+}
+@keyframes verifyIn{from{opacity:0; transform:translateY(12px) scale(.98)} to{opacity:1; transform:none}}
+.verify-valid{border-top:5px solid #0f5132}
+.verify-invalid{border-top:5px solid #b42318}
+.verify-loading{color:#6b7280}
+.verify-loading .loader-spinner{width:34px; height:34px; border-radius:50%; border:3px solid #ffd7b8; border-top-color:#f99652; display:inline-block; animation:verifySpin 1s linear infinite}
+@keyframes verifySpin{to{transform:rotate(360deg)}}
+.verify-seal{width:60px; height:60px; border-radius:50%; display:grid; place-items:center; margin:0 auto 12px}
+.verify-seal .material-icons{font-size:32px}
+.verify-seal.valid{background:#e8f5ee; color:#0f5132; border:1.5px solid #c6e9d6}
+.verify-seal.invalid{background:#fef3f2; color:#b42318; border:1.5px solid #fecdc9}
+.verify-card h1{font-family:Fraunces,Georgia,serif; font-size:24px; margin:0 0 6px; letter-spacing:-.02em}
+.verify-sub{color:#6b7280; font-size:13px; margin:0 0 4px}
+.verify-id{color:#6b7280; font-size:13px}
+.verify-id code{font-size:12px}
+.verify-idrow{display:flex; gap:14px; align-items:center; text-align:left; background:#fcfcfd; border:1px solid #e6e8ec; border-radius:12px; padding:14px; margin:16px 0}
+.verify-photo{width:72px; height:88px; border-radius:8px; object-fit:cover; border:1.5px solid #f99652; background:#f2f3f5; flex-shrink:0}
+.verify-photo-ph{display:grid; place-items:center; font-weight:800; font-size:28px; color:#fff; background:#f99652}
+.verify-who strong{display:block; font-size:16px}
+.verify-who span{display:block; font-size:12px; color:#6b7280; margin-top:2px}
+.verify-pill{display:inline-block !important; margin-top:6px; font-size:11px; font-weight:800; background:#e8f5ee; color:#0f5132; border:1px solid #c6e9d6; border-radius:999px; padding:3px 9px}
+.verify-grid{display:grid; grid-template-columns:1fr 1fr; gap:10px; text-align:left; margin:4px 0 18px}
+.verify-grid .span{grid-column:1 / -1}
+.verify-grid div{background:#fcfcfd; border:1px solid #e6e8ec; border-radius:10px; padding:10px 12px}
+.verify-grid dt{font-size:10.5px; font-weight:800; letter-spacing:.07em; text-transform:uppercase; color:#9aa1b1}
+.verify-grid dd{margin:3px 0 0; font-size:13px; font-weight:600; word-break:break-word}
+.verify-btn{display:inline-block; background:linear-gradient(135deg,#f99652,#e67a2d); color:#fff; font-weight:800; font-size:13px; text-decoration:none; border-radius:10px; padding:11px 18px}
+@media(max-width:480px){
+  .verify-grid{grid-template-columns:1fr}
+  .verify-idrow{flex-direction:column; text-align:center}
+}

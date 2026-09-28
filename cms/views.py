@@ -667,6 +667,42 @@ def public_registration_api(request):
 
 
 @csrf_exempt
+def verify_api(request, application_number):
+    """Public ID-card verification — scanned from the card QR.
+
+    Only approved applications disclose details. Anything else returns
+    valid:false with a generic message (no personal data leaks).
+    """
+    if request.method == 'OPTIONS':
+        resp = JsonResponse({})
+        return _add_cors(resp, request)
+    if request.method != 'GET':
+        resp = JsonResponse({'ok': False, 'error': 'Method not allowed.'}, status=405)
+        return _add_cors(resp, request)
+    from config.models import StudentApplication
+    app = StudentApplication.objects.filter(application_number__iexact=(application_number or '').strip()).first()
+    if app is None or app.status != 'approved':
+        resp = JsonResponse({'ok': True, 'valid': False,
+                             'message': 'No valid credential found for this ID. Contact info@jandjdrivingschool.org.'})
+        return _add_cors(resp, request)
+    from datetime import date as date_cls
+    valid_thru = date_cls.today().replace(year=date_cls.today().year + 1).strftime('%m/%Y')
+    resp = JsonResponse({'ok': True, 'valid': True,
+                         'full_name': f"{app.other_names} {app.surname}".strip(),
+                         'application_number': app.application_number,
+                         'training_type': app.training_type,
+                         'training_duration': app.training_duration,
+                         'phone': app.phone_numbers,
+                         'address': app.address,
+                         'province': app.birth_region or '',
+                         'city': app.birth_city or '',
+                         'photo': request.build_absolute_uri(app.passport_photo.url) if app.passport_photo else None,
+                         'status': app.status,
+                         'valid_thru': valid_thru})
+    return _add_cors(resp, request)
+
+
+@csrf_exempt
 def testimonials_api(request):
     if request.method == 'OPTIONS':
         resp = JsonResponse({})

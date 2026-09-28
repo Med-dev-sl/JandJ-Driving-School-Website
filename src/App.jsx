@@ -15,6 +15,7 @@ import ChatBot from './components/ChatBot'
 import ThemeToggle from './components/ThemeToggle'
 import TextSize from './components/TextSize'
 import RegistrationPage from './components/RegistrationPage'
+import Verify from './components/Verify'
 import './styles/dark.css'
 import './styles/textsize.css'
 // Admin
@@ -63,6 +64,7 @@ function App() {
             <Route path="/gallery" element={<Gallery />} />
           </Route>
           <Route path="/register" element={<RegistrationPage />} />
+          <Route path="/verify/:applicationNumber" element={<Verify />} />
 
           {/* Admin - every page fully managed in React (Django remains as fallback) */}
           <Route path="/admin/login" element={<AdminLogin />} />

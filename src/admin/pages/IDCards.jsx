@@ -27,33 +27,42 @@ function validThru(){
 const ISSUED = new Date().toLocaleDateString('en-GB',{ day:'2-digit', month:'short', year:'numeric' })
 
 function IDFront({ s, photo }){
+  const province = s.birth_region || s.province || ''
   return (
     <div className="idcard">
+      <img className="idf-mark" src={logo} alt="" aria-hidden="true" />
+      <div className="idf-sheen" aria-hidden="true" />
       <div className="idf-head">
         <img className="idf-logo" src={logo} alt="" />
         <div className="idf-brand"><b>J &amp; J DRIVING SCHOOL</b><span>STUDENT IDENTITY CARD</span></div>
+        <div className="idf-chip">J&amp;J</div>
       </div>
       <div className="idf-rule" />
+      <div className="idf-guillo" aria-hidden="true" />
       <div className="idf-body">
         {photo
           ? <img className="idf-photo" src={photo} alt="" />
           : <div className="idf-photo-ph">{(fullName(s)[0] || 'J').toUpperCase()}</div>}
         <div className="idf-fields">
           <div className="idf-label">FULL NAME</div>
-          <div className="idf-value name">{fullName(s).toUpperCase()}</div>
+          <div className="idf-value name">{fullName(s).toUpperCase().slice(0, 30)}</div>
           <div className="idf-label">STUDENT ID NO</div>
-          <div className="idf-value">{s.application_number || '—'}</div>
-          <div className="idf-label">PROGRAMME</div>
-          <div className="idf-value">{(s.training_type || '—').toUpperCase().slice(0, 26)}</div>
-          <div className="idf-label">DATE OF BIRTH</div>
-          <div className="idf-value">{fmtDate(s.date_of_birth || s.dob)}</div>
+          <div className="idf-value idno">{s.application_number || '—'}</div>
         </div>
       </div>
-      <div className="idf-meta">
-        <div className="m"><div className="idf-label">PHONE</div><div className="idf-value">{s.phone_numbers || s.phone || '—'}</div></div>
-        <div className="m"><div className="idf-label">VALID THRU</div><div className="idf-value">{validThru()}</div></div>
+      <div className="idf-grid">
+        <div className="span2"><div className="idf-label">PROGRAMME</div><div className="idf-value">{(s.training_type || '—').toUpperCase().slice(0, 34)}</div></div>
+        <div><div className="idf-label">DATE OF BIRTH</div><div className="idf-value">{fmtDate(s.date_of_birth || s.dob)}</div></div>
+        <div><div className="idf-label">PHONE</div><div className="idf-value">{s.phone_numbers || s.phone || '—'}</div></div>
+        <div className="span2"><div className="idf-label">EMAIL</div><div className="idf-value">{(s.email || '—').slice(0, 36)}</div></div>
+        <div className="span2"><div className="idf-label">ADDRESS</div><div className="idf-value addr">{s.address || '—'}</div></div>
+        <div><div className="idf-label">PROVINCE</div><div className="idf-value">{(province || '—').toUpperCase().slice(0, 16)}</div></div>
+        <div><div className="idf-label">VALID THRU</div><div className="idf-value">{validThru()}</div></div>
       </div>
-      <div className="idf-sign"><div className="idf-signbox" /><div className="idf-signcap">HOLDER'S SIGNATURE</div></div>
+      <div className="idf-sign">
+        <div className="col"><div className="idf-signbox" /><div className="idf-signcap">HOLDER'S SIGNATURE</div></div>
+        <div className="col"><div className="idf-signbox" /><div className="idf-signcap">DATE ISSUED — {ISSUED}</div></div>
+      </div>
       <div className="idf-holo" />
       <div className="idf-foot">www.jandjdrivingschool.org • info@jandjdrivingschool.org</div>
     </div>
@@ -63,7 +72,10 @@ function IDFront({ s, photo }){
 function IDBack({ s, qr }){
   return (
     <div className="idcard">
+      <img className="idf-mark" src={logo} alt="" aria-hidden="true" />
+      <div className="idf-sheen" aria-hidden="true" />
       <div className="idb-mag" />
+      <div className="idb-goldrule" aria-hidden="true" />
       <div className="idb-body">
         <div className="idb-title">TERMS OF USE</div>
         <div className="idb-terms">
@@ -78,11 +90,11 @@ function IDBack({ s, qr }){
           <div className="idb-qrmeta">
             <b>SCAN TO VERIFY</b>
             <code>{VERIFY_BASE}/{s.application_number || s.id}</code>
-            <div style={{marginTop:'1mm'}}>ID: {s.application_number || '—'}</div>
+            <div style={{marginTop:'1mm'}}>ID: {s.application_number || '—'} • {(s.training_type || '').slice(0, 24)}</div>
           </div>
         </div>
         <div className="idb-issued">
-          <div className="m"><div className="idf-label">ISSUED</div><div className="idf-value">{ISSUED}</div></div>
+          <div className="m"><div className="idf-label">HOLDER</div><div className="idf-value">{fullName(s).toUpperCase().slice(0, 24)}</div></div>
           <div className="m"><div className="idf-signline" /><div className="idf-signcap">REGISTRAR</div></div>
         </div>
       </div>
