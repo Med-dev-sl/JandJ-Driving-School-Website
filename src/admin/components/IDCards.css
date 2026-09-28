@@ -1,8 +1,9 @@
-/* ── J&J Student ID Cards — CR80 54mm × 85.6mm, premium brand design ────── */
+/* ── J&J Student ID Cards — CR80 LANDSCAPE 85.6mm × 54mm, premium brand ── */
 .idcard-grid{display:flex; flex-wrap:wrap; gap:18px; align-items:flex-start}
 .idcard-zoom{zoom:2.05}
+.idcard-zoom-land{zoom:1.5}
 .idcard{
-  width:54mm; height:85.6mm; background:#fff; color:#101418;
+  width:85.6mm; height:54mm; background:#fff; color:#101418;
   font-family:'Public Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
   position:relative; overflow:hidden; border-radius:2.4mm; flex-shrink:0;
   display:flex; flex-direction:column;
@@ -11,64 +12,66 @@
 }
 .idcard > *:not(.idf-mark):not(.idf-sheen){position:relative; z-index:1}
 /* watermark + sheen */
-.idf-mark{position:absolute; width:46mm; left:50%; top:47%; transform:translate(-50%,-50%) rotate(-14deg); opacity:.07; pointer-events:none; z-index:0}
+.idf-mark{position:absolute; width:52mm; left:50%; top:50%; transform:translate(-50%,-50%) rotate(-14deg); opacity:.07; pointer-events:none; z-index:0}
 .idf-sheen{position:absolute; inset:0; pointer-events:none; z-index:2;
   background:linear-gradient(115deg,transparent 42%,rgba(255,255,255,.16) 47%,transparent 55%)}
 /* FRONT header */
-.idf-head{background:linear-gradient(135deg,#101418 0%,#1d232b 70%,#241a10 100%); color:#fff; padding:2.2mm 3mm 2mm; display:flex; gap:2.2mm; align-items:center}
-.idf-logo{width:6.8mm; height:6.8mm; border-radius:1.2mm; object-fit:cover; background:#fff; flex-shrink:0; border:.4mm solid rgba(212,175,55,.8)}
+.idf-head{background:linear-gradient(135deg,#101418 0%,#1d232b 70%,#241a10 100%); color:#fff; padding:1.8mm 3mm 1.6mm; display:flex; gap:2.2mm; align-items:center}
+.idf-logo{width:6.4mm; height:6.4mm; border-radius:1.2mm; object-fit:cover; background:#fff; flex-shrink:0; border:.4mm solid rgba(212,175,55,.8)}
 .idf-brand{min-width:0; flex:1}
-.idf-brand b{display:block; font-family:Fraunces,Georgia,serif; font-size:3mm; letter-spacing:.01em; line-height:1.05}
-.idf-brand span{display:block; font-size:1.7mm; font-weight:800; letter-spacing:.2em; color:#f99652; margin-top:.6mm}
-.idf-chip{width:6.6mm; height:6.6mm; border-radius:50%; border:.45mm solid #d4af37; color:#d4af37; font-size:1.7mm; font-weight:800; display:grid; place-items:center; flex-shrink:0; letter-spacing:.02em}
+.idf-brand b{display:block; font-family:Fraunces,Georgia,serif; font-size:2.9mm; letter-spacing:.01em; line-height:1.05}
+.idf-brand span{display:block; font-size:1.6mm; font-weight:800; letter-spacing:.2em; color:#f99652; margin-top:.5mm}
+.idf-chip{width:6.2mm; height:6.2mm; border-radius:50%; border:.45mm solid #d4af37; color:#d4af37; font-size:1.6mm; font-weight:800; display:grid; place-items:center; flex-shrink:0; letter-spacing:.02em}
 .idf-rule{height:1mm; background:linear-gradient(90deg,#f99652,#e67a2d 55%,#964905)}
-.idf-guillo{height:1.5mm; opacity:.9;
+.idf-guillo{height:1.4mm; opacity:.9;
   background:repeating-linear-gradient(135deg,#d4af37 0 .28mm,transparent .28mm 1mm,#f99652 1mm 1.28mm,transparent 1.28mm 2.1mm)}
-/* FRONT body */
-.idf-body{display:flex; gap:2.4mm; padding:2.2mm 3mm 0; align-items:flex-start}
-.idf-photo{width:15mm; height:18.5mm; object-fit:cover; border:.55mm solid #f99652; border-radius:.9mm; background:#f2f3f5; flex-shrink:0}
-.idf-photo-ph{width:15mm; height:18.5mm; border:.55mm solid #d9dce1; border-radius:.9mm; background:linear-gradient(135deg,#f2f3f5,#e6e8ec); display:grid; place-items:center; color:#9aa1b1; font-size:4.6mm; font-weight:800; flex-shrink:0}
-.idf-fields{flex:1; min-width:0; padding-top:.2mm}
-.idf-label{font-size:1.6mm; color:#9aa1b1; font-weight:800; letter-spacing:.09em}
-.idf-value{font-size:2.3mm; font-weight:800; margin:.2mm 0 1.2mm; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.25}
-.idf-value.name{font-size:2.75mm; letter-spacing:.01em}
-.idf-value.idno{color:#964905; letter-spacing:.05em}
-/* FRONT field grid */
-.idf-grid{flex:1; align-content:start; display:grid; grid-template-columns:1fr 1fr; gap:.9mm 2.2mm; padding:1.6mm 3mm 0}
-.idf-grid .span2{grid-column:1 / -1}
-.idf-grid .addr{max-height:6.4mm; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; white-space:normal; line-height:1.35}
-/* signature */
-.idf-sign{margin:1.4mm 3mm 0; display:flex; gap:2mm; align-items:flex-end}
-.idf-sign .col{flex:1}
-.idf-signbox{height:5.6mm; border:.4mm solid #d9dce1; border-radius:.7mm; border-bottom:.5mm solid #101418;
-  background:repeating-linear-gradient(135deg,#fafafa 0 1mm,#f2f3f5 1mm 2mm)}
+/* FRONT body: photo + identity */
+.idf-lbody{display:flex; gap:2.6mm; padding:1.8mm 3mm 0; align-items:flex-start}
+.idf-photocol{flex-shrink:0}
+.idf-photo{width:15mm; height:18mm; object-fit:cover; border:.55mm solid #f99652; border-radius:.9mm; background:#f2f3f5; display:block}
+.idf-photo-ph{width:15mm; height:18mm; border:.55mm solid #d9dce1; border-radius:.9mm; background:linear-gradient(135deg,#f2f3f5,#e6e8ec); display:grid; place-items:center; color:#9aa1b1; font-size:4.6mm; font-weight:800}
 .idf-signcap{font-size:1.6mm; color:#9aa1b1; letter-spacing:.06em; margin-top:.5mm}
-.idf-holo{position:absolute; right:2.6mm; bottom:11.5mm; width:8mm; height:8mm; border-radius:50%; z-index:1;
+.idf-signline{border-bottom:.5mm solid #101418; height:4.6mm}
+.idf-photo-ph{width:15mm; height:18mm; border:.55mm solid #d9dce1; border-radius:.9mm; background:linear-gradient(135deg,#f2f3f5,#e6e8ec); display:grid; place-items:center; color:#9aa1b1; font-size:4.6mm; font-weight:800}
+.idf-fields{flex:1; min-width:0; padding-top:.1mm}
+.idf-label{font-size:1.6mm; color:#9aa1b1; font-weight:800; letter-spacing:.09em}
+.idf-value{font-size:2.25mm; font-weight:800; margin:.2mm 0 1.1mm; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.25}
+.idf-value.name{font-size:2.7mm; letter-spacing:.01em}
+.idf-value.idno{color:#964905; letter-spacing:.05em}
+.idf-minirow{display:flex; gap:2.2mm}
+.idf-minirow .m{flex:1; min-width:0}
+/* FRONT field grid */
+.idf-grid{flex:1; align-content:start; display:grid; grid-template-columns:1fr 1fr; gap:.8mm 2.4mm; padding:1.2mm 3mm 0}
+.idf-grid .span2{grid-column:1 / -1}
+.idf-grid .addr{max-height:6mm; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; white-space:normal; line-height:1.35}
+/* signature + holo */
+.idf-holo{position:absolute; right:3mm; bottom:7.6mm; width:7.6mm; height:7.6mm; border-radius:50%; z-index:1;
   background:radial-gradient(circle at 35% 32%,#ffe9d2 0%,#f99652 45%,#964905 78%,#5b2c05 100%);
   box-shadow:0 0 0 .5mm rgba(255,255,255,.7), 0 1mm 2mm rgba(0,0,0,.25)}
-.idf-holo::after{content:"J&J"; position:absolute; inset:0; display:grid; place-items:center; color:#fff; font-size:1.9mm; font-weight:800; letter-spacing:.05em}
-.idf-foot{background:linear-gradient(90deg,#e67a2d,#f99652 50%,#e67a2d); color:#fff; font-size:1.8mm; font-weight:800; letter-spacing:.05em; text-align:center; padding:1.7mm 2mm; margin-top:auto}
+.idf-holo::after{content:"J&J"; position:absolute; inset:0; display:grid; place-items:center; color:#fff; font-size:1.8mm; font-weight:800; letter-spacing:.05em}
+.idf-foot{background:linear-gradient(90deg,#e67a2d,#f99652 50%,#e67a2d); color:#fff; font-size:1.75mm; font-weight:800; letter-spacing:.05em; text-align:center; padding:1.4mm 2mm; margin-top:auto}
 /* BACK */
-.idb-mag{height:9mm; background:linear-gradient(#1a1a1c,#0b0b0c); margin-top:4.5mm}
+.idb-mag{height:8mm; background:linear-gradient(#1a1a1c,#0b0b0c); margin-top:2.6mm}
 .idb-goldrule{height:.8mm; background:linear-gradient(90deg,transparent,#d4af37 20%,#d4af37 80%,transparent)}
-.idb-body{padding:2.2mm 3mm 0; flex:1}
-.idb-title{font-size:2.1mm; font-weight:800; letter-spacing:.14em; color:#964905; margin-bottom:.8mm}
-.idb-terms{font-size:1.85mm; line-height:1.5; color:#475467}
-.idb-qrrow{display:flex; gap:2.4mm; align-items:center; margin-top:2mm}
-.idb-qr{width:19mm; height:19mm; border:.5mm solid #e6e8ec; border-radius:1mm; background:#fff; object-fit:contain; flex-shrink:0}
-.idb-qrmeta{font-size:1.85mm; color:#475467; min-width:0}
-.idb-qrmeta b{display:block; font-size:2.1mm; color:#101418; letter-spacing:.1em}
-.idb-qrmeta code{font-size:1.7mm; background:#f2f3f5; border:1px solid #e6e8ec; padding:.3mm 1mm; word-break:break-all}
-.idb-issued{display:flex; gap:2mm; margin-top:2mm}
-.idb-issued .m{flex:1}
-.idb-signline{border-bottom:.5mm solid #101418; height:5mm}
-.idb-foot{background:#101418; color:#cbd0d8; font-size:1.75mm; text-align:center; padding:1.8mm 2mm; letter-spacing:.03em; margin-top:auto}
-/* capture staging (off-screen, zoom 1 for exact 638px render) */
+.idb-lbody{flex:1; display:flex; gap:3mm; padding:1.8mm 3mm 0; min-height:0}
+.idb-left{flex:1; min-width:0}
+.idb-title{font-size:2mm; font-weight:800; letter-spacing:.14em; color:#964905; margin-bottom:.7mm}
+.idb-terms{font-size:1.8mm; line-height:1.5; color:#475467}
+.idb-signrow{display:flex; gap:2.2mm; margin-top:1.6mm}
+.idb-signrow .m{flex:1; min-width:0}
+.idb-signline{border-bottom:.5mm solid #101418; height:4.6mm}
+.idb-right{width:24mm; flex-shrink:0; display:flex; flex-direction:column; align-items:center}
+.idb-qr{width:19mm; height:19mm; border:.5mm solid #e6e8ec; border-radius:1mm; background:#fff; object-fit:contain}
+.idb-qrmeta{font-size:1.75mm; color:#475467; text-align:center; margin-top:1mm}
+.idb-qrmeta b{display:block; font-size:1.9mm; color:#101418; letter-spacing:.1em}
+.idb-qrmeta code{font-size:1.6mm; background:#f2f3f5; border:1px solid #e6e8ec; padding:.2mm .8mm; word-break:break-all}
+.idb-foot{background:#101418; color:#cbd0d8; font-size:1.7mm; text-align:center; padding:1.5mm 2mm; letter-spacing:.03em; margin-top:auto}
+/* capture staging (off-screen, zoom 1 for exact 1013px render) */
 .idcard-capture{position:fixed; left:-10000px; top:0; z-index:-1}
 /* screen-only vs print-only */
 @media screen{ .idcard-print-area{display:none} }
 @media print{
-  @page{size:54mm 85.6mm; margin:0}
+  @page{size:85.6mm 54mm; margin:0}
   body{background:#fff !important}
   body *{visibility:hidden}
   .idcard-print-area, .idcard-print-area *{visibility:visible}
@@ -77,6 +80,6 @@
   .admin-main{margin-left:0 !important}
   .admin-content{padding:0 !important}
   .idcard{box-shadow:none; margin:0}
-  .idcard-page{width:54mm; height:85.6mm; page-break-after:always; page-break-inside:avoid}
+  .idcard-page{width:85.6mm; height:54mm; page-break-after:always; page-break-inside:avoid}
   .idcard-page:last-child{page-break-after:auto}
 }

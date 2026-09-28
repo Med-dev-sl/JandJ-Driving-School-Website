@@ -39,29 +39,29 @@ function IDFront({ s, photo }){
       </div>
       <div className="idf-rule" />
       <div className="idf-guillo" aria-hidden="true" />
-      <div className="idf-body">
-        {photo
-          ? <img className="idf-photo" src={photo} alt="" />
-          : <div className="idf-photo-ph">{(fullName(s)[0] || 'J').toUpperCase()}</div>}
+      <div className="idf-lbody">
+        <div className="idf-photocol">
+          {photo
+            ? <img className="idf-photo" src={photo} alt="" />
+            : <div className="idf-photo-ph">{(fullName(s)[0] || 'J').toUpperCase()}</div>}
+        </div>
         <div className="idf-fields">
           <div className="idf-label">FULL NAME</div>
-          <div className="idf-value name">{fullName(s).toUpperCase().slice(0, 30)}</div>
+          <div className="idf-value name">{fullName(s).toUpperCase().slice(0, 32)}</div>
           <div className="idf-label">STUDENT ID NO</div>
           <div className="idf-value idno">{s.application_number || '—'}</div>
+          <div className="idf-minirow">
+            <div className="m"><div className="idf-label">DATE OF BIRTH</div><div className="idf-value">{fmtDate(s.date_of_birth || s.dob)}</div></div>
+            <div className="m"><div className="idf-label">PHONE</div><div className="idf-value">{s.phone_numbers || s.phone || '—'}</div></div>
+          </div>
         </div>
       </div>
       <div className="idf-grid">
-        <div className="span2"><div className="idf-label">PROGRAMME</div><div className="idf-value">{(s.training_type || '—').toUpperCase().slice(0, 34)}</div></div>
-        <div><div className="idf-label">DATE OF BIRTH</div><div className="idf-value">{fmtDate(s.date_of_birth || s.dob)}</div></div>
-        <div><div className="idf-label">PHONE</div><div className="idf-value">{s.phone_numbers || s.phone || '—'}</div></div>
-        <div className="span2"><div className="idf-label">EMAIL</div><div className="idf-value">{(s.email || '—').slice(0, 36)}</div></div>
+        <div className="span2"><div className="idf-label">PROGRAMME</div><div className="idf-value">{(s.training_type || '—').toUpperCase().slice(0, 44)}</div></div>
+        <div className="span2"><div className="idf-label">EMAIL</div><div className="idf-value">{(s.email || '—').slice(0, 46)}</div></div>
         <div className="span2"><div className="idf-label">ADDRESS</div><div className="idf-value addr">{s.address || '—'}</div></div>
-        <div><div className="idf-label">PROVINCE</div><div className="idf-value">{(province || '—').toUpperCase().slice(0, 16)}</div></div>
+        <div><div className="idf-label">PROVINCE</div><div className="idf-value">{(province || '—').toUpperCase().slice(0, 20)}</div></div>
         <div><div className="idf-label">VALID THRU</div><div className="idf-value">{validThru()}</div></div>
-      </div>
-      <div className="idf-sign">
-        <div className="col"><div className="idf-signbox" /><div className="idf-signcap">HOLDER'S SIGNATURE</div></div>
-        <div className="col"><div className="idf-signbox" /><div className="idf-signcap">DATE ISSUED — {ISSUED}</div></div>
       </div>
       <div className="idf-holo" />
       <div className="idf-foot">www.jandjdrivingschool.org • info@jandjdrivingschool.org</div>
@@ -76,26 +76,29 @@ function IDBack({ s, qr }){
       <div className="idf-sheen" aria-hidden="true" />
       <div className="idb-mag" />
       <div className="idb-goldrule" aria-hidden="true" />
-      <div className="idb-body">
-        <div className="idb-title">TERMS OF USE</div>
-        <div className="idb-terms">
-          This card remains the property of J &amp; J Driving School. It is non-transferable
-          and must be presented on request. If found, please return to 7420 Ridge Blvd,
-          Brooklyn, NY 11209 or call 1-800-DRIVE-JJ.
+      <div className="idb-lbody">
+        <div className="idb-left">
+          <div className="idb-title">TERMS OF USE</div>
+          <div className="idb-terms">
+            This card remains the property of J &amp; J Driving School. It is non-transferable
+            and must be presented on request. If found, please return to 7420 Ridge Blvd,
+            Brooklyn, NY 11209 or call 1-800-DRIVE-JJ.
+          </div>
+          <div className="idb-signrow">
+            <div className="m"><div className="idf-label">ISSUED</div><div className="idf-value">{ISSUED}</div></div>
+            <div className="m"><div className="idf-signline" /><div className="idf-signcap">HOLDER'S SIGNATURE</div></div>
+            <div className="m"><div className="idf-signline" /><div className="idf-signcap">REGISTRAR</div></div>
+          </div>
         </div>
-        <div className="idb-qrrow">
+        <div className="idb-right">
           {qr
             ? <img className="idb-qr" src={qr} alt="" />
             : <div className="idb-qr" style={{display:'grid',placeItems:'center',color:'#9aa1b1',fontSize:'3mm'}}>QR</div>}
           <div className="idb-qrmeta">
             <b>SCAN TO VERIFY</b>
             <code>{VERIFY_BASE}/{s.application_number || s.id}</code>
-            <div style={{marginTop:'1mm'}}>ID: {s.application_number || '—'} • {(s.training_type || '').slice(0, 24)}</div>
+            <div style={{marginTop:'1mm'}}>ID: {s.application_number || '—'}</div>
           </div>
-        </div>
-        <div className="idb-issued">
-          <div className="m"><div className="idf-label">HOLDER</div><div className="idf-value">{fullName(s).toUpperCase().slice(0, 24)}</div></div>
-          <div className="m"><div className="idf-signline" /><div className="idf-signcap">REGISTRAR</div></div>
         </div>
       </div>
       <div className="idb-foot">Freetown, Sierra Leone • Brooklyn, NY • Drive with confidence</div>
@@ -186,7 +189,7 @@ export default function IDCards(){
 
   const captureSide = async (node)=>{
     await document.fonts.ready
-    const scale = 638 / node.offsetWidth
+    const scale = 1013 / node.offsetWidth
     const canvas = await html2canvas(node, { scale, useCORS:true, backgroundColor:'#ffffff', logging:false })
     return canvas.toDataURL('image/png')
   }
@@ -200,7 +203,7 @@ export default function IDCards(){
     setProgress({ done:0, total:selected.length * 2 })
     try{
       const { jsPDF } = await import('jspdf')
-      const pdf = new jsPDF({ unit:'mm', format:[54, 85.6], orientation:'portrait', compress:true })
+      const pdf = new jsPDF({ unit:'mm', format:[85.6, 54], orientation:'landscape', compress:true })
       let first = true
       let done = 0
       for(const s of selected){
@@ -214,9 +217,9 @@ export default function IDCards(){
           }catch(e){
             throw new Error(`Could not render ${s.application_number} (${side}). Try Print instead — it does not need image CORS.`)
           }
-          if(!first) pdf.addPage([54, 85.6], 'portrait')
+          if(!first) pdf.addPage([85.6, 54], 'landscape')
           first = false
-          pdf.addImage(img, 'PNG', 0, 0, 54, 85.6)
+          pdf.addImage(img, 'PNG', 0, 0, 85.6, 54)
           done += 1
           setProgress({ done, total:selected.length * 2 })
         }
@@ -225,7 +228,7 @@ export default function IDCards(){
       pdf.save(selected.length === 1
         ? `J-J-ID-${selected[0].application_number || selected[0].id}.pdf`
         : `J-J-ID-cards-${selected.length}-${stamp}.pdf`)
-      setFeedback({ open:true, type:'success', title:'PDF exported', message:`${selected.length} card${selected.length>1?'s':''} exported at 300 DPI (638×1013 px, 54×85.6 mm).` })
+      setFeedback({ open:true, type:'success', title:'PDF exported', message:`${selected.length} card${selected.length>1?'s':''} exported at 300 DPI (1013×638 px, 85.6×54 mm).` })
     }catch(err){
       setFeedback({ open:true, type:'error', title:'Export failed', message: err.message || 'PDF export failed. Use Print instead.' })
     }finally{
@@ -238,7 +241,7 @@ export default function IDCards(){
     <>
       <Topbar
         title="Student ID Cards"
-        subtitle={`${selected.length} selected • CR80 2.125″×3.375″ (54×85.6 mm) • 300 DPI PDF or direct print`}
+        subtitle={`${selected.length} selected • CR80 3.375″×2.125″ (85.6×54 mm) • 300 DPI PDF or direct print`}
         onMenu={()=> setOpen(v=>!v)}
         actions={<>
           <motion.button whileTap={{scale:0.96}} className="admin-btn" onClick={()=> setConfirmPrint(true)} disabled={!selected.length || exporting}>Print</motion.button>
@@ -312,11 +315,11 @@ export default function IDCards(){
                 <motion.div key={s.id} initial={{opacity:0, scale:0.97}} animate={{opacity:1, scale:1}} style={{display:'flex', gap:12, flexWrap:'wrap', alignItems:'flex-start'}}>
                   <div>
                     <div style={{fontSize:11, fontWeight:800, color:'#6b7280', marginBottom:6}}>FRONT — {s.application_number}</div>
-                    <div className="idcard-zoom"><IDFront s={s} photo={photos[s.id] || s.passport_photo || s.photo || s.image} /></div>
+                    <div className="idcard-zoom-land"><IDFront s={s} photo={photos[s.id] || s.passport_photo || s.photo || s.image} /></div>
                   </div>
                   <div>
                     <div style={{fontSize:11, fontWeight:800, color:'#6b7280', marginBottom:6}}>BACK — {s.application_number}</div>
-                    <div className="idcard-zoom"><IDBack s={s} qr={qrs[s.id]} /></div>
+                    <div className="idcard-zoom-land"><IDBack s={s} qr={qrs[s.id]} /></div>
                   </div>
                 </motion.div>
               ))}
@@ -324,7 +327,7 @@ export default function IDCards(){
           </div>
         </div>
 
-        {/* ── Hidden capture stage (zoom 1 → exact 638px wide render) ── */}
+        {/* ── Hidden capture stage (zoom 1 → exact 1013px wide render) ── */}
         <div className="idcard-capture" ref={captureRef} aria-hidden="true">
           {selected.map(s=>(
             <div key={s.id}>
@@ -345,7 +348,7 @@ export default function IDCards(){
         </div>
 
         <AdminModal open={confirmPrint} onClose={()=>setConfirmPrint(false)} title="Print ID cards" subtitle={`${selected.length} card${selected.length>1?'s':''} • front + back per student • CR80 page size`}>
-          <p style={{fontSize:13, color:'#475467'}}>Each card prints at exactly <strong>54 × 85.6 mm</strong> (front then back). In the print dialog choose <strong>no margins</strong> and enable <strong>background graphics</strong> for brand colors. Or use <strong>Save as PDF</strong>.</p>
+          <p style={{fontSize:13, color:'#475467'}}>Each card prints at exactly <strong>85.6 × 54 mm landscape</strong> (front then back). In the print dialog choose <strong>no margins</strong> and enable <strong>background graphics</strong> for brand colors. Or use <strong>Save as PDF</strong>.</p>
           <div style={{display:'flex', gap:8, justifyContent:'flex-end', marginTop:12}}>
             <button className="admin-btn" style={{borderRadius:0}} onClick={()=>setConfirmPrint(false)}>Cancel</button>
             <button className="admin-btn primary" style={{borderRadius:0}} onClick={doPrint}>Print now</button>
