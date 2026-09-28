@@ -57,9 +57,7 @@ function IDFront({ s, photo }){
         </div>
       </div>
       <div className="idf-grid">
-        <div className="span2"><div className="idf-label">PROGRAMME</div><div className="idf-value">{(s.training_type || '—').toUpperCase().slice(0, 44)}</div></div>
-        <div className="span2"><div className="idf-label">EMAIL</div><div className="idf-value">{(s.email || '—').slice(0, 46)}</div></div>
-        <div className="span2"><div className="idf-label">ADDRESS</div><div className="idf-value addr">{s.address || '—'}</div></div>
+        <div className="span2"><div className="idf-label">PROGRAMME</div><div className="idf-value prog">{(s.training_type || '—').toUpperCase().slice(0, 44)}</div></div>
         <div><div className="idf-label">PROVINCE</div><div className="idf-value">{(province || '—').toUpperCase().slice(0, 20)}</div></div>
         <div><div className="idf-label">VALID THRU</div><div className="idf-value">{validThru()}</div></div>
       </div>
@@ -70,6 +68,7 @@ function IDFront({ s, photo }){
 }
 
 function IDBack({ s, qr }){
+  const province = s.birth_region || s.province || ''
   return (
     <div className="idcard">
       <img className="idf-mark" src={logo} alt="" aria-hidden="true" />
@@ -79,11 +78,16 @@ function IDBack({ s, qr }){
       <div className="idb-lbody">
         <div className="idb-left">
           <div className="idb-title">TERMS OF USE</div>
-        <div className="idb-terms">
-          This card remains the property of J &amp; J Driving School. It is non-transferable
-          and must be presented on request. If found, please return to 68 Sombo Street,
-          Kenema, Eastern Region or call 1-800-DRIVE-JJ.
-        </div>
+          <div className="idb-terms">
+            This card remains the property of J &amp; J Driving School and must be presented
+            on request. If found, please return to 68 Sombo Street, Kenema, Eastern Region.
+          </div>
+          <div className="idb-contact">
+            <div className="span2"><div className="idf-label">EMAIL</div><div className="idf-value">{(s.email || '—').slice(0, 44)}</div></div>
+            <div className="span2"><div className="idf-label">ADDRESS</div><div className="idf-value">{(s.address || '—').slice(0, 64)}</div></div>
+            <div><div className="idf-label">PHONE</div><div className="idf-value">{s.phone_numbers || s.phone || '—'}</div></div>
+            <div><div className="idf-label">PROVINCE</div><div className="idf-value">{(province || '—').toUpperCase().slice(0, 20)}</div></div>
+          </div>
           <div className="idb-signrow">
             <div className="m"><div className="idf-label">ISSUED</div><div className="idf-value">{ISSUED}</div></div>
             <div className="m"><div className="idf-signline" /><div className="idf-signcap">HOLDER'S SIGNATURE</div></div>
