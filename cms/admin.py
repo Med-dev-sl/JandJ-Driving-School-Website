@@ -4,7 +4,8 @@ from django.utils import timezone
 from .models import (HomeBanner, HomeMission, TestimonialSection, Testimonial, AboutPage, AboutPillar, AboutMentor,
                      Course, ContactInfo, ContactPage, ContactCard, Faq, ContactInquiry,
                      Instructor, InstructorGallery, Statistic, ProgramHero, WhyChooseReason,
-                     SiteFooter, FooterLink, FooterSocial, GalleryHero, GalleryItem, Language, Translation, Schedule)
+                     SiteFooter, FooterLink, FooterSocial, GalleryHero, GalleryItem, Language, Translation, Schedule,
+                     PinToken)
 
 class InstructorGalleryInline(admin.TabularInline):
     model = InstructorGallery
@@ -465,3 +466,23 @@ class ScheduleAdmin(admin.ModelAdmin):
     @admin.display(description='Day')
     def day_label(self, obj):
         return obj.get_day_of_week_display() if obj.day_of_week is not None else '—'
+
+
+@admin.register(PinToken)
+class PinTokenAdmin(admin.ModelAdmin):
+    list_display = ('code', 'purpose', 'status', 'assigned_to', 'expires_at', 'created_at')
+    list_filter = ('status', 'created_at')
+    search_fields = ('code', 'purpose', 'assigned_to')
+    readonly_fields = ('created_at', 'updated_at', 'used_at')
+    actions = ['mark_used', 'mark_unused']
+
+    @admin.action(description="Mark selected PINs as used")
+    def mark_used(self, request, queryset):
+        from django.utils import timezone
+        updated = queryset.filter(status='unused').update(status='used', used_at=timezone.now())
+        self.message_user(request, f'{updated} PIN(s) marked as used.')
+
+    @admin.action(description="Mark selected PINs as unused")
+    def mark_unused(self, request, queryset):
+        updated = queryset.update(status='unused', used_at=None)
+        self.message_user(request, f'{updated} PIN(s) marked as unused.')

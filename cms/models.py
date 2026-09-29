@@ -676,3 +676,32 @@ class Schedule(models.Model):
 
     def __str__(self):
         return f"{self.title} — {self.date} {self.start_time} ({self.get_status_display()})"
+
+# ── PIN Tokens (4-digit codes generated in bulk by admin) ────────────────
+class PinToken(models.Model):
+    STATUS_CHOICES = [
+        ('unused', 'Unused'),
+        ('used', 'Used'),
+    ]
+    # 4-digit space = 0000–9999 (10,000 unique codes)
+    code = models.CharField(max_length=4, unique=True, help_text="4-digit PIN, e.g. 0427")
+    purpose = models.CharField(max_length=120, blank=True, help_text="Batch label, e.g. Sept intake")
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='unused')
+    assigned_to = models.CharField(max_length=200, blank=True, help_text="Who received it — name or application no.")
+    expires_at = models.DateTimeField(null=True, blank=True, help_text="Optional expiry")
+    used_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = "PIN Token"
+        verbose_name_plural = "PIN Tokens"
+
+    def __str__(self):
+        return f"{self.code} ({self.get_status_display()})" + (f" — {self.purpose}" if self.purpose else "")
+
+    @property
+    def is_expired(self):
+        from django.utils import timezone
+        return bool(self.expires_at and self.expires_at < timezone.now())

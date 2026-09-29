@@ -14,6 +14,7 @@ const navGroups = [
       { to: '/admin/inquiries', label: 'Inquiries', icon: 'mail' },
       { to: '/admin/students', label: 'Registrations', icon: 'how_to_reg' },
       { to: '/admin/id-cards', label: 'ID Cards', icon: 'badge' },
+      { to: '/admin/pin-tokens', label: 'PIN Tokens', icon: 'pin' },
     ],
   },
   {

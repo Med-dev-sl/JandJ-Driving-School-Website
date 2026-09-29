@@ -1770,3 +1770,113 @@ def student_document_api(request, pk):
         import traceback; traceback.print_exc()
         return _add_cors(JsonResponse({'ok': False, 'error': f'Document render failed: {e}'}, status=500), request)
     return _add_cors(JsonResponse({'ok': True, 'id': s.id, 'application_number': s.application_number, 'html': html, 'item': _student_to_dict(request, s)}), request)
+
+
+# ── PIN Tokens (4-digit bulk codes) ──
+def _pin_to_dict(p):
+    return {
+        'id': p.id, 'code': p.code, 'purpose': p.purpose, 'status': p.status,
+        'assigned_to': p.assigned_to,
+        'expires_at': p.expires_at.isoformat() if p.expires_at else None,
+        'used_at': p.used_at.isoformat() if p.used_at else None,
+        'is_expired': p.is_expired,
+        'created_at': p.created_at.isoformat() if p.created_at else None,
+    }
+
+
+@csrf_exempt
+def pins_admin(request, pk=None):
+    """GET list • POST bulk-generate {quantity, purpose, expires_in_days} • detail GET/PUT/PATCH/DELETE."""
+    if request.method == 'OPTIONS':
+        return _options(request)
+    err = _require_staff(request)
+    if err:
+        return _add_cors(err, request)
+    from cms.models import PinToken
+
+    if request.method == 'GET' and pk is None:
+        qs = PinToken.objects.all().order_by('-created_at')
+        status = request.GET.get('status')
+        q = (request.GET.get('q') or '').strip()
+        if status and status != 'all':
+            qs = qs.filter(status=status)
+        if q:
+            from django.db.models import Q
+            qs = qs.filter(Q(code__icontains=q) | Q(purpose__icontains=q) | Q(assigned_to__icontains=q))
+        total = qs.count()
+        data = [_pin_to_dict(p) for p in qs[:500]]
+        return _add_cors(JsonResponse({'ok': True, 'items': data, 'count': total}), request)
+
+    if request.method == 'GET' and pk is not None:
+        try:
+            p = PinToken.objects.get(pk=pk)
+        except PinToken.DoesNotExist:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
+        return _add_cors(JsonResponse({'ok': True, 'item': _pin_to_dict(p)}), request)
+
+    if request.method == 'POST' and pk is None:
+        import random
+        from datetime import timedelta
+        from django.utils import timezone
+        d = _parse(request)
+        try:
+            qty = int(d.get('quantity') or 0)
+        except (TypeError, ValueError):
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Quantity must be a number.'}, status=400), request)
+        if qty < 1 or qty > 1000:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Quantity must be between 1 and 1000.'}, status=400), request)
+        purpose = (d.get('purpose') or '').strip()[:120]
+        try:
+            exp_days = int(d.get('expires_in_days') or 0)
+        except (TypeError, ValueError):
+            exp_days = 0
+        expires_at = timezone.now() + timedelta(days=exp_days) if exp_days > 0 else None
+        existing = set(PinToken.objects.values_list('code', flat=True))
+        codes, attempts = set(), 0
+        while len(codes) < qty and attempts < qty * 30 + 200:
+            code = f"{random.randint(0, 9999):04d}"
+            if code not in existing and code not in codes:
+                codes.add(code)
+            attempts += 1
+        if len(codes) < qty:
+            return _add_cors(JsonResponse(
+                {'ok': False, 'error': f'Only {len(existing)} of 10,000 codes used, but could not find {qty} free ones. Try a smaller batch.'},
+                status=400), request)
+        objs = [PinToken(code=c, purpose=purpose, expires_at=expires_at) for c in sorted(codes)]
+        PinToken.objects.bulk_create(objs)
+        created = PinToken.objects.filter(code__in=codes).order_by('code')
+        return _add_cors(JsonResponse({'ok': True, 'count': len(codes), 'items': [_pin_to_dict(p) for p in created]}), request)
+
+    if request.method in ('PUT', 'PATCH') and pk is not None:
+        from django.utils import timezone
+        try:
+            p = PinToken.objects.get(pk=pk)
+        except PinToken.DoesNotExist:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
+        d = _parse(request)
+        if 'purpose' in d:
+            p.purpose = (d['purpose'] or '')[:120]
+        if 'assigned_to' in d:
+            p.assigned_to = (d['assigned_to'] or '')[:200]
+        if 'status' in d:
+            st = (d['status'] or '').strip()
+            if st not in ('unused', 'used'):
+                return _add_cors(JsonResponse({'ok': False, 'error': 'Invalid status.'}, status=400), request)
+            if st == 'used' and p.is_expired:
+                return _add_cors(JsonResponse({'ok': False, 'error': 'PIN is expired and cannot be marked used.'}, status=400), request)
+            p.status = st
+            p.used_at = timezone.now() if st == 'used' else None
+        err_msg = _save_with_fallback(p)
+        if err_msg:
+            return _add_cors(JsonResponse({'ok': False, 'error': f'Save failed: {err_msg}'}, status=400), request)
+        return _add_cors(JsonResponse({'ok': True, 'item': _pin_to_dict(p)}), request)
+
+    if request.method == 'DELETE' and pk is not None:
+        try:
+            p = PinToken.objects.get(pk=pk)
+        except PinToken.DoesNotExist:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
+        p.delete()
+        return _add_cors(JsonResponse({'ok': True}), request)
+
+    return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)

@@ -61,4 +61,7 @@ urlpatterns = [
     path('students/<int:pk>/status/', admin_api.student_status_api, name='admin-students-status'),
     path('students/<int:pk>/document/', admin_api.student_document_api, name='admin-students-document'),
     path('users/', admin_api.users_admin, name='admin-users'),
+    # PIN Tokens (4-digit bulk codes)
+    path('pins/', admin_api.pins_admin, name='admin-pins-list'),
+    path('pins/<int:pk>/', admin_api.pins_admin, name='admin-pins-detail'),
 ]
