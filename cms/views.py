@@ -597,6 +597,104 @@ def cities_api(request):
 
 
 @csrf_exempt
+def otp_request_api(request):
+    """Send a 6-digit verification code to an email (registration step 1).
+
+    Cooldown 60s, max 5 sends/hour per email. Code expires in 10 minutes.
+    """
+    if request.method == 'OPTIONS':
+        resp = JsonResponse({})
+        return _add_cors(resp, request)
+    if request.method != 'POST':
+        resp = JsonResponse({'ok': False, 'error': 'Method not allowed.'}, status=405)
+        return _add_cors(resp, request)
+    import random
+    from datetime import timedelta
+    from django.utils import timezone
+    from django.contrib.auth.hashers import make_password
+    from config.models import EmailOTP
+    try:
+        payload = json.loads(request.body or '{}')
+    except json.JSONDecodeError:
+        payload = request.POST.dict() if hasattr(request, 'POST') else {}
+    email = (payload.get('email') or '').strip().lower()
+    import re
+    if not email or not re.match(r'^[^\s@]+@[^\s@]+\.[^\s@]+$', email):
+        resp = JsonResponse({'ok': False, 'error': 'Enter a valid email address first.'}, status=400)
+        return _add_cors(resp, request)
+    now = timezone.now()
+    recent = EmailOTP.objects.filter(email=email, purpose='registration', is_consumed=False).order_by('-created_at').first()
+    if recent and (now - recent.created_at).total_seconds() < 60:
+        wait = 60 - int((now - recent.created_at).total_seconds())
+        resp = JsonResponse({'ok': False, 'error': f'Code already sent. Wait {wait}s before requesting again.'}, status=429)
+        return _add_cors(resp, request)
+    if EmailOTP.objects.filter(email=email, purpose='registration', created_at__gte=now - timedelta(hours=1)).count() >= 5:
+        resp = JsonResponse({'ok': False, 'error': 'Too many codes requested. Try again in an hour.'}, status=429)
+        return _add_cors(resp, request)
+    EmailOTP.objects.filter(email=email, purpose='registration', is_verified=False, is_consumed=False).update(is_consumed=True)
+    code = f"{random.randint(0, 999999):06d}"
+    EmailOTP.objects.create(email=email, code_hash=make_password(code), purpose='registration',
+                            expires_at=now + timedelta(minutes=10))
+    try:
+        from config.email_utils import send_branded_mail
+        send_branded_mail(
+            subject='Your J & J verification code',
+            heading=f'Your verification code is {code}',
+            body_html='<p>Enter this 6-digit code to verify your email and continue your application.</p><p style="font-size:28px; font-weight:800; letter-spacing:6px;">' + code + '</p><p>It expires in 10 minutes. If you did not request this, ignore this email.</p>',
+            to_emails=email, title='Email Verification')
+    except Exception:
+        import traceback; traceback.print_exc()
+        resp = JsonResponse({'ok': False, 'error': 'Could not send email. Check the address and try again.'}, status=500)
+        return _add_cors(resp, request)
+    resp = JsonResponse({'ok': True, 'message': 'Code sent. Check your inbox (and spam).'})
+    return _add_cors(resp, request)
+
+
+@csrf_exempt
+def otp_verify_api(request):
+    """Verify a 6-digit code. Max 5 attempts per code."""
+    if request.method == 'OPTIONS':
+        resp = JsonResponse({})
+        return _add_cors(resp, request)
+    if request.method != 'POST':
+        resp = JsonResponse({'ok': False, 'error': 'Method not allowed.'}, status=405)
+        return _add_cors(resp, request)
+    from django.utils import timezone
+    from django.contrib.auth.hashers import check_password
+    from config.models import EmailOTP
+    try:
+        payload = json.loads(request.body or '{}')
+    except json.JSONDecodeError:
+        payload = request.POST.dict() if hasattr(request, 'POST') else {}
+    email = (payload.get('email') or '').strip().lower()
+    code = (payload.get('code') or '').strip()
+    if not email or not code:
+        resp = JsonResponse({'ok': False, 'error': 'Email and code are required.'}, status=400)
+        return _add_cors(resp, request)
+    now = timezone.now()
+    otp = EmailOTP.objects.filter(email=email, purpose='registration', is_consumed=False, expires_at__gt=now).order_by('-created_at').first()
+    if otp is None:
+        resp = JsonResponse({'ok': False, 'error': 'No active code. Request a new one.'}, status=400)
+        return _add_cors(resp, request)
+    if otp.attempts >= 5:
+        otp.is_consumed = True
+        otp.save(update_fields=['is_consumed'])
+        resp = JsonResponse({'ok': False, 'error': 'Too many wrong attempts. Request a new code.'}, status=429)
+        return _add_cors(resp, request)
+    otp.attempts += 1
+    if not check_password(code, otp.code_hash):
+        otp.save(update_fields=['attempts'])
+        left = 5 - otp.attempts
+        resp = JsonResponse({'ok': False, 'error': f'Incorrect code. {left} attempt{"s" if left != 1 else ""} left.'}, status=400)
+        return _add_cors(resp, request)
+    otp.is_verified = True
+    otp.verified_at = now
+    otp.save(update_fields=['is_verified', 'verified_at', 'attempts'])
+    resp = JsonResponse({'ok': True, 'message': 'Email verified. You may continue.'})
+    return _add_cors(resp, request)
+
+
+@csrf_exempt
 def public_registration_api(request):
     if request.method == 'OPTIONS':
         resp = JsonResponse({})
@@ -626,6 +724,30 @@ def public_registration_api(request):
     if portal_username_error:
         form.add_error(None, portal_username_error)
     if form.is_valid() and not portal_username_error:
+        # Email OTP gate: when an email is supplied it must have a fresh verified code.
+        # Staff creating on behalf (valid staff token) bypass the gate.
+        from datetime import timedelta as _otp_delta
+        from django.utils import timezone as _otp_tz
+        from config.models import EmailOTP as _EmailOTP
+        _otp_email = ''
+        try:
+            _otp_email = (form.cleaned_data.get('email') or '').strip().lower()
+        except Exception:
+            _otp_email = ''
+        if _otp_email:
+            _is_staff_req = False
+            try:
+                from cms.admin_api import _require_staff as _staff_check
+                _is_staff_req = _staff_check(request) is None
+            except Exception:
+                _is_staff_req = False
+            if not _is_staff_req:
+                _otp_ok = _EmailOTP.objects.filter(
+                    email__iexact=_otp_email, purpose='registration', is_verified=True,
+                    is_consumed=False, verified_at__gte=_otp_tz.now() - _otp_delta(minutes=30)).exists()
+                if not _otp_ok:
+                    resp = JsonResponse({'ok': False, 'errors': {'email': ['Please verify your email with the OTP code first.']}}, status=400)
+                    return _add_cors(resp, request)
         portal_user = None
         # Use email from StudentApplication form if provided, else fallback
         email_val = (request.POST.get('email') or '').strip()
@@ -649,13 +771,25 @@ def public_registration_api(request):
         app.status = 'submitted'
         app.submitted_at = timezone.now()
         app.save()
-        # — Email alert to admins (branded) + attempt SMS/email to student if available —
+        # Consume the verified OTP so each code verifies exactly one registration
+        try:
+            from config.models import EmailOTP as _ConsumeOTP
+            from django.utils import timezone as _consume_tz
+            from datetime import timedelta as _consume_delta
+            _ConsumeOTP.objects.filter(
+                email__iexact=(app.email or '').strip().lower(), purpose='registration',
+                is_verified=True, is_consumed=False,
+                verified_at__gte=_consume_tz.now() - _consume_delta(minutes=30)).update(is_consumed=True)
+        except Exception:
+            pass
+        # — Email alerts (branded): admins + student confirmation —
         try:
             from config.email_utils import send_branded_mail, get_admin_emails
             admin_body = f"<p><strong>New registration {app.application_number}</strong> — {app.surname}, {app.other_names} • {app.phone_numbers}</p><p>Training: {app.training_type} • {app.training_duration} • SLe {app.cost or '—'}</p><p>DOB: {app.date_of_birth} • Gender: {app.gender} • Nationality: {app.nationality} • {app.birth_region or ''} {app.birth_city or ''}</p><p>View: <a href='/django-admin/config/studentapplication/{app.pk}/change/'>/django-admin/config/studentapplication/{app.pk}/</a> • React: /admin/students</p>"
             send_branded_mail(subject=f"[J&J] New registration — {app.application_number} • {app.surname}", heading=f"New student: {app.surname}, {app.other_names}", body_html=admin_body, to_emails=get_admin_emails(), title="New Registration", cta_text="Open Students", cta_url="/admin/students")
-            # If phone looks like email (some forms collect email in phone field), try to send confirmation — otherwise skip
-            # For now, admin alert is primary; student SMS can be added via eSMS Africa if phone is mobile
+            if app.email:
+                student_body = f"<p>Hi {app.other_names or app.surname},</p><p>Your application <strong>{app.application_number}</strong> for <strong>{app.training_type}</strong> has been received and is now <strong>under review</strong>.</p><p>We will email you again once it is approved — then you can login to the student portal with the username and password you created.</p>"
+                send_branded_mail(subject=f"Application received — {app.application_number}", heading="We received your application!", body_html=student_body, to_emails=app.email, title="Application Received", cta_text="Student Portal", cta_url="https://studentportal.jandjdrivingschool.org")
         except Exception:
             import traceback; traceback.print_exc()
         resp = JsonResponse({'ok': True, 'id': app.pk, 'application_number': app.application_number, 'applicant': f"{app.surname}, {app.other_names}"})

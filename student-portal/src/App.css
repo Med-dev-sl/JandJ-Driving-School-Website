@@ -173,3 +173,16 @@
   .stat-grid-3{grid-template-columns:1fr}
   .legend{grid-template-columns:1fr}
 }
+
+/* ── Print styles for registration receipt ── */
+@media print{
+  .no-print{display:none !important}
+  body{background:#fff !important}
+  .portal{display:block !important}
+  .portal-sidebar,.portal-mobile-header,.portal-backdrop{display:none !important}
+  .portal-main{margin:0 !important; padding:0 !important; background:#fff !important; min-width:0 !important}
+  .print-summary{border:2px solid #000 !important; margin:0 !important; padding:24px !important; max-width:none !important; page-break-inside:avoid}
+  .print-summary h2{font-size:20px}
+  .print-summary code{background:#f5f5f5; padding:2px 6px}
+  @page{margin:18mm}
+}

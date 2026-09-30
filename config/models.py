@@ -169,3 +169,25 @@ class StudentApplication(models.Model):
 
     def __str__(self):
         return f"{self.application_number} - {self.surname}, {self.other_names}"
+
+
+class EmailOTP(models.Model):
+    PURPOSE_CHOICES = [('registration', 'Registration')]
+
+    email = models.EmailField(db_index=True)
+    code_hash = models.CharField(max_length=128)
+    purpose = models.CharField(max_length=30, choices=PURPOSE_CHOICES, default='registration')
+    attempts = models.PositiveSmallIntegerField(default=0)
+    is_verified = models.BooleanField(default=False)
+    is_consumed = models.BooleanField(default=False)
+    expires_at = models.DateTimeField()
+    verified_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = "Email OTP"
+        verbose_name_plural = "Email OTPs"
+
+    def __str__(self):
+        return f"{self.email} - {self.purpose} ({'verified' if self.is_verified else 'pending'})"

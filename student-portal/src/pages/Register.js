@@ -24,6 +24,13 @@ export default function Register(){
     training_type:'', training_duration:'', cost:'', applicant_choice:''
   });
   const [errors,setErrors]=useState({});
+  const [otpSent,setOtpSent]=useState(false);
+  const [otpCode,setOtpCode]=useState('');
+  const [otpLoading,setOtpLoading]=useState(false);
+  const [otpError,setOtpError]=useState('');
+  const [otpVerified,setOtpVerified]=useState(false);
+  const [verifiedEmail,setVerifiedEmail]=useState('');
+  const [resendIn,setResendIn]=useState(0);
 
   // Pre-select program from ?program=... (linked from main site course cards)
   useEffect(()=>{
@@ -58,6 +65,36 @@ export default function Register(){
   },[form.training_type, courses]);
 
   const handleChange=(k,v)=>{ setForm(p=>({...p,[k]:v})); if(errors[k]) setErrors(p=>{const n={...p}; delete n[k]; return n}) };
+
+  // Changing email after verification invalidates it
+  useEffect(()=>{ if(otpVerified && form.email !== verifiedEmail){ setOtpVerified(false); setOtpSent(false); setOtpCode(''); setOtpError(''); } },[form.email]);
+  // Resend countdown
+  useEffect(()=>{ if(resendIn <= 0) return; const t=setTimeout(()=> setResendIn(s=> s-1), 1000); return ()=> clearTimeout(t); },[resendIn]);
+
+  const requestOtp=async ()=>{
+    setOtpLoading(true); setOtpError('');
+    try{
+      const res=await fetch(`${API}/api/cms/otp/request/`,{method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({email:form.email})});
+      const data=await res.json().catch(()=> ({}));
+      if(!res.ok||!data.ok) throw new Error(data.error||'Could not send code.');
+      setOtpSent(true); setOtpCode(''); setResendIn(60);
+    }catch(err){ setOtpError(err.message||'Could not send code.'); }
+    finally{ setOtpLoading(false) }
+  };
+
+  const verifyOtp=async ()=>{
+    if(!otpCode.trim()){ setOtpError('Enter the 6-digit code.'); return; }
+    setOtpLoading(true); setOtpError('');
+    try{
+      const res=await fetch(`${API}/api/cms/otp/verify/`,{method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({email:form.email, code:otpCode.trim()})});
+      const data=await res.json().catch(()=> ({}));
+      if(!res.ok||!data.ok) throw new Error(data.error||'Verification failed.');
+      setOtpVerified(true); setVerifiedEmail(form.email); setStep(2);
+    }catch(err){ setOtpError(err.message||'Verification failed.'); }
+    finally{ setOtpLoading(false) }
+  };
+
+  const handleContinue1=()=>{ if(!validate(1)) return; if(otpVerified && verifiedEmail===form.email){ setStep(2); } else { requestOtp(); } };
   const handleCheck=(k)=> setForm(p=>({...p,[k]:!p[k]}));
   const handleFile=(e)=>{
     const f=e.target.files?.[0]; if(!f) return;
@@ -94,21 +131,48 @@ export default function Register(){
     try{
       const res=await fetch(`${API}/api/cms/register/`,{method:'POST', body:fd});
       const data=await res.json();
-      if(!res.ok||!data.ok) throw new Error(JSON.stringify(data.errors||data));
+      if(!res.ok||!data.ok){
+        const emailErr = data.errors && data.errors.email && data.errors.email[0];
+        if(emailErr){ setOtpVerified(false); setOtpSent(false); setStep(1); setError(emailErr); return; }
+        throw new Error(JSON.stringify(data.errors||data));
+      }
       setSuccess(data);
     }catch(err){
       setError('Failed to submit — '+ (err.message||'try again'));
     }finally{ setSubmitting(false) }
   };
 
+  const esc=(v)=> String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const printRegistration=()=> window.print();
+  const downloadRegistration=()=>{
+    const rows=[
+      ['Reference', success.application_number], ['Student', `${form.surname}, ${form.other_names}`],
+      ['Username', form.username], ['Email', form.email], ['Phone', form.phone_numbers],
+      ['Gender', form.gender], ['Date of birth', form.date_of_birth], ['Nationality', form.nationality],
+      ['Address', form.address], ['Training', form.training_type], ['Duration', form.training_duration],
+      ['Cost', form.cost ? `SLe ${form.cost}` : ''], ['Submitted', new Date().toLocaleString()],
+    ];
+    const html=`<!doctype html><html><head><meta charset="utf-8"><title>Registration ${esc(success.application_number)}</title><style>body{font-family:Arial,sans-serif;max-width:640px;margin:32px auto;padding:0 16px;color:#181a1f}h1{font-size:22px;border-bottom:3px solid #f99652;padding-bottom:8px}table{width:100%;border-collapse:collapse;margin-top:16px}td{border:1px solid #e6e8ec;padding:8px 10px;font-size:13px}td:first-child{font-weight:700;background:#fcfcfd;width:180px}</style></head><body><h1>J &amp; J Driving School — Registration</h1><table>${rows.map(([k,v])=>`<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table></body></html>`;
+    const blob=new Blob([html],{type:'text/html;charset=utf-8'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    a.href=url; a.download=`JJ-registration-${success.application_number || 'summary'}.html`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=> URL.revokeObjectURL(url), 2000);
+  };
+
   if(success){
     return (
-      <div style={{maxWidth:560, margin:'40px auto', background:'#fff', border:'2px solid #f99652', borderRadius:0, padding:24, textAlign:'center'}}>
+      <div className="print-summary" style={{maxWidth:560, margin:'40px auto', background:'#fff', border:'2px solid #f99652', borderRadius:0, padding:24, textAlign:'center'}}>
         <div style={{width:56,height:56, borderRadius:0, background:'#e8f5ee', color:'#0f5132', display:'grid', placeItems:'center', margin:'0 auto 12px', fontSize:28}}>✓</div>
         <h2 style={{fontFamily:'Fraunces,serif', margin:'0 0 6px'}}>Application submitted!</h2>
         <p>Reference: <code>{success.application_number}</code></p>
         <p style={{color:'#6b7280', fontSize:13}}>Your account <strong>{form.username}</strong> has been created and is pending review. Once approved you can <a href="/login" style={{color:'#f99652', fontWeight:700}}>login here</a> with the same username and password.</p>
-        <button className="btn primary" onClick={()=> window.location.reload()}>Register another</button>
+        <div className="no-print" style={{display:'flex', gap:8, justifyContent:'center', flexWrap:'wrap', marginTop:12}}>
+          <button className="btn primary" onClick={printRegistration}>Print registration</button>
+          <button className="btn" onClick={downloadRegistration}>Download</button>
+          <button className="btn" onClick={()=> window.location.reload()}>Register another</button>
+        </div>
       </div>
     );
   }
@@ -162,7 +226,25 @@ export default function Register(){
               <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Email*<input type="email" value={form.email} onChange={e=>handleChange('email',e.target.value)} placeholder="student@example.com" style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}} />{errors.email && <small style={{color:'#b42318'}}>{errors.email}</small>}</label>
               <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Occupation<input value={form.occupation} onChange={e=>handleChange('occupation',e.target.value)} style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}} /></label>
             </div>
-            <div style={{display:'flex', justifyContent:'flex-end', marginTop:12}}><button type="button" className="btn primary" onClick={()=> validate(1) && setStep(2)} style={{borderRadius:0}}>Continue →</button></div>
+            {otpSent && !otpVerified && (
+              <div style={{marginTop:12, padding:14, border:'1.5px solid #f99652', borderRadius:0, background:'#fff7ed'}}>
+                <h4 style={{margin:'0 0 4px', fontSize:13}}>Verify your email</h4>
+                <p style={{margin:'0 0 8px', fontSize:12, color:'#6b7280'}}>We sent a 6-digit code to <strong>{form.email}</strong>. Enter it to continue.</p>
+                <div style={{display:'flex', gap:8, flexWrap:'wrap'}}>
+                  <input value={otpCode} onChange={e=> setOtpCode(e.target.value.replace(/\D/g,'').slice(0,6))} placeholder="6-digit code" inputMode="numeric" maxLength={6} style={{flex:1, minWidth:140, padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0, letterSpacing:4, fontWeight:800}} />
+                  <button type="button" className="btn primary" onClick={verifyOtp} disabled={otpLoading} style={{borderRadius:0}}>{otpLoading?'Verifying…':'Verify'}</button>
+                </div>
+                {otpError && <div style={{color:'#b42318', fontSize:11, marginTop:6}}>{otpError}</div>}
+                <div style={{marginTop:8, fontSize:11, color:'#6b7280'}}>
+                  {resendIn > 0 ? `Resend code in ${resendIn}s` : <button type="button" onClick={requestOtp} disabled={otpLoading} style={{background:'none', border:'none', color:'#f99652', fontWeight:700, cursor:'pointer', padding:0}}>Resend code</button>}
+                  {' '}• <button type="button" onClick={()=>{ setOtpSent(false); setOtpCode(''); setOtpError(''); }} style={{background:'none', border:'none', color:'#6b7280', cursor:'pointer', padding:0, textDecoration:'underline'}}>Change email</button>
+                </div>
+              </div>
+            )}
+            {otpVerified && verifiedEmail===form.email && (
+              <div style={{marginTop:12, padding:'8px 12px', background:'#e8f5ee', border:'1px solid #c6e9d6', color:'#0f5132', fontSize:12, fontWeight:700}}>✓ {form.email} verified — you may continue.</div>
+            )}
+            <div style={{display:'flex', justifyContent:'flex-end', marginTop:12}}><button type="button" className="btn primary" onClick={handleContinue1} style={{borderRadius:0}}>Continue →</button></div>
           </motion.div>
         )}
         {step===2 && (

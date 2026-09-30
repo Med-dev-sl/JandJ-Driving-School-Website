@@ -4,7 +4,15 @@ from django.contrib.auth.models import User, Group
 from django.utils.html import format_html
 from django.urls import reverse
 from django.db.models import Count, Q
-from .models import City, Country, Profile, Region, StudentApplication, LetterheadSetting
+from .models import City, Country, Profile, Region, StudentApplication, LetterheadSetting, EmailOTP
+
+
+@admin.register(EmailOTP)
+class EmailOTPAdmin(admin.ModelAdmin):
+    list_display = ('email', 'purpose', 'is_verified', 'is_consumed', 'attempts', 'expires_at', 'created_at')
+    list_filter = ('purpose', 'is_verified', 'is_consumed', 'created_at')
+    search_fields = ('email',)
+    readonly_fields = ('code_hash', 'created_at')
 
 class ProfileInline(admin.StackedInline):
     model = Profile
