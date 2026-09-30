@@ -250,7 +250,7 @@ else:
     EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', 'True').lower() == 'true'
     EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', 'resend')
     EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD') or os.environ.get('RESEND_API_KEY', '')
-DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'J & J Driving School <info@jandjdrivingschool.org>')
+DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'J & J Driving School <info@connectsierraleone.com>')
 SERVER_EMAIL = DEFAULT_FROM_EMAIL
 
 # Cache (locmem for dev, use Redis in production via CACHE_URL env)
