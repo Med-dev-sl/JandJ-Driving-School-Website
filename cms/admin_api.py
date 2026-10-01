@@ -1770,6 +1770,14 @@ def users_admin(request, pk=None):
         # photo -> Profile
         from config.models import Profile
         Profile.objects.update_or_create(user=u, defaults={'photo': None})  # photo handled via multipart separately
+        # email the new user their credentials
+        if email:
+            try:
+                from config.email_utils import send_new_credentials_mail
+                full_name = f"{first_name} {last_name}".strip()
+                send_new_credentials_mail(email, full_name or username, username, password, is_staff=bool(is_staff))
+            except Exception:
+                import traceback; traceback.print_exc()
         return _add_cors(JsonResponse({'ok': True, 'item': _user_to_dict(request, u)}), request)
 
     # UPDATE
@@ -1928,6 +1936,7 @@ def _student_to_dict(request, s):
         'accepts_other_class': s.accepts_other_class,
         'training_type': s.training_type,
         'training_duration': s.training_duration,
+        'enrollment_date': s.enrollment_date.isoformat() if getattr(s, 'enrollment_date', None) else None,
         'cost': str(s.cost) if s.cost is not None else '',
         'applicant_choice': s.applicant_choice,
         'created_at': s.created_at.isoformat() if s.created_at else None,
@@ -2012,6 +2021,7 @@ def students_admin(request, pk=None):
                 'temperament': s.temperament or '', 'health_explanation': s.health_explanation or '',
                 'vehicle_class': s.vehicle_class or '', 'training_type': s.training_type,
                 'training_duration': s.training_duration, 'cost': str(s.cost) if s.cost is not None else '',
+                'enrollment_date': s.enrollment_date.isoformat() if getattr(s, 'enrollment_date', None) else '',
                 'applicant_choice': s.applicant_choice or '',
             }
             merged.update({k: v for k, v in data.items() if v is not None})
@@ -2096,6 +2106,9 @@ def student_status_api(request, pk):
     if status_val == 'submitted' and not s.submitted_at:
         from django.utils import timezone
         s.submitted_at = timezone.now()
+    if status_val == 'approved' and not getattr(s, 'enrollment_date', None):
+        from django.utils import timezone
+        s.enrollment_date = timezone.localdate()  # training starts → certificate timer begins
     err_msg = _save_with_fallback(s)
     if err_msg:
         return _add_cors(JsonResponse({'ok': False, 'error': f'Save failed: {err_msg}'}, status=400), request)
@@ -2252,5 +2265,232 @@ def pins_admin(request, pk=None):
             return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
         p.delete()
         return _add_cors(JsonResponse({'ok': True}), request)
+
+    return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
+
+
+# ════════════════════════════════════════════════════
+# Certificates (auto-generated, admin assigns to student)
+# ════════════════════════════════════════════════════
+def _certificate_to_dict(request, c):
+    from cms.models import CertificateTemplate
+    tpl = CertificateTemplate.current()
+    sig = _abs(request, tpl.signature) if tpl.signature else None
+    logo = _abs(request, tpl.logo) if tpl.logo else None
+    return {
+        'id': c.id,
+        'certificate_number': c.certificate_number,
+        'student_name': c.student_name,
+        'application_number': c.application_number,
+        'email': c.email,
+        'course_name': c.course_name,
+        'duration': c.duration,
+        'completed_at': c.completed_at.isoformat() if c.completed_at else None,
+        'status': c.status,
+        'status_label': c.get_status_display(),
+        'assigned_at': c.assigned_at.isoformat() if c.assigned_at else None,
+        'notes': c.notes,
+        'created_at': c.created_at.isoformat(),
+        'student_id': c.student_id,
+        'template': {
+            'eyebrow': tpl.eyebrow, 'title': tpl.title, 'subtitle': tpl.subtitle,
+            'body_text': tpl.body_text, 'course_label': tpl.course_label,
+            'duration_label': tpl.duration_label, 'date_label': tpl.date_label,
+            'number_label': tpl.number_label, 'signatory_name': tpl.signatory_name,
+            'signatory_title': tpl.signatory_title, 'signature': sig, 'logo': logo,
+            'primary_color': tpl.primary_color, 'accent_color': tpl.accent_color,
+            'background_color': tpl.background_color, 'border_style': tpl.border_style,
+            'show_seal': tpl.show_seal, 'footer_text': tpl.footer_text,
+        },
+    }
+
+
+def _template_to_dict(request):
+    from cms.models import CertificateTemplate
+    tpl = CertificateTemplate.current()
+    return {
+        'id': tpl.id,
+        'eyebrow': tpl.eyebrow, 'title': tpl.title, 'subtitle': tpl.subtitle,
+        'body_text': tpl.body_text, 'course_label': tpl.course_label,
+        'duration_label': tpl.duration_label, 'date_label': tpl.date_label,
+        'number_label': tpl.number_label, 'signatory_name': tpl.signatory_name,
+        'signatory_title': tpl.signatory_title,
+        'signature': _abs(request, tpl.signature) if tpl.signature else None,
+        'logo': _abs(request, tpl.logo) if tpl.logo else None,
+        'primary_color': tpl.primary_color, 'accent_color': tpl.accent_color,
+        'background_color': tpl.background_color, 'border_style': tpl.border_style,
+        'show_seal': tpl.show_seal, 'footer_text': tpl.footer_text,
+        'updated_at': tpl.updated_at.isoformat(),
+    }
+
+
+@csrf_exempt
+def certificate_template_admin(request):
+    """GET current design • POST/PUT update design + signature/logo upload."""
+    if request.method == 'OPTIONS':
+        return _options(request)
+    err = _require_staff(request)
+    if err:
+        return _add_cors(err, request)
+    from cms.models import CertificateTemplate
+    if request.method == 'GET':
+        return _add_cors(JsonResponse({'ok': True, 'item': _template_to_dict(request)}), request)
+    if request.method in ('POST', 'PUT', 'PATCH'):
+        tpl = CertificateTemplate.current()
+        d = _parse(request)
+        for f in ('eyebrow', 'title', 'subtitle', 'body_text', 'course_label', 'duration_label',
+                  'date_label', 'number_label', 'signatory_name', 'signatory_title',
+                  'primary_color', 'accent_color', 'background_color', 'border_style',
+                  'footer_text'):
+            if f in d and d[f] is not None:
+                setattr(tpl, f, d[f])
+        if 'show_seal' in d:
+            tpl.show_seal = _bool(d.get('show_seal'), tpl.show_seal)
+        # signature + logo uploads (multipart)
+        if 'signature' in request.FILES:
+            tpl.signature = request.FILES['signature']
+        if 'logo' in request.FILES:
+            tpl.logo = request.FILES['logo']
+        err_msg = _save_with_fallback(tpl)
+        if err_msg:
+            return _add_cors(JsonResponse({'ok': False, 'error': f'Save failed: {err_msg}'}, status=400), request)
+        return _add_cors(JsonResponse({'ok': True, 'item': _template_to_dict(request)}), request)
+    return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
+
+
+@csrf_exempt
+def certificates_admin(request, pk=None):
+    """GET list • POST create for one student • GET/PUT/PATCH/DELETE detail.
+    PATCH {status:'assigned'} publishes to the student portal + emails them.
+    """
+    if request.method == 'OPTIONS':
+        return _options(request)
+    err = _require_staff(request)
+    if err:
+        return _add_cors(err, request)
+    from cms.models import Certificate
+    from cms.certificates import check_and_generate, course_finished
+    from config.models import StudentApplication
+
+    # LIST
+    if request.method == 'GET' and pk is None:
+        # auto-generate for finished students before listing (keeps it real-time)
+        try:
+            check_and_generate()
+        except Exception:
+            import traceback; traceback.print_exc()
+        qs = Certificate.objects.all()
+        status_f = request.GET.get('status')
+        if status_f in ('generated', 'assigned'):
+            qs = qs.filter(status=status_f)
+        q = (request.GET.get('q') or '').strip()
+        if q:
+            from django.db.models import Q
+            qs = qs.filter(Q(student_name__icontains=q) | Q(certificate_number__icontains=q) |
+                           Q(application_number__icontains=q) | Q(course_name__icontains=q))
+        total = qs.count()
+        items = [_certificate_to_dict(request, c) for c in qs[:300]]
+        # students eligible (finished, no cert yet) for the manual-create picker
+        eligible = []
+        for app in StudentApplication.objects.filter(status='approved')[:300]:
+            if Certificate.objects.filter(student=app).exists():
+                continue
+            finished, completed_at, reason = course_finished(app)
+            if finished:
+                eligible.append({'id': app.id, 'name': f"{app.surname}, {app.other_names}",
+                                 'application_number': app.application_number,
+                                 'course': app.training_type, 'duration': app.training_duration,
+                                 'completed_at': completed_at.isoformat() if completed_at else None})
+        return _add_cors(JsonResponse({'ok': True, 'items': items, 'count': total, 'eligible': eligible}), request)
+
+    # SCAN — force-generate for all finished students
+    if request.method == 'POST' and pk is None and (request.GET.get('scan') or (request.content_type or '').startswith('application/json') and _parse(request).get('scan')):
+        created = check_and_generate()
+        return _add_cors(JsonResponse({'ok': True, 'created': len(created),
+                                       'numbers': [c.certificate_number for c in created]}), request)
+
+    # CREATE for one student
+    if request.method == 'POST' and pk is None:
+        d = _parse(request)
+        app_id = d.get('student_id')
+        if not app_id:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'student_id is required'}, status=400), request)
+        try:
+            app = StudentApplication.objects.get(pk=app_id)
+        except StudentApplication.DoesNotExist:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Student not found'}, status=404), request)
+        cert, _, _ = None, None, None
+        if Certificate.objects.filter(student=app).exists():
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Certificate already exists for this student'}, status=400), request)
+        from django.utils import timezone as _tz
+        finished, completed_at, _r = course_finished(app)
+        cert = Certificate(
+            student=app,
+            student_name=f"{app.surname}, {app.other_names}",
+            application_number=app.application_number or '',
+            email=app.email or '',
+            course_name=app.training_type or 'Driving Programme',
+            duration=app.training_duration or '',
+            completed_at=completed_at or _tz.localdate(),
+            status='generated',
+            notes=(d.get('notes') or ''),
+        )
+        cert.save()
+        return _add_cors(JsonResponse({'ok': True, 'item': _certificate_to_dict(request, cert),
+                                       'finished': finished}), request)
+
+    # DETAIL
+    if request.method == 'GET' and pk is not None:
+        try:
+            c = Certificate.objects.get(pk=pk)
+        except Certificate.DoesNotExist:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
+        return _add_cors(JsonResponse({'ok': True, 'item': _certificate_to_dict(request, c)}), request)
+
+    # UPDATE (assign/publish, notes, dates)
+    if request.method in ('PUT', 'PATCH') and pk is not None:
+        try:
+            c = Certificate.objects.get(pk=pk)
+        except Certificate.DoesNotExist:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
+        d = _parse(request)
+        prev_status = c.status
+        for f in ('notes', 'student_name', 'course_name', 'duration'):
+            if f in d and d[f] is not None:
+                setattr(c, f, d[f])
+        if d.get('completed_at'):
+            try:
+                from datetime import date as _date
+                c.completed_at = _date.fromisoformat(str(d['completed_at'])[:10])
+            except ValueError:
+                pass
+        new_status = d.get('status')
+        if new_status in ('generated', 'assigned'):
+            c.status = new_status
+        err_msg = _save_with_fallback(c)
+        if err_msg:
+            return _add_cors(JsonResponse({'ok': False, 'error': f'Save failed: {err_msg}'}, status=400), request)
+        # assigning → email the student
+        if c.status == 'assigned' and prev_status != 'assigned':
+            from django.utils import timezone as _tz
+            if not c.assigned_at:
+                c.assigned_at = _tz.now()
+                c.save(update_fields=['assigned_at'])
+            if c.email:
+                try:
+                    from config.email_utils import send_certificate_ready_mail
+                    send_certificate_ready_mail(c.email, c.student_name, c.certificate_number, c.course_name)
+                except Exception:
+                    import traceback; traceback.print_exc()
+        return _add_cors(JsonResponse({'ok': True, 'item': _certificate_to_dict(request, c)}), request)
+
+    # DELETE
+    if request.method == 'DELETE' and pk is not None:
+        try:
+            c = Certificate.objects.get(pk=pk)
+        except Certificate.DoesNotExist:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
+        c.delete()
+        return _add_cors(JsonResponse({'ok': True, 'deleted': pk}), request)
 
     return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)

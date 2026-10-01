@@ -69,4 +69,8 @@ urlpatterns = [
     # PIN Tokens (4-digit bulk codes)
     path('pins/', admin_api.pins_admin, name='admin-pins-list'),
     path('pins/<int:pk>/', admin_api.pins_admin, name='admin-pins-detail'),
+    # Certificates
+    path('certificates/', admin_api.certificates_admin, name='admin-certificates-list'),
+    path('certificates/<int:pk>/', admin_api.certificates_admin, name='admin-certificates-detail'),
+    path('certificate-template/', admin_api.certificate_template_admin, name='admin-certificate-template'),
 ]

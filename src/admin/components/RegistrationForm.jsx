@@ -21,6 +21,56 @@ const FALLBACK_COURSES = [
   { title: 'Intensive Crash Course', duration: '2 weeks', price: '3000.00', tag: 'intensive' },
 ]
 
+/* Searchable country combobox — type to filter instead of scrolling */
+function SearchableCountry({ countries = [], value = '', onChange, placeholder = 'Type to search country…' }) {
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const selected = countries.find(c => c.name === value)
+  const q = query.trim().toLowerCase()
+  const results = countries.filter(c =>
+    !q || c.name.toLowerCase().includes(q) || (c.iso2 || '').toLowerCase() === q || String(c.calling_code || '').replace('+', '') === q.replace('+', '')
+  ).slice(0, 60)
+
+  return (
+    <div style={{ position: 'relative' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, border: '1px solid var(--admin-border, #e6e8ec)', borderRadius: 8, background: '#fff', padding: '0 10px' }}>
+        <span className="material-icons" style={{ fontSize: 17, color: '#9aa1b1' }}>search</span>
+        <input
+          value={open ? query : (selected ? `${selected.flag || ''} ${selected.name}` : '')}
+          onChange={e => { setQuery(e.target.value); setOpen(true) }}
+          onFocus={() => { setOpen(true); setQuery('') }}
+          onBlur={() => setTimeout(() => setOpen(false), 150)}
+          onKeyDown={e => {
+            if (e.key === 'Enter') { e.preventDefault(); if (results[0]) { onChange(results[0].name); setOpen(false); setQuery('') } }
+            if (e.key === 'Escape') setOpen(false)
+          }}
+          placeholder={placeholder}
+          autoComplete="off"
+          style={{ flex: 1, border: 'none', outline: 'none', padding: '9px 0', fontSize: 13, background: 'transparent', fontFamily: 'inherit' }}
+        />
+        <span className="material-icons" style={{ fontSize: 17, color: '#9aa1b1' }}>expand_more</span>
+      </div>
+      {open && (
+        <div style={{ position: 'absolute', top: 'calc(100% + 4px)', left: 0, right: 0, zIndex: 50, maxHeight: 250, overflowY: 'auto', background: '#fff', border: '1.5px solid #f99652', borderRadius: 8, boxShadow: '0 14px 34px rgba(16,24,40,.16)' }}>
+          {!results.length && <div style={{ padding: '10px 12px', fontSize: 12, color: '#6b7280' }}>No country matches “{query}”.</div>}
+          {results.map(c => (
+            <button
+              key={c.iso2 || c.name}
+              type="button"
+              onMouseDown={e => { e.preventDefault(); onChange(c.name); setOpen(false); setQuery('') }}
+              style={{ display: 'flex', gap: 8, alignItems: 'center', width: '100%', textAlign: 'left', padding: '8px 12px', border: 'none', borderBottom: '1px solid #f2f3f5', background: c.name === value ? '#fff7ed' : '#fff', cursor: 'pointer', fontSize: 13, fontFamily: 'inherit' }}
+            >
+              <span style={{ fontSize: 15 }}>{c.flag || '🏳️'}</span>
+              <span style={{ flex: 1, fontWeight: c.name === value ? 700 : 500 }}>{c.name}</span>
+              {c.calling_code && <span style={{ fontSize: 11, color: '#9aa1b1' }}>+{String(c.calling_code).replace('+', '')}</span>}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export default function RegistrationForm({ onCancel, onCreated }) {
   const [countries, setCountries] = useState(FALLBACK_COUNTRIES)
   const [courses, setCourses] = useState(FALLBACK_COURSES)
@@ -261,6 +311,13 @@ export default function RegistrationForm({ onCancel, onCreated }) {
           <option value="">Select</option>
           {options?.map(o=> <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
+      ) : type==='country' ? (
+        <SearchableCountry
+          countries={countries}
+          value={formData[name]}
+          onChange={v=>handleChange(name,v)}
+          placeholder={placeholder || 'Type to search country…'}
+        />
       ) : type==='textarea' ? (
         <textarea value={formData[name]} onChange={e=>handleChange(name,e.target.value)} rows={2} placeholder={placeholder} />
       ) : type==='date' ? (
@@ -336,7 +393,7 @@ export default function RegistrationForm({ onCancel, onCreated }) {
               <Field name="other_names" label="Other names" required error={errors.other_names} />
               <Field name="gender" label="Gender" type="select" required error={errors.gender} options={[{value:'male',label:'Male'},{value:'female',label:'Female'},{value:'other',label:'Other'}]} />
               <Field name="date_of_birth" label="Date of birth" type="date" required error={errors.date_of_birth} />
-              <Field name="nationality" label="Nationality" type="select" required error={errors.nationality} options={countries.map(c=>({value:c.name,label:`${c.flag} ${c.name}`}))} />
+              <Field name="nationality" label="Nationality" type="country" required error={errors.nationality} placeholder="Type to search country…" />
               <Field name="marital_status" label="Marital status" type="select" required error={errors.marital_status} options={[{value:'Single',label:'Single'},{value:'Married',label:'Married'},{value:'Separated',label:'Separated'},{value:'Divorced',label:'Divorced'},{value:'Widowed',label:'Widowed'}]} />
             </div>
             <div style={{ height:1, background:'#f2f3f5' }} />

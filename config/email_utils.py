@@ -193,3 +193,49 @@ def send_rejection_mail(email, name, application_number, reason=None):
         to_emails=email,
         title="Application Update"
     )
+def send_new_credentials_mail(email, name, username, password, portal_url=None, is_staff=False):
+    """Sent when an admin creates a new user account with credentials."""
+    portal_url = portal_url or "https://studentportal.jandjdrivingschool.org/login"
+    admin_url = "https://www.jandjdrivingschool.org/admin/login"
+    creds_html = f"""
+    <div style="background:#f8f9fb; border:1px solid #e6e8ec; border-radius:0; padding:16px; margin:16px 0; font-family:monospace; font-size:13px;">
+      <p style="margin:0 0 8px; font-weight:700; color:#181a1f;">Your login credentials:</p>
+      <p style="margin:0 0 4px;"><strong>Username:</strong> {username}</p>
+      <p style="margin:0;"><strong>Password:</strong> {password}</p>
+    </div>
+    """
+    links = f'<p>Log in to the <a href="{portal_url}" style="color:#964905;">student portal</a>.</p>'
+    if is_staff:
+        links += f'<p>This is a staff account — access the <a href="{admin_url}" style="color:#964905;">admin console</a> with it.</p>'
+    body = f"<p>Hi {name or username},</p><p>An account has been created for you on the J & J Driving School platform.</p>{creds_html}{links}<p style='font-size:12px; color:#964905;'><strong>Security note:</strong> Please change your password after your first login.</p>"
+    return send_branded_mail(
+        subject="Your account credentials — J & J Driving School",
+        heading="Your account is ready!",
+        body_html=body,
+        to_emails=email,
+        title="Account Created",
+        cta_text="Login Now",
+        cta_url=portal_url if not is_staff else admin_url,
+    )
+
+def send_certificate_ready_mail(email, name, certificate_number, course):
+    """Sent when admin assigns/publishes a certificate to a student."""
+    body = f"""
+    <p>Hi {name or 'Student'},</p>
+    <p>Congratulations! You have successfully completed your training and your
+    <strong>Certificate of Completion</strong> is now available in your student portal.</p>
+    <div style="background:#f8f9fb; border:1px solid #e6e8ec; border-radius:0; padding:16px; margin:16px 0; font-family:monospace; font-size:13px;">
+      <p style="margin:0 0 4px;"><strong>Certificate No.:</strong> {certificate_number}</p>
+      <p style="margin:0;"><strong>Programme:</strong> {course}</p>
+    </div>
+    <p>Open the <strong>Certificate</strong> section in your portal to view, print or download your certificate.</p>
+    """
+    return send_branded_mail(
+        subject=f"Your certificate is ready — {certificate_number}",
+        heading="Your certificate is ready!",
+        body_html=body,
+        to_emails=email,
+        title="Certificate Issued",
+        cta_text="View Certificate",
+        cta_url="https://studentportal.jandjdrivingschool.org/certificate",
+    )

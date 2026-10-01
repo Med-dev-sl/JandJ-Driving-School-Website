@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
+import CountrySelect from '../components/CountrySelect';
 
 const API = process.env.REACT_APP_API_URL || 'http://127.0.0.1:8000';
 
@@ -230,7 +231,10 @@ export default function Register(){
               <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Other names*<input value={form.other_names} onChange={e=>handleChange('other_names',e.target.value)} style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}} />{errors.other_names && <small style={{color:'#b42318'}}>{errors.other_names}</small>}</label>
               <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Gender*<select value={form.gender} onChange={e=>handleChange('gender',e.target.value)} style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}}><option value="">Select</option><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option></select>{errors.gender && <small style={{color:'#b42318'}}>{errors.gender}</small>}</label>
               <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Date of birth*<input type="date" value={form.date_of_birth} onChange={e=>handleChange('date_of_birth',e.target.value)} style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}} />{errors.date_of_birth && <small style={{color:'#b42318'}}>{errors.date_of_birth}</small>}</label>
-              <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Nationality*<select value={form.nationality} onChange={e=>handleChange('nationality',e.target.value)} style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}}><option value="">Select</option>{countries.map(c=> <option key={c.name} value={c.name}>{c.flag} {c.name}</option>)}</select>{errors.nationality && <small style={{color:'#b42318'}}>{errors.nationality}</small>}</label>
+              <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Nationality*
+                <CountrySelect countries={countries} value={form.nationality} onChange={v=>handleChange('nationality',v)} invalid={!!errors.nationality} />
+                {errors.nationality && <small style={{color:'#b42318'}}>{errors.nationality}</small>}
+              </label>
               <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Marital status<select value={form.marital_status} onChange={e=>handleChange('marital_status',e.target.value)} style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}}><option value="">Select</option><option>Single</option><option>Married</option><option>Separated</option><option>Divorced</option><option>Widowed</option></select></label>
               <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Region<select value={form.birth_region} onChange={e=>handleChange('birth_region',e.target.value)} style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}}><option value="">Select</option>{filteredRegions.map(r=> <option key={r.name} value={r.name}>{r.name}</option>)}</select></label>
               <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>City<select value={form.birth_city} onChange={e=>handleChange('birth_city',e.target.value)} style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}}><option value="">Select</option>{filteredCities.map(c=> <option key={c.name} value={c.name}>{c.name}</option>)}</select></label>

@@ -1136,3 +1136,130 @@ def programs_api(request):
     }
     resp = JsonResponse(data)
     return _add_cors(resp, request)
+
+@csrf_exempt
+def portal_certificate_api(request):
+    """Student portal — the logged-in student's certificate + course progress.
+
+    Returns:
+      ok, finished (course done), certificate (dict | null), can_print (assigned),
+      template (design for rendering), progress info.
+    Course finish is auto-evaluated (duration weeks or all lessons done) and a
+    Certificate row is created automatically once finished (status='generated').
+    The certificate only becomes printable/downloadable once an admin assigns it.
+    """
+    if request.method == 'OPTIONS':
+        resp = JsonResponse({})
+        return _add_cors(resp, request)
+    if request.method != 'GET':
+        resp = JsonResponse({'ok': False, 'error': 'Method not allowed.'}, status=405)
+        return _add_cors(resp, request)
+
+    user = None
+    if hasattr(request, 'user') and getattr(request.user, 'is_authenticated', False):
+        user = request.user
+    if user is None:
+        auth_header = request.headers.get('Authorization', '') or request.headers.get('authorization', '')
+        token = auth_header.strip()
+        if token.lower().startswith('bearer '):
+            token = token[7:].strip()
+        elif token.lower().startswith('token '):
+            token = token[6:].strip()
+        if token:
+            import base64
+            try:
+                username = base64.b64decode(token + '===').decode().split(':', 1)[0].strip()
+            except Exception:
+                username = token.strip()
+            if username:
+                from django.contrib.auth.models import User as AuthUser
+                user = AuthUser.objects.filter(username=username, is_active=True).first()
+    if user is None:
+        resp = JsonResponse({'ok': False, 'error': 'Authentication required. Please login.'}, status=401)
+        return _add_cors(resp, request)
+
+    from config.models import StudentApplication
+    from cms.models import Certificate, CertificateTemplate, Schedule
+    from cms.certificates import check_and_generate, course_finished, start_date, parse_weeks
+
+    app = None
+    if user.email:
+        app = (StudentApplication.objects.filter(email__iexact=user.email)
+               .order_by('-created_at').first())
+    if app is None:
+        resp = JsonResponse({'ok': True, 'finished': False, 'certificate': None,
+                             'can_print': False, 'application': None,
+                             'message': 'No application found for this account.'})
+        return _add_cors(resp, request)
+
+    # Auto-generate if finished and missing
+    finished, completed_at, reason = course_finished(app)
+    cert = Certificate.objects.filter(student=app).first()
+    if finished and cert is None:
+        try:
+            check_and_generate(student=app)
+            cert = Certificate.objects.filter(student=app).first()
+        except Exception:
+            import traceback; traceback.print_exc()
+
+    # lessons progress for the portal UI
+    lessons = Schedule.objects.filter(student_application=app)
+    total_lessons = lessons.count()
+    done_lessons = lessons.filter(status='completed').count()
+
+    tpl = CertificateTemplate.current()
+    from django.conf import settings as _settings
+    def _u(field):
+        try:
+            return request.build_absolute_uri(field.url) if field else None
+        except Exception:
+            return None
+
+    cert_data = None
+    if cert:
+        cert_data = {
+            'id': cert.id,
+            'certificate_number': cert.certificate_number,
+            'student_name': cert.student_name,
+            'application_number': cert.application_number,
+            'course_name': cert.course_name,
+            'duration': cert.duration,
+            'completed_at': cert.completed_at.isoformat() if cert.completed_at else None,
+            'status': cert.status,
+            'assigned_at': cert.assigned_at.isoformat() if cert.assigned_at else None,
+            'created_at': cert.created_at.isoformat(),
+        }
+
+    template = {
+        'eyebrow': tpl.eyebrow, 'title': tpl.title, 'subtitle': tpl.subtitle,
+        'body_text': tpl.body_text, 'course_label': tpl.course_label,
+        'duration_label': tpl.duration_label, 'date_label': tpl.date_label,
+        'number_label': tpl.number_label, 'signatory_name': tpl.signatory_name,
+        'signatory_title': tpl.signatory_title, 'signature': _u(tpl.signature),
+        'logo': _u(tpl.logo), 'primary_color': tpl.primary_color,
+        'accent_color': tpl.accent_color, 'background_color': tpl.background_color,
+        'border_style': tpl.border_style, 'show_seal': tpl.show_seal,
+        'footer_text': tpl.footer_text,
+    }
+
+    weeks = parse_weeks(app.training_duration)
+    start = start_date(app)
+    resp = JsonResponse({
+        'ok': True,
+        'finished': finished,
+        'finish_reason': reason,
+        'completed_at': completed_at.isoformat() if completed_at else None,
+        'certificate': cert_data,
+        'can_print': bool(cert and cert.status == 'assigned'),
+        'template': template,
+        'course': {
+            'name': app.training_type or '',
+            'duration': app.training_duration or '',
+            'enrollment_date': start.isoformat() if start else None,
+            'weeks': weeks,
+            'total_lessons': total_lessons,
+            'done_lessons': done_lessons,
+            'status': app.status,
+        },
+    })
+    return _add_cors(resp, request)

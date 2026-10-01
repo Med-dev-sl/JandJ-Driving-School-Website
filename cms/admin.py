@@ -5,7 +5,7 @@ from .models import (HomeBanner, HomeMission, TestimonialSection, Testimonial, A
                      Course, ContactInfo, ContactPage, ContactCard, Faq, ContactInquiry,
                      Instructor, InstructorGallery, Statistic, ProgramHero, WhyChooseReason,
                      SiteFooter, FooterLink, FooterSocial, GalleryHero, GalleryItem, Language, Translation, Schedule,
-                     PinToken)
+                     PinToken, Certificate, CertificateTemplate)
 
 class InstructorGalleryInline(admin.TabularInline):
     model = InstructorGallery
@@ -486,3 +486,34 @@ class PinTokenAdmin(admin.ModelAdmin):
     def mark_unused(self, request, queryset):
         updated = queryset.update(status='unused', used_at=None)
         self.message_user(request, f'{updated} PIN(s) marked as unused.')
+
+
+@admin.register(Certificate)
+class CertificateAdmin(admin.ModelAdmin):
+    list_display = ('certificate_number', 'student_name', 'course_name', 'completed_at', 'status', 'assigned_at', 'created_at')
+    list_filter = ('status', 'created_at')
+    search_fields = ('certificate_number', 'student_name', 'application_number', 'email')
+    readonly_fields = ('certificate_number', 'created_at', 'assigned_at')
+    actions = ['assign_selected']
+
+    @admin.action(description="Assign selected certificates to students (emails them)")
+    def assign_selected(self, request, queryset):
+        from django.utils import timezone
+        from config.email_utils import send_certificate_ready_mail
+        n = 0
+        for c in queryset.filter(status='generated'):
+            c.status = 'assigned'
+            c.assigned_at = timezone.now()
+            c.save(update_fields=['status', 'assigned_at'])
+            if c.email:
+                try:
+                    send_certificate_ready_mail(c.email, c.student_name, c.certificate_number, c.course_name)
+                except Exception:
+                    pass
+            n += 1
+        self.message_user(request, f'{n} certificate(s) assigned and emailed.')
+
+
+@admin.register(CertificateTemplate)
+class CertificateTemplateAdmin(admin.ModelAdmin):
+    list_display = ('title', 'signatory_name', 'border_style', 'updated_at')

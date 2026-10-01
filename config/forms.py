@@ -61,6 +61,7 @@ class StudentApplicationForm(forms.ModelForm):
         exclude = ('application_number', 'status', 'created_at', 'updated_at', 'submitted_at')
         widgets = {
             'date_of_birth': forms.DateInput(attrs={'type': 'date'}),
+            'enrollment_date': forms.DateInput(attrs={'type': 'date'}),
             'address': forms.Textarea(attrs={'rows': 2}),
             'health_explanation': forms.Textarea(attrs={'rows': 3}),
         }

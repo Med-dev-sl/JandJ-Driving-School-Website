@@ -150,6 +150,7 @@ class StudentApplication(models.Model):
 
     training_type = models.CharField(max_length=120)
     training_duration = models.CharField(max_length=80)
+    enrollment_date = models.DateField(null=True, blank=True, help_text="When training started — used to auto-generate the certificate after the course duration")
     cost = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     applicant_choice = models.CharField(max_length=80, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

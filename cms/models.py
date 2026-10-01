@@ -706,3 +706,78 @@ class PinToken(models.Model):
     def is_expired(self):
         from django.utils import timezone
         return bool(self.expires_at and self.expires_at < timezone.now())
+
+
+# ── Certificates (auto-generated when a student finishes their course) ─────
+class CertificateTemplate(models.Model):
+    """Editable certificate design — singleton accessed via .current()."""
+    BORDER_CHOICES = [('classic', 'Classic double frame'), ('modern', 'Modern rule frame'), ('minimal', 'Minimal hairline')]
+
+    eyebrow = models.CharField(max_length=160, default="J & J DRIVING SCHOOL", help_text="Small tracked line above the title")
+    title = models.CharField(max_length=160, default="Certificate of Completion")
+    subtitle = models.CharField(max_length=160, default="This is to certify that")
+    body_text = models.TextField(default="{name} has successfully completed the {course} programme ({duration}) of the J & J Driving School curriculum, demonstrating the skill, knowledge and road-craft required to drive with confidence and arrive with purpose.", help_text="Placeholders: {name} {course} {duration} {application_number}")
+    course_label = models.CharField(max_length=80, default="Programme")
+    duration_label = models.CharField(max_length=80, default="Duration")
+    date_label = models.CharField(max_length=80, default="Date of completion")
+    number_label = models.CharField(max_length=80, default="Certificate No.")
+    signatory_name = models.CharField(max_length=160, default="The Management")
+    signatory_title = models.CharField(max_length=160, default="J & J Driving School")
+    signature = models.FileField(upload_to="certificates/signatures/", blank=True, null=True, help_text="Hand-drawn / scanned signature")
+    logo = models.FileField(upload_to="certificates/logos/", blank=True, null=True, help_text="Leave empty to use the site logo")
+    primary_color = models.CharField(max_length=20, default="#0f1115", help_text="Frame / heading color")
+    accent_color = models.CharField(max_length=20, default="#f99652", help_text="J&J orange accents")
+    background_color = models.CharField(max_length=20, default="#fffdf9")
+    border_style = models.CharField(max_length=20, choices=BORDER_CHOICES, default='classic')
+    show_seal = models.BooleanField(default=True)
+    footer_text = models.CharField(max_length=240, default="Drive with confidence. Arrive with purpose. • Freetown, Sierra Leone")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Certificate Template"
+        verbose_name_plural = "Certificate Template"
+
+    def __str__(self):
+        return f"Certificate template — {self.title}"
+
+    @classmethod
+    def current(cls):
+        tpl, _ = cls.objects.get_or_create(pk=1)
+        return tpl
+
+
+class Certificate(models.Model):
+    STATUS_CHOICES = [('generated', 'Generated'), ('assigned', 'Assigned to student')]
+
+    student = models.ForeignKey('config.StudentApplication', on_delete=models.SET_NULL, null=True, blank=True, related_name='certificates')
+    certificate_number = models.CharField(max_length=40, unique=True, editable=False)
+    student_name = models.CharField(max_length=200)
+    application_number = models.CharField(max_length=40, blank=True)
+    email = models.EmailField(blank=True)
+    course_name = models.CharField(max_length=200, default="Driving Programme")
+    duration = models.CharField(max_length=80, blank=True)
+    completed_at = models.DateField(null=True, blank=True, help_text="When the course finished (duration elapsed or all lessons done)")
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='generated')
+    assigned_at = models.DateTimeField(null=True, blank=True, help_text="When admin published it to the student portal")
+    notes = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = "Certificate"
+        verbose_name_plural = "Certificates"
+
+    def save(self, *args, **kwargs):
+        if not self.certificate_number:
+            import re as _re
+            last = Certificate.objects.order_by('-id').values_list('certificate_number', flat=True).first()
+            seq = 1
+            if last:
+                m = _re.search(r'(\d+)$', last)
+                if m:
+                    seq = int(m.group(1)) + 1
+            self.certificate_number = f"JJ-CERT-{seq:05d}"
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.certificate_number} — {self.student_name}"
