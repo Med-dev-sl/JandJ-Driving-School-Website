@@ -76,7 +76,7 @@ export default function Register(){
   const handleChange=(k,v)=>{ setForm(p=>({...p,[k]:v})); if(errors[k]) setErrors(p=>{const n={...p}; delete n[k]; return n}) };
 
   // Changing email after verification invalidates it
-  useEffect(()=>{ if(otpVerified && form.email !== verifiedEmail){ setOtpVerified(false); setOtpSent(false); setOtpCode(''); setOtpError(''); } },[form.email]);
+  useEffect(()=>{ if(otpVerified && form.email !== verifiedEmail){ setOtpVerified(false); setOtpSent(false); setOtpCode(''); setOtpError(''); } },[form.email, otpVerified, verifiedEmail]);
   // Resend countdown
   useEffect(()=>{ if(resendIn <= 0) return; const t=setTimeout(()=> setResendIn(s=> s-1), 1000); return ()=> clearTimeout(t); },[resendIn]);
 
