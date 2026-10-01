@@ -1489,6 +1489,129 @@ def schedule_stats_api(request):
     hour_list = [{'hour': h, 'count': c} for h,c in sorted(hour_dist.items())]
     return _add_cors(JsonResponse({'ok': True, 'total': total, 'by_status': by_status, 'by_period': by_period, 'by_day': by_day, 'week': week, 'hours': hour_list}), request)
 
+
+@csrf_exempt
+def dashboard_stats_api(request):
+    """Aggregated stats for admin dashboard — real data from DB."""
+    if request.method == 'OPTIONS':
+        return _options(request)
+    from django.db.models import Count, Avg
+    from datetime import date, timedelta
+    from config.models import StudentApplication
+    from cms.models import Course, ContactInquiry, GalleryItem, PinToken
+
+    today = date.today()
+    week_ago = today - timedelta(days=7)
+    month_ago = today - timedelta(days=30)
+
+    # Inquiries
+    inquiries_qs = ContactInquiry.objects.all()
+    inquiries_total = inquiries_qs.count()
+    inquiries_this_week = inquiries_qs.filter(created_at__date__gte=week_ago).count()
+    inquiries_last_week = inquiries_qs.filter(created_at__date__gte=today - timedelta(days=14), created_at__date__lt=week_ago).count()
+    inquiries_trend = round(((inquiries_this_week - inquiries_last_week) / max(inquiries_last_week, 1)) * 100) if inquiries_last_week else 0
+
+    # Registrations (StudentApplication)
+    reg_qs = StudentApplication.objects.all()
+    registrations_total = reg_qs.count()
+    registrations_this_week = reg_qs.filter(created_at__date__gte=week_ago).count()
+    registrations_this_month = reg_qs.filter(created_at__date__gte=month_ago).count()
+    registrations_last_month = reg_qs.filter(created_at__date__gte=today - timedelta(days=60), created_at__date__lt=month_ago).count()
+    reg_trend = round(((registrations_this_month - registrations_last_month) / max(registrations_last_month, 1)) * 100) if registrations_last_month else 0
+
+    # Status breakdown
+    reg_by_status = dict(reg_qs.values('status').annotate(c=Count('id')).values_list('status', 'c'))
+
+    # Registrations per month — last 6 months (oldest → newest), keys 'Jan'..'Dec'
+    reg_by_month = {}
+    import calendar as _cal
+    for i in range(5, -1, -1):
+        y, m = today.year, today.month - i
+        while m < 1:
+            m += 12
+            y -= 1
+        m_start = date(y, m, 1)
+        if m == 12:
+            m_end = date(y + 1, 1, 1)
+        else:
+            m_end = date(y, m + 1, 1)
+        reg_by_month[_cal.month_abbr[m]] = reg_qs.filter(created_at__date__gte=m_start, created_at__date__lt=m_end).count()
+
+    # Courses
+    courses_qs = Course.objects.all()
+    active_courses = courses_qs.filter(is_active=True).count()
+    avg_price = float(courses_qs.filter(price__isnull=False).aggregate(avg=Avg('price'))['avg'] or 0)
+
+    # Estimated revenue (approved registrations × their cost)
+    approved_regs = reg_qs.filter(status='approved')
+    revenue_est = sum(float(a.cost or 0) for a in approved_regs)
+
+    # Schedules
+    from cms.models import Schedule
+    sched_qs = Schedule.objects.all()
+    schedules_total = sched_qs.count()
+    sched_by_status = dict(sched_qs.values('status').annotate(c=Count('id')).values_list('status', 'c'))
+
+    # PIN Tokens
+    pins_qs = PinToken.objects.all()
+    pins_total = pins_qs.count()
+    pins_unused = pins_qs.filter(status='unused').count()
+    pins_used = pins_qs.filter(status='used').count()
+
+    # Users
+    from django.contrib.auth.models import User
+    users_qs = User.objects.all()
+    users_total = users_qs.count()
+    users_active = users_qs.filter(is_active=True).count()
+    users_staff = users_qs.filter(is_staff=True).count()
+
+    # Gallery
+    gallery_total = GalleryItem.objects.count()
+
+    return _add_cors(JsonResponse({
+        'ok': True,
+        'inquiries': {
+            'total': inquiries_total,
+            'this_week': inquiries_this_week,
+            'last_week': inquiries_last_week,
+            'trend_pct': inquiries_trend,
+        },
+        'registrations': {
+            'total': registrations_total,
+            'this_week': registrations_this_week,
+            'this_month': registrations_this_month,
+            'last_month': registrations_last_month,
+            'trend_pct': reg_trend,
+            'by_status': reg_by_status,
+            'by_month': reg_by_month,
+        },
+        'courses': {
+            'total': courses_qs.count(),
+            'active': active_courses,
+            'avg_price': round(avg_price, 2),
+        },
+        'revenue': {
+            'estimated': round(revenue_est, 2),
+        },
+        'schedules': {
+            'total': schedules_total,
+            'by_status': sched_by_status,
+        },
+        'pins': {
+            'total': pins_total,
+            'unused': pins_unused,
+            'used': pins_used,
+        },
+        'users': {
+            'total': users_total,
+            'active': users_active,
+            'staff': users_staff,
+        },
+        'gallery': {
+            'total': gallery_total,
+        },
+    }), request)
+
 # ── Approved Students + Users for Schedule selects ──
 @csrf_exempt
 def approved_students_admin(request):
@@ -1505,17 +1628,263 @@ def approved_students_admin(request):
     return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
 
 @csrf_exempt
-def users_admin(request):
+@csrf_exempt
+def permissions_admin(request):
+    """GET all Django permissions grouped by app, with real integer IDs."""
     if request.method == 'OPTIONS':
         return _options(request)
     err = _require_staff(request)
     if err:
         return _add_cors(err, request)
-    if request.method == 'GET':
-        from django.contrib.auth.models import User
-        qs = User.objects.all().order_by('username')[:100]
-        data = [{'id': u.id, 'username': u.username, 'email': u.email, 'first_name': u.first_name, 'last_name': u.last_name, 'full_name': u.get_full_name() or u.username, 'is_staff': u.is_staff, 'is_superuser': u.is_superuser} for u in qs]
-        return _add_cors(JsonResponse({'ok': True, 'items': data}), request)
+    if request.method != 'GET':
+        return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
+    from django.contrib.auth.models import Permission
+    qs = Permission.objects.select_related('content_type').order_by('content_type__app_label', 'content_type__model', 'codename')
+    items = []
+    for p in qs:
+        items.append({
+            'id': p.id,
+            'app': p.content_type.app_label,
+            'model': p.content_type.model,
+            'codename': p.codename,
+            'name': p.name,
+        })
+    return _add_cors(JsonResponse({'ok': True, 'items': items, 'count': len(items)}), request)
+
+
+# ── User serialization ──
+def _user_to_dict(request, u):
+    from config.models import Profile
+    try:
+        profile = u.profile
+        photo = profile.photo.url if profile.photo else None
+    except Exception:
+        photo = None
+    if photo:
+        photo = request.build_absolute_uri(photo)
+    return {
+        'id': u.id,
+        'username': u.username,
+        'email': u.email,
+        'first_name': u.first_name,
+        'last_name': u.last_name,
+        'full_name': u.get_full_name() or u.username,
+        'is_active': u.is_active,
+        'is_staff': u.is_staff,
+        'is_superuser': u.is_superuser,
+        'date_joined': u.date_joined.isoformat() if u.date_joined else None,
+        'last_login': u.last_login.isoformat() if u.last_login else None,
+        'groups': list(u.groups.values_list('id', flat=True)),
+        'user_permissions': list(u.user_permissions.values_list('id', flat=True)),
+        'photo': photo,
+    }
+
+
+# ── Group serialization ──
+def _group_to_dict(g):
+    return {
+        'id': g.id,
+        'name': g.name,
+        'desc': '',
+        'permissions': list(g.permissions.values_list('id', flat=True)),
+    }
+
+
+@csrf_exempt
+def users_admin(request, pk=None):
+    """GET list • POST create • GET/PUT/PATCH/DELETE detail."""
+    if request.method == 'OPTIONS':
+        return _options(request)
+    err = _require_staff(request)
+    if err:
+        return _add_cors(err, request)
+    from django.contrib.auth.models import User, Group, Permission
+    from django.contrib.auth.hashers import make_password
+
+    # LIST
+    if request.method == 'GET' and pk is None:
+        qs = User.objects.all().order_by('-date_joined')
+        q = (request.GET.get('q') or '').strip()
+        if q:
+            from django.db.models import Q
+            qs = qs.filter(Q(username__icontains=q) | Q(email__icontains=q) | Q(first_name__icontains=q) | Q(last_name__icontains=q))
+        is_active = request.GET.get('is_active')
+        if is_active == 'true':
+            qs = qs.filter(is_active=True)
+        elif is_active == 'false':
+            qs = qs.filter(is_active=False)
+        is_staff = request.GET.get('is_staff')
+        if is_staff == 'true':
+            qs = qs.filter(is_staff=True)
+        elif is_staff == 'false':
+            qs = qs.filter(is_staff=False)
+        group_id = request.GET.get('group')
+        if group_id:
+            qs = qs.filter(groups__id=group_id)
+        total = qs.count()
+        data = [_user_to_dict(request, u) for u in qs[:200]]
+        return _add_cors(JsonResponse({'ok': True, 'items': data, 'count': total}), request)
+
+    # DETAIL
+    if request.method == 'GET' and pk is not None:
+        try:
+            u = User.objects.get(pk=pk)
+        except User.DoesNotExist:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
+        return _add_cors(JsonResponse({'ok': True, 'item': _user_to_dict(request, u)}), request)
+
+    # CREATE
+    if request.method == 'POST' and pk is None:
+        d = _parse(request)
+        username = (d.get('username') or '').strip()
+        email = (d.get('email') or '').strip()
+        first_name = (d.get('first_name') or '').strip()
+        last_name = (d.get('last_name') or '').strip()
+        password = d.get('password') or ''
+        is_active = d.get('is_active', True)
+        is_staff = d.get('is_staff', False)
+        is_superuser = d.get('is_superuser', False)
+        if not username or not email:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Username and email are required'}, status=400), request)
+        if User.objects.filter(username=username).exists():
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Username already exists'}, status=400), request)
+        if User.objects.filter(email__iexact=email).exists():
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Email already exists'}, status=400), request)
+        if not password or len(password) < 8:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Password must be at least 8 characters'}, status=400), request)
+        u = User.objects.create_user(username=username, email=email, password=password)
+        u.first_name = first_name
+        u.last_name = last_name
+        u.is_active = bool(is_active)
+        u.is_staff = bool(is_staff)
+        u.is_superuser = bool(is_superuser)
+        u.save()
+        # groups
+        groups = d.get('groups') or []
+        if groups:
+            u.groups.set(Group.objects.filter(id__in=groups))
+        # user_permissions
+        perms = d.get('user_permissions') or []
+        if perms:
+            u.user_permissions.set(Permission.objects.filter(id__in=perms))
+        # photo -> Profile
+        from config.models import Profile
+        Profile.objects.update_or_create(user=u, defaults={'photo': None})  # photo handled via multipart separately
+        return _add_cors(JsonResponse({'ok': True, 'item': _user_to_dict(request, u)}), request)
+
+    # UPDATE
+    if request.method in ('PUT', 'PATCH') and pk is not None:
+        try:
+            u = User.objects.get(pk=pk)
+        except User.DoesNotExist:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
+        d = _parse(request)
+        # simple fields
+        for f in ('first_name', 'last_name', 'email'):
+            if f in d:
+                val = (d[f] or '').strip()
+                if f == 'email' and val and User.objects.filter(email__iexact=val).exclude(pk=u.pk).exists():
+                    return _add_cors(JsonResponse({'ok': False, 'error': 'Email already in use'}, status=400), request)
+                setattr(u, f, val)
+        for f in ('is_active', 'is_staff', 'is_superuser'):
+            if f in d:
+                setattr(u, f, bool(d[f]))
+        # password
+        if d.get('password'):
+            u.password = make_password(d['password'])
+        # groups
+        if 'groups' in d:
+            u.groups.set(Group.objects.filter(id__in=d['groups'] or []))
+        # user_permissions
+        if 'user_permissions' in d:
+            u.user_permissions.set(Permission.objects.filter(id__in=d['user_permissions'] or []))
+        u.save()
+        return _add_cors(JsonResponse({'ok': True, 'item': _user_to_dict(request, u)}), request)
+
+    # DELETE
+    if request.method == 'DELETE' and pk is not None:
+        try:
+            u = User.objects.get(pk=pk)
+        except User.DoesNotExist:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
+        if u.is_superuser and User.objects.filter(is_superuser=True).count() == 1:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Cannot delete the last superuser'}, status=400), request)
+        u.delete()
+        return _add_cors(JsonResponse({'ok': True}), request)
+
+    return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
+
+
+@csrf_exempt
+def groups_admin(request, pk=None):
+    """GET list • POST create • GET/PUT/PATCH/DELETE detail."""
+    if request.method == 'OPTIONS':
+        return _options(request)
+    err = _require_staff(request)
+    if err:
+        return _add_cors(err, request)
+    from django.contrib.auth.models import Group, Permission
+
+    # LIST
+    if request.method == 'GET' and pk is None:
+        qs = Group.objects.all().order_by('name')
+        q = (request.GET.get('q') or '').strip()
+        if q:
+            qs = qs.filter(Q(name__icontains=q))
+        total = qs.count()
+        data = [_group_to_dict(g) for g in qs]
+        return _add_cors(JsonResponse({'ok': True, 'items': data, 'count': total}), request)
+
+    # DETAIL
+    if request.method == 'GET' and pk is not None:
+        try:
+            g = Group.objects.get(pk=pk)
+        except Group.DoesNotExist:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
+        return _add_cors(JsonResponse({'ok': True, 'item': _group_to_dict(g)}), request)
+
+    # CREATE
+    if request.method == 'POST' and pk is None:
+        d = _parse(request)
+        name = (d.get('name') or '').strip()
+        if not name:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Group name is required'}, status=400), request)
+        if Group.objects.filter(name__iexact=name).exists():
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Group name already exists'}, status=400), request)
+        g = Group.objects.create(name=name)
+        perms = d.get('permissions') or []
+        if perms:
+            g.permissions.set(Permission.objects.filter(id__in=perms))
+        return _add_cors(JsonResponse({'ok': True, 'item': _group_to_dict(g)}), request)
+
+    # UPDATE
+    if request.method in ('PUT', 'PATCH') and pk is not None:
+        try:
+            g = Group.objects.get(pk=pk)
+        except Group.DoesNotExist:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
+        d = _parse(request)
+        if 'name' in d:
+            new_name = (d['name'] or '').strip()
+            if not new_name:
+                return _add_cors(JsonResponse({'ok': False, 'error': 'Group name is required'}, status=400), request)
+            if Group.objects.filter(name__iexact=new_name).exclude(pk=g.pk).exists():
+                return _add_cors(JsonResponse({'ok': False, 'error': 'Group name already exists'}, status=400), request)
+            g.name = new_name
+        if 'permissions' in d:
+            g.permissions.set(Permission.objects.filter(id__in=d['permissions'] or []))
+        g.save()
+        return _add_cors(JsonResponse({'ok': True, 'item': _group_to_dict(g)}), request)
+
+    # DELETE
+    if request.method == 'DELETE' and pk is not None:
+        try:
+            g = Group.objects.get(pk=pk)
+        except Group.DoesNotExist:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
+        g.delete()
+        return _add_cors(JsonResponse({'ok': True}), request)
+
     return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
 
 

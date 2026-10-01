@@ -52,6 +52,7 @@ urlpatterns = [
     path('translations/<int:pk>/', admin_api.translations_admin, name='admin-translations-detail'),
     # Schedules
     path('schedules/stats/', admin_api.schedule_stats_api, name='admin-schedules-stats'),
+    path('dashboard/stats/', admin_api.dashboard_stats_api, name='admin-dashboard-stats'),
     path('schedules/', admin_api.schedules_admin, name='admin-schedules-list'),
     path('schedules/<int:pk>/', admin_api.schedules_admin, name='admin-schedules-detail'),
     # Students (approved) + Users for Schedule selects
@@ -60,7 +61,11 @@ urlpatterns = [
     path('students/<int:pk>/', admin_api.students_admin, name='admin-students-detail'),
     path('students/<int:pk>/status/', admin_api.student_status_api, name='admin-students-status'),
     path('students/<int:pk>/document/', admin_api.student_document_api, name='admin-students-document'),
-    path('users/', admin_api.users_admin, name='admin-users'),
+    path('users/', admin_api.users_admin, name='admin-users-list'),
+    path('users/<int:pk>/', admin_api.users_admin, name='admin-users-detail'),
+    path('groups/', admin_api.groups_admin, name='admin-groups-list'),
+    path('groups/<int:pk>/', admin_api.groups_admin, name='admin-groups-detail'),
+    path('permissions/', admin_api.permissions_admin, name='admin-permissions'),
     # PIN Tokens (4-digit bulk codes)
     path('pins/', admin_api.pins_admin, name='admin-pins-list'),
     path('pins/<int:pk>/', admin_api.pins_admin, name='admin-pins-detail'),
