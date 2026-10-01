@@ -111,6 +111,17 @@ def send_branded_mail(subject, heading, body_html, to_emails, title="Notificatio
     try:
         success, msg = _send_via_resend(subject, html, to_emails, from_email)
         print(f"[EMAIL] Result: {msg}")
+        if success:
+            return True
+        # Fallback: console output for debugging when Resend not configured
+        if "not configured" in msg:
+            print(f"[EMAIL FALLBACK] Would send to {to_emails}:")
+            print(f"  Subject: {subject}")
+            print(f"  From: {from_email}")
+            print(f"  HTML: {html[:500]}...")
+            if not fail_silently:
+                raise Exception(f"Resend not configured: {msg}")
+            return True  # Return True so the flow continues in dev
         if not success and not fail_silently:
             raise Exception(f"Resend failed: {msg}")
         return success
