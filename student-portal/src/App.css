@@ -1,5 +1,5 @@
-.portal{display:flex; min-height:100vh}
-.portal-sidebar{width:260px; background:#0f1115; color:#e6e8ec; display:flex; flex-direction:column; border-right:1px solid #1f2328; position:fixed; inset:0 auto 0 0; height:100vh; z-index:40; overflow:hidden; transition: transform .28s cubic-bezier(.2,.8,.2,1)}
+.portal{display:flex; min-height:100vh; overflow-x:clip}
+.portal-sidebar{width:260px; background:#0f1115; color:#e6e8ec; display:flex; flex-direction:column; border-right:1px solid #1f2328; position:fixed; inset:0 auto 0 0; height:100vh; height:100dvh; z-index:40; overflow:hidden; transition: transform .28s cubic-bezier(.2,.8,.2,1)}
 .portal-brand{display:flex; gap:12px; align-items:center; padding:18px; border-bottom:1px solid #1f2328}
 .portal-logo{width:42px; height:42px; border-radius:8px; object-fit:cover; border:1px solid #2a2e35; display:block; background:#fff}
 .portal-brand span{font-size:11px; color:#9aa1b1; display:block}
@@ -9,7 +9,7 @@
 .portal-user{display:flex; gap:10px; align-items:center; padding:12px; background:#1a1d22; margin:10px; border-radius:12px; border:1px solid #23272f}
 .portal-user .avatar{width:32px; height:32px; border-radius:50%; background:#f99652; display:grid; place-items:center; font-weight:800; color:#fff; flex-shrink:0}
 .portal-user small{font-size:11px; color:#9aa1b1; display:block; word-break:break-all}
-.portal-main{flex:1; margin-left:260px; padding:24px; background: radial-gradient(800px 400px at 20% 0%, rgba(249,150,82,0.08), transparent 60%), #f8f9fb; min-width:0}
+.portal-main{flex:1 1 auto; margin-left:260px; padding:24px; background: radial-gradient(800px 400px at 20% 0%, rgba(249,150,82,0.08), transparent 60%), #f8f9fb; min-width:0; box-sizing:border-box}
 .card{background:#fff; border:1.5px solid #f99652; border-radius:0; padding:16px; margin-bottom:16px; overflow:hidden; transition: box-shadow .24s ease, transform .24s cubic-bezier(.2,.8,.2,1)}
 .card:hover{box-shadow:0 12px 32px rgba(16,24,40,.10)}
 .card h2{margin:0 0 8px; font-family:Fraunces,serif; font-size:18px}
@@ -70,12 +70,21 @@
 .portal-mobile-header{display:none; position:sticky; top:0; z-index:30; background:#0f1115; color:#fff; padding:10px 12px; align-items:center; gap:10px; border-bottom:1px solid #1f2328}
 .portal-mobile-header .menu-btn{width:44px; height:44px; border-radius:8px; border:1px solid #2a2e35; background:#1a1d22; color:#fff; display:grid; place-items:center; cursor:pointer}
 .portal-backdrop{display:none; position:fixed; inset:0; background:rgba(0,0,0,0.32); backdrop-filter:blur(2px); z-index:35}
+/* ── Form grids (Register + any form): 2-col → 1-col on phones ── */
+.form-grid{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:12px}
+.form-grid > *{min-width:0}
+.form-grid input,.form-grid select,.form-grid textarea{width:100%; min-width:0; box-sizing:border-box}
+.form-grid.photo-grid{grid-template-columns:140px minmax(0,1fr); gap:16px}
+.photo-grid img{max-width:100%}
+
 /* Responsive */
 @media(max-width:1024px){ .portal-main{padding:20px} .grid2{gap:12px} .stat-grid{grid-template-columns:repeat(2,1fr)} }
 @media(max-width:860px){
-  .portal-sidebar{transform:translateX(-100%)}
+  /* stack: sticky header on top, content below, sidebar as overlay drawer */
+  .portal{display:block}
+  .portal-sidebar{transform:translateX(-100%); width:min(300px, 85vw)}
   .portal-sidebar.is-open{transform:translateX(0)}
-  .portal-main{margin-left:0; padding:16px}
+  .portal-main{margin-left:0; width:100%; padding:16px}
   .portal-mobile-header{display:flex}
   .portal-backdrop.is-open{display:block}
   .grid2{grid-template-columns:1fr}
@@ -86,15 +95,14 @@
   .card{padding:14px}
   .card h2{font-size:16px}
   .chart-wrap{height:200px}
-  /* Force all 1fr 1fr grids to 1fr on tablet */
-  div[style*="gridTemplateColumns: 1fr 1fr"], div[style*="gridTemplateColumns:'1fr 1fr'"], div[style*="grid-template-columns: 1fr 1fr"]{grid-template-columns:1fr !important}
-  div[style*="140px 1fr"]{grid-template-columns:1fr !important}
+  .form-grid{grid-template-columns:1fr}
+  .form-grid.photo-grid{grid-template-columns:1fr}
+  .photo-grid > div:first-child{margin:0 auto}
 }
 @media(max-width:600px){
   .portal-main{padding:12px}
   .card{padding:12px; margin-bottom:12px}
   .portal-brand{padding:14px}
-  .portal-sidebar{width:280px}
 }
 @media(max-width:480px){
   .portal-main{padding:10px}

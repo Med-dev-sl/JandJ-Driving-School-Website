@@ -18,6 +18,7 @@ export default function Dashboard(){
   const [courses, setCourses] = useState([]);
   const [lessons, setLessons] = useState([]);
   const [lessonsLoading, setLessonsLoading] = useState(true);
+  const [cert, setCert] = useState(null); // portal/certificate payload
   const user = JSON.parse(localStorage.getItem('student_user') || 'null');
   const application = user?.application || null;
   const appStyle = APP_STATUS[application?.status] || APP_STATUS.submitted;
@@ -25,7 +26,8 @@ export default function Dashboard(){
   useEffect(() => {
     fetch(`${API}/api/cms/programs/`).then(r => r.json()).then(d => setCourses(d.programs || [])).catch(() => {});
     const token = localStorage.getItem('student_token');
-    fetch(`${API}/api/cms/portal/schedules/`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+    const auth = token ? { Authorization: `Bearer ${token}` } : {};
+    fetch(`${API}/api/cms/portal/schedules/`, { headers: auth })
       .then(async (r) => {
         const d = await r.json().catch(() => ({}));
         if (!r.ok || !d.ok) throw new Error();
@@ -34,6 +36,10 @@ export default function Dashboard(){
       .then((d) => setLessons(d.items || []))
       .catch(() => setLessons([]))
       .finally(() => setLessonsLoading(false));
+    fetch(`${API}/api/cms/portal/certificate/`, { headers: auth })
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => { if (d?.ok) setCert(d); })
+      .catch(() => {});
   }, []);
 
   const total = lessons.length;
@@ -111,6 +117,38 @@ export default function Dashboard(){
           <div className="progress-track"><motion.div className="progress-bar" initial={{ width: 0 }} animate={{ width: `${progress}%` }} transition={{ duration: 0.9, delay: 0.3, ease: [0.2, 0.8, 0.2, 1] }} /></div>
         </StatCard>
       </div>
+
+      {/* ── My Certificate ── */}
+      <motion.div className="card" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.18 }}
+        style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
+        <div style={{ width: 52, height: 52, flexShrink: 0, display: 'grid', placeItems: 'center', border: '1.5px solid #f99652', background: cert?.can_print ? '#e8f5ee' : '#fff7ed', color: cert?.can_print ? '#0f5132' : '#964905' }}>
+          <span className="material-icons" style={{ fontSize: 26 }}>workspace_premium</span>
+        </div>
+        <div style={{ flex: 1, minWidth: 200 }}>
+          <h2 style={{ margin: '0 0 2px' }}>My Certificate</h2>
+          {!cert && <p className="muted" style={{ margin: 0 }}>Checking your certificate status…</p>}
+          {cert && !cert.finished && (
+            <p className="muted" style={{ margin: 0 }}>
+              In progress — your certificate unlocks when your {cert.course?.name || 'course'} finishes
+              {cert.course?.weeks ? ` (${cert.course.weeks} weeks)` : ''}. Lessons: {cert.course?.done_lessons || 0}/{cert.course?.total_lessons || 0}.
+            </p>
+          )}
+          {cert && cert.finished && !cert.can_print && (
+            <p className="muted" style={{ margin: 0 }}>
+              Generated (No. {cert.certificate?.certificate_number}) — awaiting release by the school. You can preview it, print comes after publish.
+            </p>
+          )}
+          {cert && cert.can_print && (
+            <p style={{ margin: 0, color: '#0f5132', fontWeight: 700, fontSize: 13 }}>
+              Ready! Certificate {cert.certificate?.certificate_number} is published — print or download it now.
+            </p>
+          )}
+        </div>
+        <Link to="/certificate" className={`btn ${cert?.can_print ? 'primary' : ''}`}
+          style={{ border: cert?.can_print ? undefined : '1.5px solid #f99652', opacity: cert ? 1 : 0.55 }}>
+          {cert?.can_print ? 'View & print →' : 'Open certificate →'}
+        </Link>
+      </motion.div>
 
       {/* ── Charts ── */}
       <div className="grid2">

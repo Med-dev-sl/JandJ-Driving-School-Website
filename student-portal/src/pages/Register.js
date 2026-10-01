@@ -200,7 +200,7 @@ export default function Register(){
       <div style={{textAlign:'center', marginBottom:16}}>
         <h1 style={{fontFamily:'Fraunces,serif', fontSize:28, margin:'0 0 6px'}}>Student Registration</h1>
         <p style={{color:'#6b7280', margin:0}}>Create your account and apply for a driving program. Already have an account? <a href="/login" style={{color:'#f99652', fontWeight:700}}>Login here</a></p>
-        <div style={{display:'flex', gap:8, justifyContent:'center', marginTop:12}}>
+        <div style={{display:'flex', gap:8, justifyContent:'center', flexWrap:'wrap', marginTop:12}}>
           <span style={{padding:'6px 10px', borderRadius:0, background: step===1?'#f99652':'#fff', color: step===1?'#fff':'#6b7280', border:'1.5px solid #f99652', fontSize:12, fontWeight:700}}>1. Account & Personal</span>
           <span style={{padding:'6px 10px', borderRadius:0, background: step===2?'#f99652':'#fff', color: step===2?'#fff':'#6b7280', border:'1.5px solid #f99652', fontSize:12, fontWeight:700}}>2. Health</span>
           <span style={{padding:'6px 10px', borderRadius:0, background: step===3?'#f99652':'#fff', color: step===3?'#fff':'#6b7280', border:'1.5px solid #f99652', fontSize:12, fontWeight:700}}>3. Training</span>
@@ -214,7 +214,7 @@ export default function Register(){
         {step===1 && (
           <motion.div key="reg-step-1" className="card" initial={{opacity:0,x:24}} animate={{opacity:1,x:0}} exit={{opacity:0,x:-24}} transition={{duration:0.28, ease:[0.2,0.8,0.2,1]}}>
             <h3 style={{margin:'0 0 8px'}}>Account</h3>
-            <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:12}}>
+            <div className="form-grid">
               <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Username*<input value={form.username} onChange={e=>handleChange('username',e.target.value)} placeholder="jandj_student01" style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}} />{errors.username && <small style={{color:'#b42318'}}>{errors.username}</small>}</label>
               <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Phone*<input value={form.phone_numbers} onChange={e=>handleChange('phone_numbers',e.target.value)} placeholder="+232 76 ..." style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}} />{errors.phone_numbers && <small style={{color:'#b42318'}}>{errors.phone_numbers}</small>}</label>
               <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Password*<input type="password" value={form.password} onChange={e=>handleChange('password',e.target.value)} placeholder="Min 8 chars" style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}} />{errors.password && <small style={{color:'#b42318'}}>{errors.password}</small>}</label>
@@ -222,11 +222,11 @@ export default function Register(){
             </div>
             <div style={{height:1, background:'#f2f3f5', margin:'16px 0'}} />
             <h3 style={{margin:'0 0 8px'}}>Personal — Passport photo*</h3>
-            <div style={{display:'grid', gridTemplateColumns:'140px 1fr', gap:16, padding:14, border:'1.5px dashed #f99652', borderRadius:0, background:'#fcfcfd'}}>
+            <div className="form-grid photo-grid" style={{padding:14, border:'1.5px dashed #f99652', borderRadius:0, background:'#fcfcfd'}}>
               <div style={{width:130,height:130, border:'1.5px solid #f99652', borderRadius:0, overflow:'hidden', background:'#fff', display:'grid', placeItems:'center'}}>{photoPreview ? <img src={photoPreview} alt="" style={{width:'100%',height:'100%',objectFit:'cover'}}/> : <span style={{fontSize:12,color:'#9aa1b1'}}>No photo</span>}</div>
               <div><p style={{fontSize:11,color:'#6b7280', margin:'0 0 8px'}}>Clear passport-size face photo. JPG/PNG/WEBP ≤5MB. Required.</p><label className="btn primary" style={{cursor:'pointer', borderRadius:0}}>Choose photo<input type="file" accept="image/*" onChange={handleFile} style={{display:'none'}} /></label>{errors.passport_photo && <div style={{color:'#b42318', fontSize:11, marginTop:6}}>{errors.passport_photo}</div>}</div>
             </div>
-            <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:12, marginTop:12}}>
+            <div className="form-grid" style={{marginTop:12}}>
               <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Surname*<input value={form.surname} onChange={e=>handleChange('surname',e.target.value)} style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}} />{errors.surname && <small style={{color:'#b42318'}}>{errors.surname}</small>}</label>
               <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Other names*<input value={form.other_names} onChange={e=>handleChange('other_names',e.target.value)} style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}} />{errors.other_names && <small style={{color:'#b42318'}}>{errors.other_names}</small>}</label>
               <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Gender*<select value={form.gender} onChange={e=>handleChange('gender',e.target.value)} style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}}><option value="">Select</option><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option></select>{errors.gender && <small style={{color:'#b42318'}}>{errors.gender}</small>}</label>
@@ -276,7 +276,7 @@ export default function Register(){
         {step===3 && (
           <motion.div key="reg-step-3" className="card" initial={{opacity:0,x:24}} animate={{opacity:1,x:0}} exit={{opacity:0,x:-24}} transition={{duration:0.28, ease:[0.2,0.8,0.2,1]}}>
             <h3>Training</h3>
-            <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:12}}>
+            <div className="form-grid">
               <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Training type*<select value={form.training_type} onChange={e=>handleChange('training_type',e.target.value)} style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}}><option value="">Select</option>{courses.map(c=> <option key={c.title} value={c.title}>{c.title}</option>)}</select>{errors.training_type && <small style={{color:'#b42318'}}>{errors.training_type}</small>}</label>
               <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Duration*<select value={form.training_duration} onChange={e=>handleChange('training_duration',e.target.value)} style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}}><option value="">Select</option>{[...new Set(courses.map(c=>c.duration))].filter(Boolean).map(d=> <option key={d} value={d}>{d}</option>)}</select>{errors.training_duration && <small style={{color:'#b42318'}}>{errors.training_duration}</small>}</label>
               <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Cost*<select value={form.cost} onChange={e=>handleChange('cost',e.target.value)} style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}}><option value="">Select</option>{[...new Set(courses.map(c=>c.price))].filter(Boolean).map(p=> <option key={p} value={p}>SLe {p}</option>)}</select>{errors.cost && <small style={{color:'#b42318'}}>{errors.cost}</small>}</label>

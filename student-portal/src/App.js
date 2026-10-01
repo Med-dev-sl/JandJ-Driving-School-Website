@@ -58,21 +58,19 @@ function Layout({ children }) {
             <NavLink to="/dashboard" onClick={()=> setOpen(false)}>Dashboard</NavLink>
             <NavLink to="/schedules" onClick={()=> setOpen(false)}>My Schedules</NavLink>
             <NavLink to="/courses" onClick={()=> setOpen(false)}>My Courses</NavLink>
-            {/* Certificate: only visible after the course is finished — faded until published */}
-            {certState?.finished && (
-              <NavLink
-                to="/certificate"
-                onClick={()=> setOpen(false)}
-                className={({isActive}) => `${isActive ? 'active' : ''}${certState && !certState.can_print ? ' cert-locked' : ''}`}
-              >
-                <span style={{display:'flex', alignItems:'center', gap:8}}>
-                  Certificate
-                  {!certState.can_print && (
-                    <span className="material-icons" style={{fontSize:14, opacity:.75}}>lock</span>
-                  )}
-                </span>
-              </NavLink>
-            )}
+            {/* Certificate: always visible; faded + lock until the school publishes it */}
+            <NavLink
+              to="/certificate"
+              onClick={()=> setOpen(false)}
+              className={({isActive}) => `${isActive ? 'active' : ''}${certState && !certState.can_print ? ' cert-locked' : ''}`}
+            >
+              <span style={{display:'flex', alignItems:'center', gap:8}}>
+                Certificate
+                {!certState?.can_print && (
+                  <span className="material-icons" style={{fontSize:14, opacity:.75}}>lock</span>
+                )}
+              </span>
+            </NavLink>
             <NavLink to="/profile" onClick={()=> setOpen(false)}>Profile</NavLink>
           </>)}
         </nav>
