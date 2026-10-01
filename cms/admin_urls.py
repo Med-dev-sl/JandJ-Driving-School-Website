@@ -73,4 +73,9 @@ urlpatterns = [
     path('certificates/', admin_api.certificates_admin, name='admin-certificates-list'),
     path('certificates/<int:pk>/', admin_api.certificates_admin, name='admin-certificates-detail'),
     path('certificate-template/', admin_api.certificate_template_admin, name='admin-certificate-template'),
+    # Payments
+    path('payments/', admin_api.payments_admin, name='admin-payments-list'),
+    path('payments/<int:pk>/', admin_api.payments_admin, name='admin-payments-detail'),
+    path('payment-methods/', admin_api.payment_methods_admin, name='admin-payment-methods-list'),
+    path('payment-methods/<int:pk>/', admin_api.payment_methods_admin, name='admin-payment-methods-detail'),
 ]

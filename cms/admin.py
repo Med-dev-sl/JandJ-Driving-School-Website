@@ -5,7 +5,7 @@ from .models import (HomeBanner, HomeMission, TestimonialSection, Testimonial, A
                      Course, ContactInfo, ContactPage, ContactCard, Faq, ContactInquiry,
                      Instructor, InstructorGallery, Statistic, ProgramHero, WhyChooseReason,
                      SiteFooter, FooterLink, FooterSocial, GalleryHero, GalleryItem, Language, Translation, Schedule,
-                     PinToken, Certificate, CertificateTemplate)
+                     PinToken, Certificate, CertificateTemplate, PaymentMethod, Payment)
 
 class InstructorGalleryInline(admin.TabularInline):
     model = InstructorGallery
@@ -517,3 +517,26 @@ class CertificateAdmin(admin.ModelAdmin):
 @admin.register(CertificateTemplate)
 class CertificateTemplateAdmin(admin.ModelAdmin):
     list_display = ('title', 'signatory_name', 'border_style', 'updated_at')
+
+
+@admin.register(PaymentMethod)
+class PaymentMethodAdmin(admin.ModelAdmin):
+    list_display = ('logo_thumb', 'name', 'pay_number', 'pay_name', 'is_active', 'order', 'updated_at')
+    list_filter = ('is_active',)
+    search_fields = ('name', 'pay_number', 'pay_name')
+    list_editable = ('pay_number', 'is_active', 'order')
+
+    @admin.display(description='Logo')
+    def logo_thumb(self, obj):
+        if obj.logo:
+            return format_html('<img src="{}" style="width:48px;height:32px;object-fit:contain;border:1px solid #1A1A1A;border-radius:6px;"/>', obj.logo.url)
+        return format_html('<span class="avatar-thumb placeholder" style="width:48px;height:32px;border-radius:6px;">—</span>')
+
+
+@admin.register(Payment)
+class PaymentAdmin(admin.ModelAdmin):
+    list_display = ('application', 'method_name', 'amount_paid', 'payer_phone', 'status', 'reference', 'created_at')
+    list_filter = ('status', 'method_name', 'created_at')
+    search_fields = ('application__surname', 'application__other_names', 'application__application_number', 'reference', 'payer_phone')
+    readonly_fields = ('created_at', 'updated_at', 'verified_at')
+    date_hierarchy = 'created_at'

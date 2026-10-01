@@ -19,6 +19,7 @@ export default function Dashboard(){
   const [lessons, setLessons] = useState([]);
   const [lessonsLoading, setLessonsLoading] = useState(true);
   const [cert, setCert] = useState(null); // portal/certificate payload
+  const [pay, setPay] = useState(null);   // portal/payment payload
   const user = JSON.parse(localStorage.getItem('student_user') || 'null');
   const application = user?.application || null;
   const appStyle = APP_STATUS[application?.status] || APP_STATUS.submitted;
@@ -39,6 +40,10 @@ export default function Dashboard(){
     fetch(`${API}/api/cms/portal/certificate/`, { headers: auth })
       .then(r => (r.ok ? r.json() : null))
       .then(d => { if (d?.ok) setCert(d); })
+      .catch(() => {});
+    fetch(`${API}/api/cms/portal/payment/`, { headers: auth })
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => { if (d?.ok) setPay(d); })
       .catch(() => {});
   }, []);
 
@@ -149,6 +154,50 @@ export default function Dashboard(){
           {cert?.can_print ? 'View & print →' : 'Open certificate →'}
         </Link>
       </motion.div>
+
+      {/* ── My Payments ── */}
+      {pay && pay.application && (
+        <motion.div className="card" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}
+          style={{ display: 'flex', gap: 14, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+          <div style={{ width: 52, height: 52, flexShrink: 0, display: 'grid', placeItems: 'center', border: '1.5px solid #f99652', background: pay.status === 'paid_full' ? '#e8f5ee' : '#fff7ed', color: pay.status === 'paid_full' ? '#0f5132' : '#964905' }}>
+            <span className="material-icons" style={{ fontSize: 26 }}>payments</span>
+          </div>
+          <div style={{ flex: 1, minWidth: 260 }}>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              <h2 style={{ margin: '0 0 2px' }}>My Payments</h2>
+              {pay.status === 'paid_full' && <span style={{ fontSize: 11, fontWeight: 800, padding: '3px 8px', background: '#e8f5ee', color: '#0f5132', border: '1px solid #c6e9d6' }}>PAID IN FULL</span>}
+              {pay.status === 'partial' && <span style={{ fontSize: 11, fontWeight: 800, padding: '3px 8px', background: '#fff2e8', color: '#964905', border: '1px solid #ffd7b8' }}>BALANCE DUE</span>}
+              {pay.status === 'none' && <span style={{ fontSize: 11, fontWeight: 800, padding: '3px 8px', background: '#f2f3f5', color: '#475467', border: '1px solid #e6e8ec' }}>NO PAYMENT YET</span>}
+            </div>
+            <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', margin: '8px 0 4px' }}>
+              <div><div style={{ fontSize: 11, color: '#6b7280' }}>Course cost</div><strong style={{ fontSize: 17 }}>SLe {Math.round(parseFloat(pay.cost) || 0).toLocaleString()}</strong></div>
+              <div><div style={{ fontSize: 11, color: '#6b7280' }}>Paid</div><strong style={{ fontSize: 17, color: '#0f5132' }}>SLe {Math.round(parseFloat(pay.paid) || 0).toLocaleString()}</strong></div>
+              <div><div style={{ fontSize: 11, color: '#6b7280' }}>Balance</div><strong style={{ fontSize: 17, color: (parseFloat(pay.balance) || 0) > 0 ? '#b42318' : '#0f5132' }}>SLe {Math.round(parseFloat(pay.balance) || 0).toLocaleString()}</strong></div>
+            </div>
+            {parseFloat(pay.pending_verification) > 0 && (
+              <p className="muted" style={{ margin: '0 0 6px', fontSize: 12 }}>SLe {Math.round(parseFloat(pay.pending_verification)).toLocaleString()} awaiting verification by the school.</p>
+            )}
+            {pay.payments && pay.payments.length > 0 && (
+              <div style={{ display: 'grid', gap: 6, marginTop: 4 }}>
+                {pay.payments.slice(0, 3).map(p => (
+                  <div key={p.id} style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', padding: '7px 10px', border: '1.5px solid #f2f3f5', background: '#fcfcfd', fontSize: 12 }}>
+                    <span className="material-icons" style={{ fontSize: 18, color: '#964905' }}>{p.method_logo ? 'phone_iphone' : 'receipt_long'}</span>
+                    <strong>{p.method || 'Payment'}</strong>
+                    <span style={{ color: '#6b7280' }}>{p.created_display}</span>
+                    <span style={{ marginLeft: 'auto', fontWeight: 800 }}>SLe {parseFloat(p.amount).toLocaleString()}</span>
+                    <span style={{ fontSize: 10, fontWeight: 800, padding: '2px 7px', background: p.status === 'verified' ? '#e8f5ee' : p.status === 'rejected' ? '#fef3f2' : '#fff2e8', color: p.status === 'verified' ? '#0f5132' : p.status === 'rejected' ? '#b42318' : '#964905', border: `1px solid ${p.status === 'verified' ? '#c6e9d6' : p.status === 'rejected' ? '#fecdc9' : '#ffd7b8'}` }}>
+                      {(p.status_label || p.status).toUpperCase()}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+            {pay.status === 'none' && (
+              <p className="muted" style={{ margin: '4px 0 0', fontSize: 12 }}>No payment recorded yet — pay at our office or by mobile money, then ask the admin to record it.</p>
+            )}
+          </div>
+        </motion.div>
+      )}
 
       {/* ── Charts ── */}
       <div className="grid2">

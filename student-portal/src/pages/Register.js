@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import CountrySelect from '../components/CountrySelect';
@@ -18,6 +18,11 @@ export default function Register(){
   const [courses,setCourses]=useState([]);
   const [regionsData,setRegionsData]=useState([]);
   const [citiesData,setCitiesData]=useState([]);
+  const [payMethods,setPayMethods]=useState([]);
+  const [payChoice,setPayChoice]=useState(''); // 'now' | 'later'
+  const [pay,setPay]=useState({ method:'', payer_phone:'', amount:'', reference:'' });
+  const [proofFile,setProofFile]=useState(null);
+  const [proofPreview,setProofPreview]=useState(null);
   const [step,setStep]=useState(1);
   const [submitting,setSubmitting]=useState(false);
   const [success,setSuccess]=useState(null);
@@ -55,11 +60,13 @@ export default function Register(){
       fetch(`${API}/api/cms/programs/`).then(r=>r.json()).catch(()=>({})),
       fetch(`${API}/api/cms/regions/`).then(r=>r.json()).catch(()=>({})),
       fetch(`${API}/api/cms/cities/`).then(r=>r.json()).catch(()=>({})),
-    ]).then(([c, p, r, ci])=>{
+      fetch(`${API}/api/cms/payment-methods/`).then(r=>r.json()).catch(()=>({})),
+    ]).then(([c, p, r, ci, pm])=>{
       setCountries(c.countries||[]);
       setCourses(p.programs||[]);
       setRegionsData(r.regions||[]);
       setCitiesData(ci.cities||[]);
+      setPayMethods(pm.methods||[]);
     });
   },[]);
 
@@ -73,6 +80,15 @@ export default function Register(){
       setForm(p=> ({...p, training_duration: p.training_duration || c.duration || '', cost: p.cost || c.price || ''}));
     }
   },[form.training_type, courses]);
+
+  // Prefill payment amount with the course cost (once per cost — student may edit it for a partial payment)
+  const prefilledCost = useRef(null);
+  useEffect(()=>{
+    if(step===4 && form.cost && prefilledCost.current !== String(form.cost)){
+      prefilledCost.current = String(form.cost);
+      setPay(p=> ({...p, amount: String(form.cost)}));
+    }
+  },[step, form.cost]);
 
   const handleChange=(k,v)=>{ setForm(p=>({...p,[k]:v})); if(errors[k]) setErrors(p=>{const n={...p}; delete n[k]; return n}) };
 
@@ -112,6 +128,24 @@ export default function Register(){
     setPhotoFile(f); setPhotoPreview(URL.createObjectURL(f));
   };
 
+  const handleProof=(e)=>{
+    const f=e.target.files?.[0]; if(!f) return;
+    if(!/image\/(jpeg|png|webp|gif)/.test(f.type) || f.size>5*1024*1024){ setErrors(p=>({...p, payment_proof: 'Invalid proof — JPG/PNG/WEBP ≤5MB'})); return; }
+    setProofFile(f); setProofPreview(URL.createObjectURL(f));
+    setErrors(p=>{const n={...p}; delete n.payment_proof; return n});
+  };
+
+  const validatePayment=()=>{
+    const ne={};
+    if(payChoice!=='now') return ne;
+    if(!pay.method) ne.payment_method='Select a payment method';
+    if(!pay.payer_phone.trim()) ne.payment_payer_phone='Enter the number you are paying with';
+    const amt=parseFloat(pay.amount);
+    if(!pay.amount || isNaN(amt) || amt<=0) ne.payment_amount='Enter the amount paid';
+    if(!proofFile) ne.payment_proof='Proof of payment is required';
+    return ne;
+  };
+
   const validate=(s)=>{
     const map={1:['username','password','confirm_password','surname','other_names','gender','date_of_birth','nationality','address','phone_numbers','email'], 2:['temperament'], 3:['training_type','training_duration','cost']};
     let ok=true; const ne={};
@@ -130,6 +164,9 @@ export default function Register(){
     if(!validate(1) || !validate(2) || !validate(3)){ setStep(1); return; }
     // final check all steps
     for(let s=1;s<=3;s++) if(!validate(s)){ setStep(s); return; }
+    if(!payChoice){ setStep(4); setError('Choose whether you are paying now or will pay later.'); return; }
+    const payErrs=validatePayment();
+    if(Object.keys(payErrs).length){ setErrors(payErrs); setStep(4); setError(''); return; }
     setSubmitting(true); setError('');
     const fd=new FormData();
     Object.entries(form).forEach(([k,v])=>{
@@ -141,6 +178,13 @@ export default function Register(){
     const portalToken = localStorage.getItem('portal_token');
     if (portalToken) fd.append('portal_token', portalToken);
     if(photoFile) fd.append('passport_photo', photoFile);
+    if(payChoice==='now'){
+      fd.append('payment_method', pay.method);
+      fd.append('payment_payer_phone', pay.payer_phone.trim());
+      fd.append('payment_amount', pay.amount);
+      if(pay.reference.trim()) fd.append('payment_reference', pay.reference.trim());
+      if(proofFile) fd.append('payment_proof', proofFile);
+    }
     try{
       const res=await fetch(`${API}/api/cms/register/`,{method:'POST', body:fd});
       const data=await res.json();
@@ -163,7 +207,9 @@ export default function Register(){
       ['Username', form.username], ['Email', form.email], ['Phone', form.phone_numbers],
       ['Gender', form.gender], ['Date of birth', form.date_of_birth], ['Nationality', form.nationality],
       ['Address', form.address], ['Training', form.training_type], ['Duration', form.training_duration],
-      ['Cost', form.cost ? `SLe ${form.cost}` : ''], ['Submitted', new Date().toLocaleString()],
+      ['Cost', form.cost ? `SLe ${form.cost}` : ''],
+      ['Payment', success.payment ? `SLe ${success.payment.amount} — ${success.payment.method} (pending verification)` : 'Pay later'],
+      ['Submitted', new Date().toLocaleString()],
     ];
     const html=`<!doctype html><html><head><meta charset="utf-8"><title>Registration ${esc(success.application_number)}</title><style>body{font-family:Arial,sans-serif;max-width:640px;margin:32px auto;padding:0 16px;color:#181a1f}h1{font-size:22px;border-bottom:3px solid #f99652;padding-bottom:8px}table{width:100%;border-collapse:collapse;margin-top:16px}td{border:1px solid #e6e8ec;padding:8px 10px;font-size:13px}td:first-child{font-weight:700;background:#fcfcfd;width:180px}</style></head><body><h1>J &amp; J Driving School — Registration</h1><table>${rows.map(([k,v])=>`<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table></body></html>`;
     const blob=new Blob([html],{type:'text/html;charset=utf-8'});
@@ -180,6 +226,16 @@ export default function Register(){
         <div style={{width:56,height:56, borderRadius:0, background:'#e8f5ee', color:'#0f5132', display:'grid', placeItems:'center', margin:'0 auto 12px', fontSize:28}}>✓</div>
         <h2 style={{fontFamily:'Fraunces,serif', margin:'0 0 6px'}}>Application submitted!</h2>
         <p>Reference: <code>{success.application_number}</code></p>
+        {success.payment && (
+          <div style={{background:'#e8f5ee', border:'1px solid #c6e9d6', color:'#0f5132', padding:10, fontSize:13, textAlign:'left', marginBottom:8}}>
+            Payment of <strong>SLe {success.payment.amount}</strong> via <strong>{success.payment.method}</strong> recorded — pending verification by the school. Your balance (if any) will show in your student portal.
+          </div>
+        )}
+        {success.payment_error && (
+          <div style={{background:'#fef3f2', border:'1px solid #fecdc9', color:'#b42318', padding:10, fontSize:12, textAlign:'left', marginBottom:8}}>
+            Note: {success.payment_error} — contact the office if you already paid.
+          </div>
+        )}
         <p style={{color:'#6b7280', fontSize:13}}>Your account <strong>{form.username}</strong> has been created and is pending review. Once approved you can <a href="/login" style={{color:'#f99652', fontWeight:700}}>login here</a> with the same username and password.</p>
         <div className="no-print" style={{display:'flex', gap:8, justifyContent:'center', flexWrap:'wrap', marginTop:12}}>
           <button className="btn primary" onClick={printRegistration}>Print registration</button>
@@ -204,6 +260,7 @@ export default function Register(){
           <span style={{padding:'6px 10px', borderRadius:0, background: step===1?'#f99652':'#fff', color: step===1?'#fff':'#6b7280', border:'1.5px solid #f99652', fontSize:12, fontWeight:700}}>1. Account & Personal</span>
           <span style={{padding:'6px 10px', borderRadius:0, background: step===2?'#f99652':'#fff', color: step===2?'#fff':'#6b7280', border:'1.5px solid #f99652', fontSize:12, fontWeight:700}}>2. Health</span>
           <span style={{padding:'6px 10px', borderRadius:0, background: step===3?'#f99652':'#fff', color: step===3?'#fff':'#6b7280', border:'1.5px solid #f99652', fontSize:12, fontWeight:700}}>3. Training</span>
+          <span style={{padding:'6px 10px', borderRadius:0, background: step===4?'#f99652':'#fff', color: step===4?'#fff':'#6b7280', border:'1.5px solid #f99652', fontSize:12, fontWeight:700}}>4. Payment</span>
         </div>
       </div>
 
@@ -283,8 +340,113 @@ export default function Register(){
               <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Applicant choice<input value={form.applicant_choice} onChange={e=>handleChange('applicant_choice',e.target.value)} style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}} /></label>
             </div>
             <label style={{display:'flex', gap:8, marginTop:8, padding:'8px 10px', border:'1.5px solid #f99652', borderRadius:0}}><input type="checkbox" checked={form.driven_before} onChange={()=>handleCheck('driven_before')} /> <span style={{fontSize:13}}>Has driven before</span></label>
-            <div style={{display:'flex', justifyContent:'space-between', marginTop:12}}><button type="button" className="btn" onClick={()=>setStep(2)} style={{borderRadius:0}}>Back</button><button type="submit" className="btn primary" disabled={submitting} style={{borderRadius:0}}>{submitting?'Submitting…':'Submit Application'}</button></div>
+            <div style={{display:'flex', justifyContent:'space-between', marginTop:12}}><button type="button" className="btn" onClick={()=>setStep(2)} style={{borderRadius:0}}>Back</button><button type="button" className="btn primary" onClick={()=> validate(3) && setStep(4)} style={{borderRadius:0}}>Continue →</button></div>
             <p style={{fontSize:11, color:'#6b7280', marginTop:8}}>Course booking is linked to <a href="https://studentportal.jandjdrivingschool.org" style={{color:'#f99652'}}>studentportal.jandjdrivingschool.org</a> — after submit you’ll be redirected there.</p>
+          </motion.div>
+        )}
+        {step===4 && (
+          <motion.div key="reg-step-4" className="card" initial={{opacity:0,x:24}} animate={{opacity:1,x:0}} exit={{opacity:0,x:-24}} transition={{duration:0.28, ease:[0.2,0.8,0.2,1]}}>
+            <h3 style={{margin:'0 0 6px'}}>Payment</h3>
+            <div style={{display:'flex', gap:8, flexWrap:'wrap', alignItems:'center', padding:'10px 12px', border:'1.5px solid #f2f3f5', background:'#fcfcfd', fontSize:13, marginBottom:12}}>
+              <strong>{form.training_type || 'Selected course'}</strong>
+              <span style={{color:'#6b7280'}}>•</span>
+              <span>Course cost: <strong style={{color:'#964905'}}>SLe {form.cost || '—'}</strong></span>
+            </div>
+
+            {payMethods.length>0 && !payChoice && (
+              <div>
+                <p style={{fontSize:13, margin:'0 0 8px'}}>Would you like to pay now? You may pay part of the cost — any balance stays visible in your student portal.</p>
+                <div className="form-grid" style={{gridTemplateColumns:'repeat(2,minmax(0,1fr))'}}>
+                  <button type="button" className="btn primary" onClick={()=>{ setPayChoice('now'); setErrors({}); }} style={{borderRadius:0, padding:'14px 12px'}}>
+                    Pay now
+                  </button>
+                  <button type="button" className="btn" onClick={()=>{ setPayChoice('later'); setErrors({}); }} style={{borderRadius:0, padding:'14px 12px'}}>
+                    I’ll pay later
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {payChoice==='later' && (
+              <div style={{padding:'12px 14px', border:'1.5px dashed #f99652', background:'#fff7ed', fontSize:13}}>
+                <p style={{margin:'0 0 6px'}}><strong>Pay later</strong> — you can submit your application now and pay at our office or by mobile money afterwards. Track your balance in your student portal after approval.</p>
+                <button type="button" onClick={()=>setPayChoice('')} style={{background:'none', border:'none', color:'#f99652', fontWeight:700, cursor:'pointer', padding:0, fontSize:12}}>← Actually I want to pay now</button>
+              </div>
+            )}
+
+            {payChoice==='now' && (
+              <div>
+                <p style={{fontSize:13, margin:'0 0 8px'}}><strong>1. Choose payment method</strong></p>
+                <div className="form-grid" style={{gridTemplateColumns:'repeat(auto-fit,minmax(150px,1fr))', marginBottom:10}}>
+                  {payMethods.map(m=>{
+                    const active = pay.method===m.code;
+                    return (
+                      <button type="button" key={m.id} onClick={()=>setPay(p=>({...p, method:m.code}))}
+                        aria-pressed={active}
+                        style={{display:'flex', gap:10, alignItems:'center', textAlign:'left', padding:12, cursor:'pointer',
+                          border: active?'2px solid #f99652':'1.5px solid #e6e8ec', background: active?'#fff7ed':'#fff', borderRadius:0}}>
+                        {m.logo
+                          ? <img src={m.logo} alt="" style={{width:38, height:38, objectFit:'contain', flexShrink:0}} />
+                          : <span className="material-icons" style={{fontSize:26, color:'#964905', flexShrink:0}}>phone_iphone</span>}
+                        <span style={{fontSize:13, fontWeight:700}}>{m.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {errors.payment_method && <div style={{color:'#b42318', fontSize:11, margin:'-6px 0 8px'}}>{errors.payment_method}</div>}
+
+                {(()=>{
+                  const sel = payMethods.find(m=> m.code===pay.method);
+                  if(!sel) return null;
+                  const costNum = parseFloat(form.cost)||0;
+                  const amtNum = parseFloat(pay.amount)||0;
+                  const balance = Math.max(costNum - amtNum, 0);
+                  return (
+                    <div style={{border:'1.5px solid #f99652', background:'#fff7ed', padding:14, marginTop:4}}>
+                      <p style={{margin:'0 0 8px', fontSize:13}}>2. Pay to <strong style={{fontSize:15, color:'#964905'}}>{sel.pay_number || '—'}</strong>{sel.pay_name ? <> ({sel.pay_name})</> : null} with {sel.name}</p>
+                      {sel.photo && <img src={sel.photo} alt={`How to pay with ${sel.name}`} style={{width:'100%', maxHeight:220, objectFit:'contain', background:'#fff', border:'1.5px solid #f2f3f5', marginBottom:10}} />}
+                      {sel.instructions && <p style={{fontSize:12, color:'#6b7280', margin:'0 0 10px', whiteSpace:'pre-line'}}>{sel.instructions}</p>}
+                      <div className="form-grid">
+                        <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Number you are paying with*<input value={pay.payer_phone} onChange={e=>setPay(p=>({...p, payer_phone:e.target.value}))} placeholder="+232 76 ..." style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}} />{errors.payment_payer_phone && <small style={{color:'#b42318'}}>{errors.payment_payer_phone}</small>}</label>
+                        <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Amount paid* (SLe)<input inputMode="decimal" value={pay.amount} onChange={e=>setPay(p=>({...p, amount:e.target.value}))} placeholder="e.g. 750" style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}} />{errors.payment_amount ? <small style={{color:'#b42318'}}>{errors.payment_amount}</small> : <small style={{color:'#6b7280', fontWeight:400}}>Partial payment allowed</small>}</label>
+                        <label style={{display:'grid', gap:4, fontSize:12, fontWeight:700, textAlign:'left'}}>Transaction reference<input value={pay.reference} onChange={e=>setPay(p=>({...p, reference:e.target.value}))} placeholder="Optional pay reference" style={{padding:'10px 12px', border:'1.5px solid #f99652', borderRadius:0}} /></label>
+                      </div>
+                      {costNum>0 && (
+                        <div style={{display:'flex', gap:16, flexWrap:'wrap', fontSize:12, margin:'10px 0', padding:'8px 10px', background:'#fff', border:'1.5px solid #f2f3f5'}}>
+                          <span>Paying: <strong style={{color:'#0f5132'}}>SLe {amtNum||0}</strong></span>
+                          <span>Balance after: <strong style={{color: balance>0?'#b42318':'#0f5132'}}>SLe {balance}</strong></span>
+                        </div>
+                      )}
+                      <div style={{padding:'10px 12px', border:'1.5px dashed #f99652', background:'#fff', fontSize:12}}>
+                        <strong style={{display:'block', marginBottom:6}}>3. Proof of payment*</strong>
+                        {proofPreview
+                          ? <div style={{display:'flex', gap:10, alignItems:'center', flexWrap:'wrap'}}>
+                              <img src={proofPreview} alt="Proof of payment" style={{width:84, height:84, objectFit:'cover', border:'1.5px solid #f99652'}} />
+                              <label className="btn" style={{cursor:'pointer', borderRadius:0}}>Replace<input type="file" accept="image/*" onChange={handleProof} style={{display:'none'}} /></label>
+                            </div>
+                          : <label className="btn primary" style={{cursor:'pointer', borderRadius:0}}>Upload screenshot / receipt<input type="file" accept="image/*" onChange={handleProof} style={{display:'none'}} /></label>}
+                        {errors.payment_proof && <div style={{color:'#b42318', fontSize:11, marginTop:6}}>{errors.payment_proof}</div>}
+                      </div>
+                      <button type="button" onClick={()=>{ setPayChoice(''); setPay({ method:'', payer_phone:'', amount: form.cost ? String(form.cost) : '', reference:'' }); setProofFile(null); setProofPreview(null); setErrors({}); }}
+                        style={{background:'none', border:'none', color:'#964905', fontWeight:700, cursor:'pointer', padding:0, fontSize:12, marginTop:10}}>← Back to payment choice</button>
+                    </div>
+                  );
+                })()}
+              </div>
+            )}
+
+            {!payMethods.length && (
+              <div style={{padding:'12px 14px', border:'1.5px dashed #e6e8ec', background:'#fcfcfd', fontSize:13, color:'#6b7280'}}>
+                Mobile money payment options are being configured — submit now and pay at our office or after your portal account is approved.
+              </div>
+            )}
+
+            <div style={{display:'flex', justifyContent:'space-between', marginTop:14, gap:8, flexWrap:'wrap'}}>
+              <button type="button" className="btn" onClick={()=>setStep(3)} style={{borderRadius:0}}>Back</button>
+              <button type="submit" className="btn primary" disabled={submitting} style={{borderRadius:0}}>
+                {submitting ? 'Submitting…' : (payChoice==='now' ? 'Submit & send payment' : 'Submit Application')}
+              </button>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>

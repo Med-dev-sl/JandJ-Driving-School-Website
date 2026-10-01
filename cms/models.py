@@ -781,3 +781,81 @@ class Certificate(models.Model):
 
     def __str__(self):
         return f"{self.certificate_number} — {self.student_name}"
+
+
+class PaymentMethod(models.Model):
+    """A payment channel shown in the registration form (e.g. Orange Money, Africell Money).
+
+    The logo is the small type image/icon, the photo is the larger "how to pay"
+    picture (screenshot of the pay screen / QR). The pay-to number is set here
+    and shown to students before they submit.
+    """
+    name = models.CharField(max_length=80, help_text="e.g. Orange Money")
+    code = models.SlugField(max_length=40, unique=True, blank=True, help_text="Auto-generated from the name")
+    logo = models.FileField(upload_to='cms/payment_methods/', blank=True, null=True, help_text="Type image / logo (small)")
+    photo = models.FileField(upload_to='cms/payment_methods/', blank=True, null=True, help_text="Payment type photo (how to pay / QR)")
+    pay_number = models.CharField(max_length=40, help_text="Phone number students pay to")
+    pay_name = models.CharField(max_length=120, blank=True, help_text="Account / merchant name shown to students")
+    instructions = models.TextField(blank=True, help_text="Optional steps shown to the student")
+    is_active = models.BooleanField(default=True, help_text="Only active methods appear in the registration form")
+    order = models.IntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['order', 'name']
+        verbose_name = "Payment Method"
+        verbose_name_plural = "Payment Methods"
+
+    def save(self, *args, **kwargs):
+        if not self.code:
+            from django.utils.text import slugify
+            base = slugify(self.name) or 'method'
+            code, i = base, 2
+            while PaymentMethod.objects.filter(code=code).exclude(pk=self.pk).exists():
+                code = f"{base}-{i}"
+                i += 1
+            self.code = code
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.name
+
+
+class Payment(models.Model):
+    """One payment made by (or on behalf of) a student application.
+
+    Partial payments are allowed: the student portal shows the total course
+    cost, everything paid so far and the remaining balance.
+    """
+    STATUS_CHOICES = [('pending', 'Pending'), ('verified', 'Verified'), ('rejected', 'Rejected')]
+
+    application = models.ForeignKey('config.StudentApplication', on_delete=models.CASCADE, related_name='payments')
+    method = models.ForeignKey(PaymentMethod, on_delete=models.SET_NULL, null=True, blank=True, related_name='payments')
+    method_name = models.CharField(max_length=80, blank=True, help_text="Snapshot of the method at payment time")
+    payer_phone = models.CharField(max_length=40, blank=True, help_text="Number the student is paying with")
+    amount_paid = models.DecimalField(max_digits=12, decimal_places=2)
+    reference = models.CharField(max_length=120, blank=True, help_text="Transaction / pay reference")
+    proof = models.FileField(upload_to='cms/payment_proofs/', blank=True, null=True, help_text="Screenshot / receipt of payment")
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default='pending')
+    notes = models.TextField(blank=True)
+    verified_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = "Payment"
+        verbose_name_plural = "Payments"
+
+    def save(self, *args, **kwargs):
+        if not self.method_name and self.method:
+            self.method_name = self.method.name
+        super().save(*args, **kwargs)
+
+    @property
+    def counts_towards_paid(self):
+        return self.status in ('pending', 'verified')
+
+    def __str__(self):
+        return f"{self.application} — SLe {self.amount_paid} ({self.method_name or 'n/a'})"

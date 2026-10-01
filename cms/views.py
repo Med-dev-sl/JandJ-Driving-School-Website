@@ -802,6 +802,57 @@ def public_registration_api(request):
                 verified_at__gte=_consume_tz.now() - _consume_delta(minutes=30)).update(is_consumed=True)
         except Exception:
             pass
+        # — Payment (registration step 4): partial amounts are allowed —
+        payment_created = None
+        payment_error = None
+        pay_method_raw = (request.POST.get('payment_method') or '').strip()
+        pay_phone = (request.POST.get('payment_payer_phone') or '').strip()
+        pay_amount_raw = (request.POST.get('payment_amount') or '').strip().replace(',', '')
+        pay_reference = (request.POST.get('payment_reference') or '').strip()
+        if pay_method_raw or pay_amount_raw:
+            try:
+                from decimal import Decimal as _Dec, InvalidOperation as _Inv
+                from django.db.models import Q as _Q
+                from cms.models import Payment as _Payment, PaymentMethod as _PaymentMethod
+                if not pay_method_raw:
+                    raise ValueError('Select a payment method.')
+                if not pay_phone:
+                    raise ValueError('Enter the number you are paying with.')
+                if not pay_amount_raw:
+                    raise ValueError('Enter the amount paid.')
+                try:
+                    _amount = _Dec(pay_amount_raw)
+                except _Inv:
+                    raise ValueError('Amount must be a number.')
+                if _amount <= 0:
+                    raise ValueError('Amount must be greater than zero.')
+                _method = None
+                if pay_method_raw.isdigit():
+                    _method = _PaymentMethod.objects.filter(pk=int(pay_method_raw), is_active=True).first()
+                if _method is None:
+                    _method = _PaymentMethod.objects.filter(
+                        _Q(code__iexact=pay_method_raw) | _Q(name__iexact=pay_method_raw), is_active=True).first()
+                _pay = _Payment(application=app, method=_method,
+                                method_name=(_method.name if _method else pay_method_raw)[:80],
+                                payer_phone=pay_phone[:40], amount_paid=_amount,
+                                reference=pay_reference[:120], status='pending')
+                _proof = request.FILES.get('payment_proof')
+                if _proof:
+                    _pay.proof = _proof
+                _save_err = None
+                try:
+                    from cms.admin_api import _save_with_fallback as _save_fb
+                    _save_err = _save_fb(_pay)
+                except Exception as _ex:
+                    _save_err = str(_ex)
+                if _pay.pk:
+                    payment_created = {'id': _pay.pk, 'amount': str(_pay.amount_paid), 'method': _pay.method_name}
+                if _save_err and not _pay.pk:
+                    raise ValueError(f'Could not save payment: {_save_err}')
+                if _save_err and _pay.pk:
+                    payment_error = f'Payment recorded, but the proof upload failed: {_save_err}'
+            except Exception as _ex:
+                payment_error = str(_ex)
         # — Email alerts (branded): admins + student confirmation —
         try:
             from config.email_utils import send_branded_mail, get_admin_emails, send_registration_submitted_mail
@@ -811,7 +862,8 @@ def public_registration_api(request):
                 send_registration_submitted_mail(app.email, f"{app.other_names} {app.surname}".strip(), app.application_number)
         except Exception:
             import traceback; traceback.print_exc()
-        resp = JsonResponse({'ok': True, 'id': app.pk, 'application_number': app.application_number, 'applicant': f"{app.surname}, {app.other_names}"})
+        resp = JsonResponse({'ok': True, 'id': app.pk, 'application_number': app.application_number, 'applicant': f"{app.surname}, {app.other_names}",
+                             'payment': payment_created, 'payment_error': payment_error})
         return _add_cors(resp, request)
     # Build errors dict matching admin AJAX shape
     errors = {name: [str(e) for e in errs] for name, errs in form.errors.items()}
@@ -1261,5 +1313,140 @@ def portal_certificate_api(request):
             'done_lessons': done_lessons,
             'status': app.status,
         },
+    })
+    return _add_cors(resp, request)
+
+
+# ════════════════════════════════════════════════════
+# Payments (registration step + student portal)
+# ════════════════════════════════════════════════════
+def _portal_user(request):
+    """Resolve the logged-in portal user from session or Bearer base64(username:timestamp)."""
+    user = None
+    if hasattr(request, 'user') and getattr(request.user, 'is_authenticated', False):
+        user = request.user
+    if user is None:
+        auth_header = request.headers.get('Authorization', '') or request.headers.get('authorization', '')
+        token = auth_header.strip()
+        if token.lower().startswith('bearer '):
+            token = token[7:].strip()
+        elif token.lower().startswith('token '):
+            token = token[6:].strip()
+        if token:
+            import base64
+            try:
+                username = base64.b64decode(token + '===').decode().split(':', 1)[0].strip()
+            except Exception:
+                username = token.strip()
+            if username:
+                from django.contrib.auth.models import User as AuthUser
+                user = AuthUser.objects.filter(username=username, is_active=True).first()
+    return user
+
+
+def _payment_method_public_dict(request, m):
+    return {
+        'id': m.id,
+        'name': m.name,
+        'code': m.code,
+        'logo': request.build_absolute_uri(m.logo.url) if m.logo else None,
+        'photo': request.build_absolute_uri(m.photo.url) if m.photo else None,
+        'pay_number': m.pay_number,
+        'pay_name': m.pay_name,
+        'instructions': m.instructions,
+        'order': m.order,
+    }
+
+
+@csrf_exempt
+def payment_methods_public_api(request):
+    """Public — active payment methods for the registration form (method image + pay-to number)."""
+    if request.method == 'OPTIONS':
+        return _add_cors(JsonResponse({}), request)
+    if request.method != 'GET':
+        return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed.'}, status=405), request)
+    from .models import PaymentMethod
+    methods = PaymentMethod.objects.filter(is_active=True)
+    data = [_payment_method_public_dict(request, m) for m in methods]
+    return _add_cors(JsonResponse({'ok': True, 'methods': data, 'count': len(data)}), request)
+
+
+@csrf_exempt
+def portal_payment_api(request):
+    """Student portal — course cost, everything paid so far and the remaining balance.
+
+    Auth: session or `Authorization: Bearer <base64(username:timestamp)>` (same as
+    portal_schedules_api / portal_certificate_api). Partial payments are shown as-is.
+    """
+    if request.method == 'OPTIONS':
+        return _add_cors(JsonResponse({}), request)
+    if request.method != 'GET':
+        return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed.'}, status=405), request)
+
+    user = _portal_user(request)
+    if user is None:
+        return _add_cors(JsonResponse({'ok': False, 'error': 'Authentication required. Please login.'}, status=401), request)
+
+    from decimal import Decimal
+    from config.models import StudentApplication
+    from .models import Payment
+
+    app = None
+    if user.email:
+        app = StudentApplication.objects.filter(email__iexact=user.email).order_by('-created_at').first()
+    if app is None:
+        return _add_cors(JsonResponse({'ok': True, 'application': None, 'payments': [],
+                                       'cost': '0', 'paid': '0', 'balance': '0',
+                                       'verified': '0', 'pending': '0', 'status': 'none',
+                                       'message': 'No application found for this account.'}), request)
+
+    payments = list(Payment.objects.filter(application=app).select_related('method').order_by('-created_at'))
+    cost = Decimal(app.cost) if app.cost is not None else Decimal('0')
+    verified = sum((p.amount_paid for p in payments if p.status == 'verified'), Decimal('0'))
+    pending = sum((p.amount_paid for p in payments if p.status == 'pending'), Decimal('0'))
+    paid = verified + pending
+    balance = cost - paid
+    if balance < 0:
+        balance = Decimal('0')
+
+    items = [{
+        'id': p.id,
+        'method': p.method_name or (p.method.name if p.method else ''),
+        'method_logo': request.build_absolute_uri(p.method.logo.url) if (p.method and p.method.logo) else None,
+        'payer_phone': p.payer_phone,
+        'amount': str(p.amount_paid),
+        'reference': p.reference,
+        'status': p.status,
+        'status_label': p.get_status_display(),
+        'proof': request.build_absolute_uri(p.proof.url) if p.proof else None,
+        'verified_at': p.verified_at.isoformat() if p.verified_at else None,
+        'created_at': p.created_at.isoformat() if p.created_at else None,
+        'created_display': p.created_at.strftime('%Y-%m-%d %H:%M') if p.created_at else '',
+    } for p in payments]
+
+    if cost > 0 and paid >= cost:
+        status = 'paid_full'
+    elif paid > 0:
+        status = 'partial'
+    else:
+        status = 'none'
+
+    resp = JsonResponse({
+        'ok': True,
+        'application': {
+            'id': app.id,
+            'application_number': app.application_number,
+            'training_type': app.training_type,
+            'training_duration': app.training_duration,
+            'status': app.status,
+        },
+        'cost': str(cost),
+        'paid': str(paid),
+        'balance': str(balance),
+        'verified': str(verified),
+        'pending_verification': str(pending),
+        'status': status,
+        'count': len(items),
+        'payments': items,
     })
     return _add_cors(resp, request)

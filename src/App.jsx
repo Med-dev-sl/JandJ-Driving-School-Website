@@ -39,6 +39,7 @@ import Schedules from './admin/pages/Schedules'
 import IDCards from './admin/pages/IDCards'
 import PinTokens from './admin/pages/PinTokens'
 import Certificates from './admin/pages/Certificates'
+import Payments from './admin/pages/Payments'
 
 function MainLayout() {
   return (
@@ -79,6 +80,7 @@ function App() {
             <Route path="students" element={<Students />} />
             <Route path="id-cards" element={<IDCards />} />
             <Route path="certificates" element={<Certificates />} />
+            <Route path="payments" element={<Payments />} />
             <Route path="pin-tokens" element={<PinTokens />} />
             <Route path="gallery" element={<GalleryAdmin />} />
             <Route path="testimonials" element={<Testimonials />} />

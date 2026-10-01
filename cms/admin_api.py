@@ -2494,3 +2494,347 @@ def certificates_admin(request, pk=None):
         return _add_cors(JsonResponse({'ok': True, 'deleted': pk}), request)
 
     return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
+
+
+# ════════════════════════════════════════════════════
+# Payments — methods (configured in admin) + student payments
+# ════════════════════════════════════════════════════
+def _payment_method_to_dict(request, m):
+    return {
+        'id': m.id,
+        'name': m.name,
+        'code': m.code,
+        'logo': _abs(request, m.logo),
+        'photo': _abs(request, m.photo),
+        'pay_number': m.pay_number,
+        'pay_name': m.pay_name,
+        'instructions': m.instructions,
+        'is_active': m.is_active,
+        'order': m.order,
+        'created_at': m.created_at.isoformat() if m.created_at else None,
+        'updated_at': m.updated_at.isoformat() if m.updated_at else None,
+    }
+
+
+def _application_paid_map():
+    """app_id -> (paid Decimal, payment count) for all payments (rejected excluded)."""
+    from decimal import Decimal
+    from cms.models import Payment
+    m = {}
+    for p in Payment.objects.exclude(status='rejected').values_list('application_id', 'amount_paid'):
+        app_id, amt = p
+        total, n = m.get(app_id, (Decimal('0'), 0))
+        m[app_id] = (total + Decimal(str(amt)), n + 1)
+    return m
+
+
+def _payment_to_dict(request, p, app_paid):
+    from decimal import Decimal
+    app = p.application
+    cost = Decimal(str(app.cost)) if app.cost is not None else Decimal('0')
+    paid, n_payments = app_paid.get(app.id, (Decimal('0'), 0))
+    balance = cost - paid
+    if balance < 0:
+        balance = Decimal('0')
+    return {
+        'id': p.id,
+        'application_id': app.id,
+        'application_number': app.application_number,
+        'student': f"{app.surname}, {app.other_names}".strip(', ').strip(),
+        'email': app.email,
+        'phone': app.phone_numbers,
+        'course': app.training_type,
+        'duration': app.training_duration,
+        'status_student': app.status,
+        'cost': str(cost),
+        'paid': str(paid),
+        'balance': str(balance),
+        'is_full': cost > 0 and paid >= cost,
+        'payment_count': n_payments,
+        'method_id': p.method_id,
+        'method': p.method_name or (p.method.name if p.method else ''),
+        'payer_phone': p.payer_phone,
+        'amount': str(p.amount_paid),
+        'reference': p.reference,
+        'proof': _abs(request, p.proof),
+        'status': p.status,
+        'status_label': p.get_status_display(),
+        'notes': p.notes,
+        'verified_at': p.verified_at.isoformat() if p.verified_at else None,
+        'created_at': p.created_at.isoformat() if p.created_at else None,
+        'created_display': p.created_at.strftime('%Y-%m-%d %H:%M') if p.created_at else '',
+    }
+
+
+@csrf_exempt
+def payment_methods_admin(request, pk=None):
+    """GET list • POST create • PUT/PATCH update • DELETE — payment channels (logo, photo, pay-to number)."""
+    if request.method == 'OPTIONS':
+        return _options(request)
+    err = _require_staff(request)
+    if err:
+        return _add_cors(err, request)
+    from cms.models import PaymentMethod
+
+    if request.method == 'GET' and pk is None:
+        qs = PaymentMethod.objects.all().order_by('order', 'name')
+        data = [_payment_method_to_dict(request, m) for m in qs]
+        return _add_cors(JsonResponse({'ok': True, 'items': data, 'count': len(data)}), request)
+
+    if request.method == 'GET' and pk is not None:
+        try:
+            m = PaymentMethod.objects.get(pk=pk)
+        except PaymentMethod.DoesNotExist:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
+        return _add_cors(JsonResponse({'ok': True, 'item': _payment_method_to_dict(request, m)}), request)
+
+    if request.method == 'POST' and pk is None:
+        d = _parse(request)
+        name = (d.get('name') or '').strip()
+        pay_number = (d.get('pay_number') or '').strip()
+        if not name:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Method name is required.'}, status=400), request)
+        if not pay_number:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Pay-to phone number is required — students see it before paying.'}, status=400), request)
+        if PaymentMethod.objects.filter(name__iexact=name).exists():
+            return _add_cors(JsonResponse({'ok': False, 'error': 'A payment method with that name already exists.'}, status=400), request)
+        m = PaymentMethod(name=name, pay_number=pay_number)
+        m.pay_name = (d.get('pay_name') or '').strip()[:120]
+        m.instructions = (d.get('instructions') or '').strip()
+        m.is_active = _bool(d.get('is_active'), True)
+        try:
+            m.order = int(d.get('order') or 0)
+        except (TypeError, ValueError):
+            m.order = 0
+        if 'logo' in request.FILES:
+            m.logo = request.FILES['logo']
+        if 'photo' in request.FILES:
+            m.photo = request.FILES['photo']
+        save_err = _save_with_fallback(m)
+        if save_err:
+            return _add_cors(JsonResponse({'ok': False, 'error': f'Save failed: {save_err}'}, status=400), request)
+        return _add_cors(JsonResponse({'ok': True, 'item': _payment_method_to_dict(request, m)}), request)
+
+    if request.method in ('PUT', 'PATCH') and pk is not None:
+        try:
+            m = PaymentMethod.objects.get(pk=pk)
+        except PaymentMethod.DoesNotExist:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
+        d = _parse(request)
+        if 'name' in d:
+            name = (d.get('name') or '').strip()
+            if not name:
+                return _add_cors(JsonResponse({'ok': False, 'error': 'Method name is required.'}, status=400), request)
+            m.name = name
+        if 'pay_number' in d:
+            pay_number = (d.get('pay_number') or '').strip()
+            if not pay_number:
+                return _add_cors(JsonResponse({'ok': False, 'error': 'Pay-to phone number is required — students see it before paying.'}, status=400), request)
+            m.pay_number = pay_number
+        for f, lim in (('pay_name', 120), ('instructions', 5000)):
+            if f in d:
+                setattr(m, f, (d.get(f) or '').strip()[:lim])
+        if 'is_active' in d:
+            m.is_active = _bool(d.get('is_active'), m.is_active)
+        if 'order' in d:
+            try:
+                m.order = int(d.get('order') or 0)
+            except (TypeError, ValueError):
+                pass
+        if 'logo' in request.FILES:
+            m.logo = request.FILES['logo']
+        if 'photo' in request.FILES:
+            m.photo = request.FILES['photo']
+        save_err = _save_with_fallback(m)
+        if save_err:
+            return _add_cors(JsonResponse({'ok': False, 'error': f'Save failed: {save_err}'}, status=400), request)
+        return _add_cors(JsonResponse({'ok': True, 'item': _payment_method_to_dict(request, m)}), request)
+
+    if request.method == 'DELETE' and pk is not None:
+        try:
+            m = PaymentMethod.objects.get(pk=pk)
+        except PaymentMethod.DoesNotExist:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
+        m.delete()
+        return _add_cors(JsonResponse({'ok': True, 'deleted': pk}), request)
+
+    return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
+
+
+@csrf_exempt
+def payments_admin(request, pk=None):
+    """GET list (student name, course cost, paid, balance, status) • POST manual entry • PATCH verify/reject • DELETE."""
+    if request.method == 'OPTIONS':
+        return _options(request)
+    err = _require_staff(request)
+    if err:
+        return _add_cors(err, request)
+    from decimal import Decimal
+    from cms.models import Payment, PaymentMethod
+    from config.models import StudentApplication
+
+    if request.method == 'GET' and pk is None:
+        app_paid = _application_paid_map()
+        qs = Payment.objects.select_related('application', 'method').order_by('-created_at')
+        status = (request.GET.get('status') or 'all').strip()
+        flt = (request.GET.get('filter') or 'all').strip()
+        q = (request.GET.get('q') or '').strip()
+        if status in ('pending', 'verified', 'rejected'):
+            qs = qs.filter(status=status)
+        if q:
+            from django.db.models import Q
+            qs = qs.filter(
+                Q(application__surname__icontains=q) | Q(application__other_names__icontains=q)
+                | Q(application__application_number__icontains=q) | Q(application__email__icontains=q)
+                | Q(application__training_type__icontains=q) | Q(reference__icontains=q)
+                | Q(method_name__icontains=q) | Q(payer_phone__icontains=q))
+        payments = list(qs[:1000])
+        if flt in ('full', 'balance'):
+            keep = []
+            for p in payments:
+                app = p.application
+                cost = Decimal(str(app.cost)) if app.cost is not None else Decimal('0')
+                paid = app_paid.get(app.id, (Decimal('0'), 0))[0]
+                is_full = cost > 0 and paid >= cost
+                if (flt == 'full' and is_full) or (flt == 'balance' and not is_full):
+                    keep.append(p)
+            payments = keep
+
+        # stats over ALL payments / applications
+        total_verified = Decimal('0')
+        total_pending = Decimal('0')
+        total_rejected = Decimal('0')
+        for p in Payment.objects.all():
+            amt = Decimal(str(p.amount_paid))
+            if p.status == 'verified':
+                total_verified += amt
+            elif p.status == 'pending':
+                total_pending += amt
+            elif p.status == 'rejected':
+                total_rejected += amt
+        outstanding = Decimal('0')
+        full_students = 0
+        balance_students = 0
+        for app in StudentApplication.objects.exclude(status='rejected'):
+            cost = Decimal(str(app.cost)) if app.cost is not None else Decimal('0')
+            if cost <= 0:
+                continue
+            paid = app_paid.get(app.id, (Decimal('0'), 0))[0]
+            if paid >= cost:
+                full_students += 1
+            else:
+                balance_students += 1
+                outstanding += cost - paid
+        stats = {
+            'collected_verified': str(total_verified),
+            'awaiting_verification': str(total_pending),
+            'rejected': str(total_rejected),
+            'outstanding': str(outstanding),
+            'full_students': full_students,
+            'balance_students': balance_students,
+            'total_payments': Payment.objects.count(),
+        }
+        methods = [_payment_method_to_dict(request, m) for m in PaymentMethod.objects.all().order_by('order', 'name')]
+        data = [_payment_to_dict(request, p, app_paid) for p in payments]
+        return _add_cors(JsonResponse({'ok': True, 'items': data, 'count': len(data), 'stats': stats, 'methods': methods}), request)
+
+    if request.method == 'GET' and pk is not None:
+        try:
+            p = Payment.objects.select_related('application', 'method').get(pk=pk)
+        except Payment.DoesNotExist:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
+        return _add_cors(JsonResponse({'ok': True, 'item': _payment_to_dict(request, p, _application_paid_map())}), request)
+
+    if request.method == 'POST' and pk is None:
+        # manual payment entry (cash / office / correction)
+        d = _parse(request)
+        try:
+            app_id = int(d.get('application_id') or 0)
+        except (TypeError, ValueError):
+            app_id = 0
+        app = StudentApplication.objects.filter(pk=app_id).first() if app_id else None
+        if app is None:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Select a student application.'}, status=400), request)
+        try:
+            amount = Decimal(str(d.get('amount_paid') or '0').replace(',', ''))
+        except Exception:
+            amount = Decimal('0')
+        if amount <= 0:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Amount must be greater than zero.'}, status=400), request)
+        method = None
+        if d.get('method_id'):
+            try:
+                method = PaymentMethod.objects.get(pk=int(d['method_id']))
+            except (PaymentMethod.DoesNotExist, TypeError, ValueError):
+                method = None
+        st = (d.get('status') or 'pending').strip()
+        if st not in ('pending', 'verified', 'rejected'):
+            st = 'pending'
+        from django.utils import timezone as _tz
+        p = Payment(
+            application=app, method=method,
+            method_name=(method.name if method else (d.get('method') or '')).strip()[:80],
+            payer_phone=(d.get('payer_phone') or '').strip()[:40],
+            amount_paid=amount,
+            reference=(d.get('reference') or '').strip()[:120],
+            status=st,
+            notes=(d.get('notes') or '').strip(),
+            verified_at=_tz.now() if st == 'verified' else None,
+        )
+        if 'proof' in request.FILES:
+            p.proof = request.FILES['proof']
+        save_err = _save_with_fallback(p)
+        if save_err and not p.pk:
+            return _add_cors(JsonResponse({'ok': False, 'error': f'Save failed: {save_err}'}, status=400), request)
+        return _add_cors(JsonResponse({'ok': True, 'item': _payment_to_dict(request, p, _application_paid_map()),
+                                       'warning': save_err}), request)
+
+    if request.method in ('PUT', 'PATCH') and pk is not None:
+        try:
+            p = Payment.objects.select_related('application', 'method').get(pk=pk)
+        except Payment.DoesNotExist:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
+        d = _parse(request)
+        if 'status' in d:
+            st = (d.get('status') or '').strip()
+            if st not in ('pending', 'verified', 'rejected'):
+                return _add_cors(JsonResponse({'ok': False, 'error': 'Invalid status.'}, status=400), request)
+            if st != p.status:
+                from django.utils import timezone as _tz
+                p.status = st
+                p.verified_at = _tz.now() if st == 'verified' else None
+        if 'amount_paid' in d:
+            try:
+                amt = Decimal(str(d.get('amount_paid') or '0').replace(',', ''))
+            except Exception:
+                amt = Decimal('0')
+            if amt <= 0:
+                return _add_cors(JsonResponse({'ok': False, 'error': 'Amount must be greater than zero.'}, status=400), request)
+            p.amount_paid = amt
+        for f, lim in (('payer_phone', 40), ('reference', 120), ('notes', 5000), ('method_name', 80)):
+            if f in d:
+                setattr(p, f, (d.get(f) or '').strip()[:lim])
+        if d.get('method_id'):
+            try:
+                p.method = PaymentMethod.objects.get(pk=int(d['method_id']))
+                if not p.method_name or 'method_name' not in d:
+                    p.method_name = p.method.name
+            except (PaymentMethod.DoesNotExist, TypeError, ValueError):
+                pass
+        if 'proof' in request.FILES:
+            p.proof = request.FILES['proof']
+        save_err = _save_with_fallback(p)
+        if save_err and not p.pk:
+            return _add_cors(JsonResponse({'ok': False, 'error': f'Save failed: {save_err}'}, status=400), request)
+        return _add_cors(JsonResponse({'ok': True, 'item': _payment_to_dict(request, p, _application_paid_map()),
+                                       'warning': save_err}), request)
+
+    if request.method == 'DELETE' and pk is not None:
+        try:
+            p = Payment.objects.get(pk=pk)
+        except Payment.DoesNotExist:
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
+        p.delete()
+        return _add_cors(JsonResponse({'ok': True, 'deleted': pk}), request)
+
+    return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)

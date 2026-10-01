@@ -117,6 +117,7 @@ def send_branded_mail(subject, heading, body_html, to_emails, title="Notificatio
         if "not configured" in msg:
             print(f"[EMAIL FALLBACK] Would send to {to_emails}:")
             print(f"  Subject: {subject}")
+            print(f"  Heading: {heading}")
             print(f"  From: {from_email}")
             print(f"  HTML: {html[:500]}...")
             if not fail_silently:
