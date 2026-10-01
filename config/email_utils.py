@@ -18,11 +18,14 @@ BRAND_DARK = "#0f1115"
 
 def _get_logo_data_uri():
     """Read local logo file and return as data URI for email embedding."""
-    logo_path = pathlib.Path(__file__).resolve().parent.parent / "src/assets/logo.jpeg"
-    if logo_path.exists():
-        mime, _ = mimetypes.guess_type(str(logo_path))
-        b64 = base64.b64encode(logo_path.read_bytes()).decode()
-        return f"data:{mime or 'image/jpeg'};base64,{b64}"
+    try:
+        logo_path = pathlib.Path(__file__).resolve().parent.parent / "src/assets/logo.jpeg"
+        if logo_path.exists():
+            mime, _ = mimetypes.guess_type(str(logo_path))
+            b64 = base64.b64encode(logo_path.read_bytes()).decode()
+            return f"data:{mime or 'image/jpeg'};base64,{b64}"
+    except Exception:
+        pass
     return ""
 
 LOGO_DATA_URI = _get_logo_data_uri()
@@ -94,7 +97,7 @@ def _send_via_resend(subject, html, to_emails, from_email):
             results.append(False)
     return any(results), "sent" if any(results) else "all failed"
 
-def send_branded_mail(subject, heading, body_html, to_emails, title="Notification", cta_text=None, cta_url=None, from_email=None, fail_silently=False):
+def send_branded_mail(subject, heading, body_html, to_emails, title="Notification", cta_text=None, cta_url=None, from_email=None, fail_silently=True):
     if not to_emails:
         return False
     if isinstance(to_emails, str):
