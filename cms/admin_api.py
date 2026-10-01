@@ -1734,8 +1734,12 @@ def student_status_api(request, pk):
     if status_val in ('approved', 'rejected') and getattr(s, 'email', ''):
         try:
             from config.email_utils import send_approval_mail, send_rejection_mail
+            from django.contrib.auth.models import User as AuthUser
             if status_val == 'approved':
-                send_approval_mail(s.email, f"{s.surname}, {s.other_names}", s.application_number)
+                # Find the portal user by email to get username
+                portal_user = AuthUser.objects.filter(email__iexact=s.email).first()
+                username = portal_user.username if portal_user else None
+                send_approval_mail(s.email, f"{s.surname}, {s.other_names}", s.application_number, username=username)
             else:
                 send_rejection_mail(s.email, f"{s.surname}, {s.other_names}", s.application_number)
         except Exception:

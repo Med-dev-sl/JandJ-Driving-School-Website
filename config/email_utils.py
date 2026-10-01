@@ -96,9 +96,21 @@ def send_registration_submitted_mail(email, name, application_number):
     )
 
 
-def send_approval_mail(email, name, application_number):
+def send_approval_mail(email, name, application_number, username=None, password=None):
     """Email when application is approved."""
-    body = f"<p>Hi {name or 'Applicant'},</p><p>Congratulations! Your application <strong>{application_number}</strong> has been <strong>approved</strong>.</p><p>You can now log in to the student portal using the username and password you created during registration.</p>"
+    creds_html = ""
+    if username and password:
+        creds_html = f"""
+        <div style="background:#f8f9fb; border:1px solid #e6e8ec; border-radius:0; padding:16px; margin:16px 0; font-family:monospace; font-size:13px;">
+          <p style="margin:0 0 8px; font-weight:700; color:#181a1f;">Your login credentials:</p>
+          <p style="margin:0 0 4px;"><strong>Username:</strong> {username}</p>
+          <p style="margin:0;"><strong>Password:</strong> {password}</p>
+        </div>
+        <p style="font-size:12px; color:#964905;"><strong>Security note:</strong> Please log in and change your password immediately after first login.</p>
+        """
+    else:
+        creds_html = "<p>You can now log in to the student portal using the username and password you created during registration.</p>"
+    body = f"<p>Hi {name or 'Applicant'},</p><p>Congratulations! Your application <strong>{application_number}</strong> has been <strong>approved</strong>.</p>{creds_html}<p>Access your dashboard, schedules, courses, and profile from the portal.</p>"
     return send_branded_mail(
         subject=f"Application approved — {application_number}",
         heading="Your application has been approved!",
