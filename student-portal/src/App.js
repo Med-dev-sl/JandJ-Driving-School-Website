@@ -6,6 +6,7 @@ import Dashboard from './pages/Dashboard';
 import Courses from './pages/Courses';
 import Schedules from './pages/Schedules';
 import Profile from './pages/Profile';
+import TokenEntry from './pages/TokenEntry';
 import logo from './assets/logo.jpeg';
 import './App.css';
 
@@ -68,7 +69,8 @@ function Layout({ children }) {
 export default function App() {
   return (
     <Routes>
-      <Route path="/" element={<Layout><Register /></Layout>} />
+      <Route path="/" element={<Layout><TokenEntry /></Layout>} />
+      <Route path="/register" element={<Layout><Register /></Layout>} />
       <Route path="/login" element={<Login />} />
       <Route path="/dashboard" element={<Layout><RequireAuth><Dashboard /></RequireAuth></Layout>} />
       <Route path="/schedules" element={<Layout><RequireAuth><Schedules /></RequireAuth></Layout>} />

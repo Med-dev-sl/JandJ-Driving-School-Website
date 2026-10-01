@@ -64,20 +64,60 @@ def send_branded_mail(subject, heading, body_html, to_emails, title="Notificatio
         return False
 
 def get_admin_emails():
-    from django.contrib.auth.models import User
-    # all staff with email
-    emails = list(User.objects.filter(is_staff=True, is_active=True).exclude(email='').values_list('email', flat=True))
-    # fallback to DEFAULT_FROM_EMAIL's email if no staff emails
-    if not emails:
-        from_email = getattr(settings, 'DEFAULT_FROM_EMAIL', '')
-        # extract email from "Name <email>"
-        import re
-        m = re.search(r'<([^>]+)>', from_email)
-        if m:
-            emails = [m.group(1)]
-        elif '@' in from_email:
-            emails = [from_email]
-    # also include info@jandjdriving.org explicitly if not in list
-    if 'info@jandjdriving.org' not in emails:
-        emails.append('info@jandjdriving.org')
-    return emails
+    # Primary admin email for all alerts
+    return ['mohamedsallu.sl@gmail.com']
+
+
+def send_otp_verified_mail(email, name):
+    """Email when user verifies OTP and proceeds to registration."""
+    body = f"<p>Hi {name or 'Applicant'},</p><p>You have successfully verified your email and <strong>begun the registration process</strong> for J & J Driving School.</p><p>Please complete your application by filling in your personal details, training preferences, and uploading your passport photo.</p><p>Once submitted, your application will be reviewed by our team. You will receive another email when it is approved and you can access the student portal.</p>"
+    return send_branded_mail(
+        subject="Registration process started — J & J Driving School",
+        heading="You've started your application!",
+        body_html=body,
+        to_emails=email,
+        title="Registration Started",
+        cta_text="Continue Registration",
+        cta_url="https://studentportal.jandjdrivingschool.org"
+    )
+
+
+def send_registration_submitted_mail(email, name, application_number):
+    """Email when registration is submitted."""
+    body = f"<p>Hi {name or 'Applicant'},</p><p>Your application <strong>{application_number}</strong> has been <strong>submitted successfully</strong> and is now under review.</p><p>Our team will review your application and you will be notified once a decision is made. If approved, you will receive login credentials to access the student portal.</p>"
+    return send_branded_mail(
+        subject=f"Application submitted — {application_number}",
+        heading="Application received!",
+        body_html=body,
+        to_emails=email,
+        title="Application Submitted",
+        cta_text="Student Portal",
+        cta_url="https://studentportal.jandjdrivingschool.org"
+    )
+
+
+def send_approval_mail(email, name, application_number):
+    """Email when application is approved."""
+    body = f"<p>Hi {name or 'Applicant'},</p><p>Congratulations! Your application <strong>{application_number}</strong> has been <strong>approved</strong>.</p><p>You can now log in to the student portal using the username and password you created during registration.</p>"
+    return send_branded_mail(
+        subject=f"Application approved — {application_number}",
+        heading="Your application has been approved!",
+        body_html=body,
+        to_emails=email,
+        title="Application Approved",
+        cta_text="Login to Portal",
+        cta_url="https://studentportal.jandjdrivingschool.org/login"
+    )
+
+
+def send_rejection_mail(email, name, application_number, reason=None):
+    """Email when application is rejected."""
+    reason_html = f"<p>Reason: {reason}</p>" if reason else ""
+    body = f"<p>Hi {name or 'Applicant'},</p><p>We regret to inform you that your application <strong>{application_number}</strong> has not been approved.</p>{reason_html}<p>If you have questions, please contact us at info@jandjdrivingschool.org.</p>"
+    return send_branded_mail(
+        subject=f"Application update — {application_number}",
+        heading="Application status update",
+        body_html=body,
+        to_emails=email,
+        title="Application Update"
+    )

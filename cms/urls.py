@@ -3,7 +3,7 @@ from .views import (home_banner_api, statistics_api, programs_api, about_api, mi
                     testimonials_api, contact_api, inquiry_api, footer_api, gallery_api, chat_api,
                     languages_api, translations_api, countries_api, regions_api, cities_api, public_registration_api,
                     portal_login_api, portal_schedules_api, verify_api,
-                    otp_request_api, otp_verify_api)
+                    otp_request_api, otp_verify_api, portal_token_validate)
 
 urlpatterns = [
     path('banner/', home_banner_api, name='home-banner'),
@@ -25,6 +25,7 @@ urlpatterns = [
     path('register/', public_registration_api, name='public-register'),
     path('otp/request/', otp_request_api, name='otp-request'),
     path('otp/verify/', otp_verify_api, name='otp-verify'),
+    path('portal/token/validate/', portal_token_validate, name='portal-token-validate'),
     path('portal/login/', portal_login_api, name='portal-login'),
     path('portal/schedules/', portal_schedules_api, name='portal-schedules'),
     path('verify/<str:application_number>/', verify_api, name='verify'),

@@ -690,6 +690,12 @@ def otp_verify_api(request):
     otp.is_verified = True
     otp.verified_at = now
     otp.save(update_fields=['is_verified', 'verified_at', 'attempts'])
+    # Send email alert: user has begun registration process
+    try:
+        from config.email_utils import send_otp_verified_mail
+        send_otp_verified_mail(email, '')
+    except Exception:
+        import traceback; traceback.print_exc()
     resp = JsonResponse({'ok': True, 'message': 'Email verified. You may continue.'})
     return _add_cors(resp, request)
 
@@ -771,6 +777,20 @@ def public_registration_api(request):
         app.status = 'submitted'
         app.submitted_at = timezone.now()
         app.save()
+        # Consume the portal token if provided
+        portal_token = (request.POST.get('portal_token') or '').strip().upper()
+        if portal_token:
+            try:
+                from cms.models import PinToken
+                from django.utils import timezone
+                token_obj = PinToken.objects.filter(code__iexact=portal_token, status='unused').first()
+                if token_obj and not token_obj.is_expired:
+                    token_obj.status = 'used'
+                    token_obj.used_at = timezone.now()
+                    token_obj.used_by = app.application_number
+                    token_obj.save(update_fields=['status', 'used_at', 'used_by'])
+            except Exception:
+                import traceback; traceback.print_exc()
         # Consume the verified OTP so each code verifies exactly one registration
         try:
             from config.models import EmailOTP as _ConsumeOTP
@@ -784,12 +804,11 @@ def public_registration_api(request):
             pass
         # — Email alerts (branded): admins + student confirmation —
         try:
-            from config.email_utils import send_branded_mail, get_admin_emails
+            from config.email_utils import send_branded_mail, get_admin_emails, send_registration_submitted_mail
             admin_body = f"<p><strong>New registration {app.application_number}</strong> — {app.surname}, {app.other_names} • {app.phone_numbers}</p><p>Training: {app.training_type} • {app.training_duration} • SLe {app.cost or '—'}</p><p>DOB: {app.date_of_birth} • Gender: {app.gender} • Nationality: {app.nationality} • {app.birth_region or ''} {app.birth_city or ''}</p><p>View: <a href='/django-admin/config/studentapplication/{app.pk}/change/'>/django-admin/config/studentapplication/{app.pk}/</a> • React: /admin/students</p>"
             send_branded_mail(subject=f"[J&J] New registration — {app.application_number} • {app.surname}", heading=f"New student: {app.surname}, {app.other_names}", body_html=admin_body, to_emails=get_admin_emails(), title="New Registration", cta_text="Open Students", cta_url="/admin/students")
             if app.email:
-                student_body = f"<p>Hi {app.other_names or app.surname},</p><p>Your application <strong>{app.application_number}</strong> for <strong>{app.training_type}</strong> has been received and is now <strong>under review</strong>.</p><p>We will email you again once it is approved — then you can login to the student portal with the username and password you created.</p>"
-                send_branded_mail(subject=f"Application received — {app.application_number}", heading="We received your application!", body_html=student_body, to_emails=app.email, title="Application Received", cta_text="Student Portal", cta_url="https://studentportal.jandjdrivingschool.org")
+                send_registration_submitted_mail(app.email, f"{app.other_names} {app.surname}".strip(), app.application_number)
         except Exception:
             import traceback; traceback.print_exc()
         resp = JsonResponse({'ok': True, 'id': app.pk, 'application_number': app.application_number, 'applicant': f"{app.surname}, {app.other_names}"})
@@ -834,6 +853,38 @@ def verify_api(request, application_number):
                          'status': app.status,
                          'valid_thru': valid_thru})
     return _add_cors(resp, request)
+
+
+@csrf_exempt
+def portal_token_validate(request):
+    """Validate a PIN token for portal access.
+
+    POST { token: "ABC123DEF456" } → { ok: true, token: {...} } or { ok: false, error: "..." }
+    """
+    if request.method == 'OPTIONS':
+        return _add_cors(JsonResponse({}), request)
+    if request.method != 'POST':
+        return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed.'}, status=405), request)
+    import json
+    from cms.models import PinToken
+    from django.utils import timezone
+    try:
+        payload = json.loads(request.body or '{}')
+    except json.JSONDecodeError:
+        payload = request.POST.dict() if hasattr(request, 'POST') else {}
+    token_code = (payload.get('token') or '').strip().upper()
+    if not token_code or len(token_code) != 12:
+        return _add_cors(JsonResponse({'ok': False, 'error': 'Enter a valid 12-character token.'}, status=400), request)
+    try:
+        token = PinToken.objects.get(code__iexact=token_code)
+    except PinToken.DoesNotExist:
+        return _add_cors(JsonResponse({'ok': False, 'error': 'Invalid token. Contact admin for a valid access token.'}, status=404), request)
+    if token.status == 'used':
+        return _add_cors(JsonResponse({'ok': False, 'error': 'This token has already been used.'}, status=400), request)
+    if token.is_expired:
+        return _add_cors(JsonResponse({'ok': False, 'error': 'This token has expired.'}, status=400), request)
+    # Token is valid — return success (actual consumption happens when registration completes)
+    return _add_cors(JsonResponse({'ok': True, 'token': {'code': token.code, 'purpose': token.purpose}}), request)
 
 
 @csrf_exempt

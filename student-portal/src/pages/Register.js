@@ -1,9 +1,18 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 
 const API = process.env.REACT_APP_API_URL || 'http://127.0.0.1:8000';
 
 export default function Register(){
+  const nav = useNavigate();
+  // Require validated portal token
+  useEffect(()=>{
+    if(!localStorage.getItem('portal_token')){
+      nav('/', { replace: true });
+    }
+  }, [nav]);
+
   const [countries,setCountries]=useState([]);
   const [courses,setCourses]=useState([]);
   const [regionsData,setRegionsData]=useState([]);
@@ -127,6 +136,9 @@ export default function Register(){
       if(typeof v==='boolean') fd.append(k, v?'on':'');
       else fd.append(k, v);
     });
+    // Include portal token so backend can mark it used
+    const portalToken = localStorage.getItem('portal_token');
+    if (portalToken) fd.append('portal_token', portalToken);
     if(photoFile) fd.append('passport_photo', photoFile);
     try{
       const res=await fetch(`${API}/api/cms/register/`,{method:'POST', body:fd});

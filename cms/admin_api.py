@@ -1733,21 +1733,11 @@ def student_status_api(request, pk):
     # email the student on approve/reject if email available
     if status_val in ('approved', 'rejected') and getattr(s, 'email', ''):
         try:
-            from config.email_utils import send_branded_mail
+            from config.email_utils import send_approval_mail, send_rejection_mail
             if status_val == 'approved':
-                send_branded_mail(
-                    subject=f"Application {s.application_number} approved — J & J Driving School",
-                    heading="Congratulations! You're approved",
-                    body_html=f"<p>Hi {s.surname}, {s.other_names},</p><p>Your application <strong>{s.application_number}</strong> for <strong>{s.training_type}</strong> has been <strong>approved</strong>. Our team will contact you at {s.phone_numbers} shortly to schedule your first lesson.</p>",
-                    to_emails=s.email, title="Approved", cta_text="Student Portal", cta_url="https://studentportal.jandjdrivingschool.org",
-                )
+                send_approval_mail(s.email, f"{s.surname}, {s.other_names}", s.application_number)
             else:
-                send_branded_mail(
-                    subject=f"Application {s.application_number} update — J & J Driving School",
-                    heading="Application update",
-                    body_html=f"<p>Hi {s.surname}, {s.other_names},</p><p>Your application <strong>{s.application_number}</strong> could not be approved at this time. Please contact us at info@jandjdrivingschool.org or 1-800-DRIVE-JJ for next steps.</p>",
-                    to_emails=s.email, title="Update",
-                )
+                send_rejection_mail(s.email, f"{s.surname}, {s.other_names}", s.application_number)
         except Exception:
             import traceback; traceback.print_exc()
     return _add_cors(JsonResponse({'ok': True, 'id': s.id, 'status': s.status, 'item': _student_to_dict(request, s)}), request)
@@ -1780,13 +1770,14 @@ def student_document_api(request, pk):
     return _add_cors(JsonResponse({'ok': True, 'id': s.id, 'application_number': s.application_number, 'html': html, 'item': _student_to_dict(request, s)}), request)
 
 
-# ── PIN Tokens (4-digit bulk codes) ──
+# ── PIN Tokens (12-char alphanumeric codes) ──
 def _pin_to_dict(p):
     return {
         'id': p.id, 'code': p.code, 'purpose': p.purpose, 'status': p.status,
         'assigned_to': p.assigned_to,
         'expires_at': p.expires_at.isoformat() if p.expires_at else None,
         'used_at': p.used_at.isoformat() if p.used_at else None,
+        'used_by': p.used_by,
         'is_expired': p.is_expired,
         'created_at': p.created_at.isoformat() if p.created_at else None,
     }
@@ -1824,6 +1815,7 @@ def pins_admin(request, pk=None):
 
     if request.method == 'POST' and pk is None:
         import random
+        import string
         from datetime import timedelta
         from django.utils import timezone
         d = _parse(request)
@@ -1841,8 +1833,9 @@ def pins_admin(request, pk=None):
         expires_at = timezone.now() + timedelta(days=exp_days) if exp_days > 0 else None
         existing = set(PinToken.objects.values_list('code', flat=True))
         codes, attempts = set(), 0
+        alphabet = string.ascii_uppercase + string.digits  # A-Z, 0-9
         while len(codes) < qty and attempts < qty * 30 + 200:
-            code = f"{random.randint(0, 9999):04d}"
+            code = ''.join(random.choices(alphabet, k=12))
             if code not in existing and code not in codes:
                 codes.add(code)
             attempts += 1

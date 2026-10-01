@@ -162,8 +162,8 @@ export default function PinTokens(){
       setFeedback({ open:true, type:'error', title:'Nothing to export', message:'No PINs in this selection.' })
       return
     }
-    const rows = [['code','purpose','status','assigned_to','expires_at','created_at'],
-      ...list.map(p=> [p.code, p.purpose||'', p.status, p.assigned_to||'', p.expires_at||'', (p.created_at||'').slice(0,10)])]
+    const rows = [['code','purpose','status','assigned_to','used_by','expires_at','created_at'],
+      ...list.map(p=> [p.code, p.purpose||'', p.status, p.assigned_to||'', p.used_by||'', p.expires_at||'', (p.created_at||'').slice(0,10)])]
     const csv = rows.map(r=> r.map(c=> `"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n')
     const blob = new Blob([csv], { type:'text/csv;charset=utf-8' })
     const url = URL.createObjectURL(blob)
@@ -182,7 +182,7 @@ export default function PinTokens(){
 
   return (
     <>
-      <Topbar title="PIN Tokens" subtitle={`${total} codes • 4-digit bulk generation for students`} onMenu={()=> setOpen(v=>!v)} actions={
+      <Topbar title="PIN Tokens" subtitle={`${total} codes • 12-char alphanumeric generation for portal access`} onMenu={()=> setOpen(v=>!v)} actions={
         <motion.button whileHover={{scale:1.03}} whileTap={{scale:0.97}} className="admin-primary-btn" onClick={()=> setShowForm(true)} style={{borderRadius:0, border:'1.5px solid #f99652'}}>
           <span className="material-icons" style={{fontSize:18}}>add</span> Generate PINs
         </motion.button>
@@ -215,7 +215,7 @@ export default function PinTokens(){
                   <button className="admin-btn danger" style={{borderRadius:0}} onClick={()=> setConfirmDelete(selectedIds)}>Delete selected</button>
                 </div>
               )}
-              <p style={{fontSize:11, color:'#9aa1b1', margin:0}}>4-digit space holds 10,000 unique codes (0000–9999). Batches cap at 1,000 per generate.</p>
+              <p style={{fontSize:11, color:'#9aa1b1', margin:0}}>12-char alphanumeric (A-Z, 0-9). Generated only — never edited. Used tokens tracked with assignee & timestamp.</p>
             </div>
           </motion.div>
         </div>
@@ -235,7 +235,7 @@ export default function PinTokens(){
           <div className="admin-card-header"><div><h2>PINs — tabular</h2><p>Tick rows for bulk copy / export / delete</p></div></div>
           <div className="admin-table-wrap">
             <table className="admin-table">
-              <thead><tr><th><input type="checkbox" checked={pins.length > 0 && selectedIds.length === pins.length} onChange={toggleAll} aria-label="Select all" /></th><th>Code</th><th>Purpose</th><th>Status</th><th>Assigned to</th><th>Expires</th><th>Created</th><th></th></tr></thead>
+              <thead><tr><th><input type="checkbox" checked={pins.length > 0 && selectedIds.length === pins.length} onChange={toggleAll} aria-label="Select all" /></th><th>Code</th><th>Purpose</th><th>Status</th><th>Assigned to</th><th>Used by</th><th>Expires</th><th>Created</th><th></th></tr></thead>
               <tbody>
                 {loading && <tr><td colSpan={8} style={{textAlign:'center', padding:22, color:'#6b7280'}}>Loading PINs…</td></tr>}
                 {!loading && pins.map((p,i)=>(
@@ -245,6 +245,7 @@ export default function PinTokens(){
                     <td style={{fontSize:12}}>{p.purpose || '—'}</td>
                     <td>{p.is_expired && p.status !== 'used' ? <Badge tone="danger">Expired</Badge> : <Badge tone={p.status === 'used' ? 'success' : 'warning'}>{p.status}</Badge>}</td>
                     <td style={{fontSize:12}}>{p.assigned_to || '—'}</td>
+                    <td style={{fontSize:12, color:'#6b7280'}}>{p.used_by || '—'}</td>
                     <td style={{fontSize:12, color:'#6b7280'}}>{(p.expires_at || '').slice(0,10) || '—'}</td>
                     <td style={{fontSize:12, color:'#6b7280'}}>{(p.created_at || '').slice(0,10)}</td>
                     <td>

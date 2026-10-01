@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import logo from '../assets/logo.jpeg';
@@ -7,6 +7,13 @@ const API = process.env.REACT_APP_API_URL || 'http://127.0.0.1:8000';
 
 export default function Login(){
   const nav = useNavigate();
+  // Require validated portal token
+  useEffect(()=>{
+    if(!localStorage.getItem('portal_token')){
+      nav('/', { replace: true });
+    }
+  }, [nav]);
+
   const [form,setForm]=useState({username:'',password:''});
   const [loading,setLoading]=useState(false);
   const [error,setError]=useState('');
