@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { Link, NavLink } from 'react-router-dom'
+import { NavLink } from 'react-router-dom'
 import logo from '../assets/logo.jpeg'
 import { useTranslation } from '../i18n'
 import LanguageSwitcher from './LanguageSwitcher'
@@ -69,7 +69,7 @@ function Header() {
               {item.label}
             </NavLink>
           ))}
-          <a className="header-login" href="/login/" onClick={() => setMenuOpen(false)}><span className="material-icons" aria-hidden="true">login</span> {t('header.nav.login', 'Login')}</a>
+          <a className="header-login" href="/studentportal/login" onClick={() => setMenuOpen(false)}><span className="material-icons" aria-hidden="true">login</span> {t('header.nav.login', 'Login')}</a>
         </nav>
 
         <div className="header-actions">

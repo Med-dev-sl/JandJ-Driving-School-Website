@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import logo from '../assets/logo.jpeg';
 
@@ -33,7 +33,8 @@ export default function TokenEntry(){
       localStorage.setItem('portal_token', code);
       setSuccess(true);
       // Redirect to register after short delay
-      setTimeout(() => nav('/register', { replace: true }), 1200);
+      // keep ?program=… from the main-site "Enroll Now" link so the course stays preselected
+      setTimeout(() => nav('/register' + window.location.search, { replace: true }), 1200);
     } catch (err) {
       setError(err.message || 'Invalid token. Please contact admin.');
     } finally { setLoading(false); }
@@ -74,6 +75,10 @@ export default function TokenEntry(){
           <button className="btn primary" disabled={loading || success} style={{borderRadius:0, border:'1.5px solid #f99652', width:'100%', justifyContent:'center'}}>
             {loading ? 'Validating…' : 'Continue'}
           </button>
+          <p style={{fontSize:13, color:'#475467', margin:'2px 0 0', textAlign:'center'}}>
+            Already registered?{' '}
+            <Link to="/login" style={{color:'#964905', fontWeight:800, textDecoration:'none'}}>Login to your account →</Link>
+          </p>
           <p style={{fontSize:11, color:'#9aa1b1', margin:0, textAlign:'center'}}>Don't have a token? Contact the school administration.</p>
         </form>
       </motion.div>

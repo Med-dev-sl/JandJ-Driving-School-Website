@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useTranslation } from '../i18n'
 import './Hero.css'
 
@@ -36,8 +37,8 @@ export default function Hero(){
           <h1 className="hero-title">{displayTitle.split(/(Confidence|Confiance|Confianza|Vertrauen|Confiança|الثقة|信心|自信|信頼|신뢰|Доверие|Confidenza)/i).map((part,i)=> part.toLowerCase()==='confidence' || ['confiance','confianza','vertrauen','confiança','الثقة','信心','自信','信頼','신뢰','доверие','confidenza'].includes(part.toLowerCase()) ? <span key={i} className="hero-highlight">{part}</span> : part)}</h1>
           {displaySubtitle && <p className="hero-subtitle">{displaySubtitle}</p>}
           <div className="hero-actions">
-            <a href="#book-lesson" className="hero-cta">{t('hero.cta.book', 'Book A Lesson')} <span aria-hidden="true">→</span></a>
-            <a href="#programs" className="hero-cta hero-cta--secondary">{t('hero.cta.explore', 'Explore Programs')}</a>
+            <a href="/studentportal" className="hero-cta">{t('hero.cta.book', 'Book A Lesson')} <span aria-hidden="true">→</span></a>
+            <Link to="/programs" className="hero-cta hero-cta--secondary">{t('hero.cta.explore', 'Explore Programs')}</Link>
           </div>
         </div>
       </div>
