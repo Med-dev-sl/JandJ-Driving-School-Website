@@ -66,7 +66,7 @@ export default function Programs(){
 
   const handleEnroll = (programTitle) => {
     // Course registration now via Student Portal
-    window.location.href = `https://studentportal.jandjdrivingschool.org?program=${encodeURIComponent(programTitle)}`
+    window.location.href = `/studentportal?program=${encodeURIComponent(programTitle)}`
   }
 
   return (

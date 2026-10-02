@@ -1,8 +1,10 @@
 {
   "buildCommand": "npm run build",
+  "installCommand": "npm install && cd student-portal && npm install",
   "outputDirectory": "dist",
   "framework": "vite",
   "rewrites": [
+    { "source": "/studentportal/:path*", "destination": "/studentportal/index.html" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

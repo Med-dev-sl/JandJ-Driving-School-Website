@@ -86,7 +86,7 @@ function Layout({ children }) {
             <strong style={{display:'block', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis'}}>{user?.name || 'Student'}</strong>
             <small>{user?.email || 'student@jandj.com'}</small>
           </div>
-          <button onClick={()=>{localStorage.removeItem('student_token'); localStorage.removeItem('student_user'); window.location='/login';}} title="Logout"><span className="material-icons">logout</span></button>
+          <button onClick={()=>{localStorage.removeItem('student_token'); localStorage.removeItem('student_user'); window.location=(process.env.PUBLIC_URL || '')+'/login';}} title="Logout"><span className="material-icons">logout</span></button>
         </div>
         )}
       </aside>

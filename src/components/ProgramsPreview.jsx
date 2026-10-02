@@ -36,7 +36,7 @@ export default function ProgramsPreview(){
   const programs = (data?.programs ?? FALLBACK.programs).slice(0, 4)
 
   const handleEnroll = (programTitle) => {
-    window.location.href = `https://studentportal.jandjdrivingschool.org?program=${encodeURIComponent(programTitle)}`
+    window.location.href = `/studentportal?program=${encodeURIComponent(programTitle)}`
   }
 
   return (
