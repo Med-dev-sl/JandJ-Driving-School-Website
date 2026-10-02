@@ -1366,7 +1366,9 @@ def payment_methods_public_api(request):
     if request.method != 'GET':
         return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed.'}, status=405), request)
     from .models import PaymentMethod
-    methods = PaymentMethod.objects.filter(is_active=True)
+    # Only show methods the admin has configured a pay-to number for —
+    # students must always see a real number to pay to.
+    methods = PaymentMethod.objects.filter(is_active=True).exclude(pay_number='')
     data = [_payment_method_public_dict(request, m) for m in methods]
     return _add_cors(JsonResponse({'ok': True, 'methods': data, 'count': len(data)}), request)
 
