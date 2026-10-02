@@ -1391,18 +1391,18 @@ def portal_payment_api(request):
 
     from decimal import Decimal
     from config.models import StudentApplication
-    from .models import Payment
+    from .models import Payment, PaymentReceipt
 
     app = None
     if user.email:
         app = StudentApplication.objects.filter(email__iexact=user.email).order_by('-created_at').first()
     if app is None:
-        return _add_cors(JsonResponse({'ok': True, 'application': None, 'payments': [],
+        return _add_cors(JsonResponse({'ok': True, 'application': None, 'payments': [], 'receipts': [],
                                        'cost': '0', 'paid': '0', 'balance': '0',
                                        'verified': '0', 'pending': '0', 'status': 'none',
                                        'message': 'No application found for this account.'}), request)
 
-    payments = list(Payment.objects.filter(application=app).select_related('method').order_by('-created_at'))
+    payments = list(Payment.objects.filter(application=app).select_related('method', 'receipt').order_by('-created_at'))
     cost = Decimal(app.cost) if app.cost is not None else Decimal('0')
     verified = sum((p.amount_paid for p in payments if p.status == 'verified'), Decimal('0'))
     pending = sum((p.amount_paid for p in payments if p.status == 'pending'), Decimal('0'))
@@ -1410,6 +1410,22 @@ def portal_payment_api(request):
     balance = cost - paid
     if balance < 0:
         balance = Decimal('0')
+
+    def _receipt_dict(r):
+        return {
+            'id': r.id,
+            'receipt_number': r.receipt_number,
+            'amount': str(r.amount_paid),
+            'balance_after': str(r.balance_after),
+            'status': r.status,
+            'status_label': 'Paid in full' if r.status == 'full' else 'Part payment',
+            'issued_at': r.issued_at.isoformat() if r.issued_at else None,
+            'issued_display': r.issued_at.strftime('%d %b %Y, %H:%M') if r.issued_at else '',
+            'emailed_at': r.emailed_at.isoformat() if r.emailed_at else None,
+            'method': r.method_name,
+            'reference': r.reference,
+            'payment_id': r.payment_id,
+        }
 
     items = [{
         'id': p.id,
@@ -1424,7 +1440,10 @@ def portal_payment_api(request):
         'verified_at': p.verified_at.isoformat() if p.verified_at else None,
         'created_at': p.created_at.isoformat() if p.created_at else None,
         'created_display': p.created_at.strftime('%Y-%m-%d %H:%M') if p.created_at else '',
+        'receipt': _receipt_dict(p.receipt) if getattr(p, 'receipt', None) else None,
     } for p in payments]
+
+    receipts = [_receipt_dict(r) for r in PaymentReceipt.objects.filter(application=app).select_related('payment')]
 
     if cost > 0 and paid >= cost:
         status = 'paid_full'
@@ -1432,6 +1451,18 @@ def portal_payment_api(request):
         status = 'partial'
     else:
         status = 'none'
+
+    # safety net: same weekly reminder the Render cron sends (PaymentReminder log
+    # guarantees at most one per 7 days, so double-runs are harmless)
+    reminder = None
+    if balance > 0 and app.status != 'rejected':
+        try:
+            from .receipts import send_weekly_reminder_for
+            outcome, detail = send_weekly_reminder_for(app)
+            if outcome == 'sent':
+                reminder = 'A weekly balance reminder was emailed to you just now.'
+        except Exception:
+            reminder = None
 
     resp = JsonResponse({
         'ok': True,
@@ -1450,5 +1481,39 @@ def portal_payment_api(request):
         'status': status,
         'count': len(items),
         'payments': items,
+        'receipts': receipts,
+        'reminder_notice': reminder,
     })
+    return _add_cors(resp, request)
+
+
+def portal_receipt_api(request, pk):
+    """Student portal — full-page printable HTML for one of their receipts.
+
+    Auth: same portal Bearer/session as portal_payment_api. The portal fetches
+    this as text, opens a blob window and calls print().
+    """
+    if request.method == 'OPTIONS':
+        return _add_cors(JsonResponse({}), request)
+    if request.method != 'GET':
+        return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed.'}, status=405), request)
+
+    user = _portal_user(request)
+    if user is None:
+        return _add_cors(JsonResponse({'ok': False, 'error': 'Authentication required. Please login.'}, status=401), request)
+
+    from .models import PaymentReceipt
+    from .receipts import render_receipt_html
+
+    receipt = PaymentReceipt.objects.select_related('application').filter(pk=pk).first()
+    if receipt is None:
+        return _add_cors(JsonResponse({'ok': False, 'error': 'Receipt not found.'}, status=404), request)
+    is_staff = bool(getattr(user, 'is_staff', False))
+    owns = user.email and receipt.application.email and receipt.application.email.lower() == user.email.lower()
+    if not (is_staff or owns):
+        return _add_cors(JsonResponse({'ok': False, 'error': 'Not your receipt.'}, status=403), request)
+
+    from django.http import HttpResponse
+    resp = HttpResponse(render_receipt_html(receipt, standalone=True), content_type='text/html; charset=utf-8')
+    resp['Cache-Control'] = 'private, no-store'
     return _add_cors(resp, request)

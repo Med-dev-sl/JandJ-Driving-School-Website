@@ -54,6 +54,12 @@ export default function Payments() {
   const [students, setStudents] = useState([])
   const [addForm, setAddForm] = useState(EMPTY_ADD)
 
+  const [rcpt, setRcpt] = useState(null)          // receipt settings (tab 3)
+  const [rcptSig, setRcptSig] = useState(null)    // new signature file
+  const [rcptSigPreview, setRcptSigPreview] = useState(null)
+  const [rcptPreviewFull, setRcptPreviewFull] = useState(false)
+  const [receiptView, setReceiptView] = useState(null) // {html} print preview of a payment receipt
+
   const flash = (type, title, message) => setFeedback({ open: true, type, title, message })
 
   const load = async () => {
@@ -85,8 +91,9 @@ export default function Payments() {
     try {
       const d = await api.patch(`/api/admin/cms/payments/${p.id}/`, { status })
       if (d?.ok) {
+        const notice = d.receipt_notice ? ` ${d.receipt_notice}` : ''
         flash('success', status === 'verified' ? 'Payment verified' : status === 'rejected' ? 'Payment rejected' : 'Payment reopened',
-          `${sle(d.item.amount)} for ${d.item.student} — ${d.item.status_label}.`)
+          `${sle(d.item.amount)} for ${d.item.student} — ${d.item.status_label}.${notice}`)
         if (selected?.id === p.id) setSelected(d.item)
         await load()
       }
@@ -200,6 +207,94 @@ export default function Payments() {
     } finally { setSaving(false) }
   }
 
+  // ── Receipt letterhead & signature ──
+  const loadReceiptSettings = async (full) => {
+    try {
+      const d = await api.get(`/api/admin/cms/receipt-settings/?preview=${full ? 'full' : 'partial'}`)
+      if (d?.ok) setRcpt(d.item)
+    } catch (err) {
+      flash('error', 'Load failed', err.message || 'Could not load receipt settings.')
+    }
+  }
+  useEffect(() => { if (tab === 'receipt' && !rcpt) loadReceiptSettings(rcptPreviewFull) /* eslint-disable-line */ }, [tab])
+
+  const pickSignature = (e) => {
+    const f = e.target.files?.[0]
+    if (!f) return
+    if (!/image\/(jpeg|png|webp|gif|svg)/.test(f.type) || f.size > 5 * 1024 * 1024) {
+      flash('error', 'Invalid image', 'Use JPG/PNG/WEBP/SVG up to 5 MB.')
+      return
+    }
+    setRcptSig(f)
+    setRcptSigPreview(URL.createObjectURL(f))
+  }
+
+  const saveReceiptSettings = async () => {
+    setSaving(true); setProgress(0)
+    try {
+      const fd = new FormData()
+      const keys = ['organization', 'tagline', 'address', 'phone', 'email', 'receipt_title', 'footer_note', 'signatory_name', 'signatory_title']
+      keys.forEach(k => fd.append(k, rcpt?.[k] ?? ''))
+      if (rcptSig) fd.append('signature', rcptSig)
+      const d = await uploadWithProgress('/api/admin/cms/receipt-settings/', fd, setProgress, 'POST')
+      if (d?.ok) {
+        setRcpt(d.item); setRcptSig(null); setRcptSigPreview(null)
+        flash('success', 'Receipt settings saved', 'New receipts and emails will use this letterhead and signature.')
+      }
+    } catch (err) {
+      flash('error', 'Save failed', err.message || 'Could not save receipt settings.')
+    } finally { setSaving(false); setProgress(0) }
+  }
+
+  const removeSignature = async () => {
+    setSaving(true)
+    try {
+      const fd = new FormData()
+      fd.append('clear_signature', 'true')
+      const d = await uploadWithProgress('/api/admin/cms/receipt-settings/', fd, setProgress, 'POST')
+      if (d?.ok) {
+        setRcpt(d.item); setRcptSig(null); setRcptSigPreview(null)
+        flash('success', 'Signature removed', 'Receipts will show the signatory name without an image.')
+      }
+    } catch (err) {
+      flash('error', 'Save failed', err.message || 'Could not remove signature.')
+    } finally { setSaving(false) }
+  }
+
+  const togglePreview = async (full) => {
+    setRcptPreviewFull(full)
+    await loadReceiptSettings(full)
+  }
+
+  // ── Receipt issue / resend / print ──
+  const issueReceipt = async (id) => {
+    setSaving(true)
+    try {
+      const d = await api.post(`/api/admin/cms/payments/${id}/receipt/`, {})
+      if (d?.ok) {
+        flash('success', d.emailed ? 'Receipt emailed' : 'Receipt ready', d.notice || 'Receipt generated.')
+        const p = await api.get(`/api/admin/cms/payments/${id}/`)
+        if (p?.ok) setSelected(p.item)
+        await load()
+      } else {
+        flash('error', 'Receipt failed', d?.error || 'Could not issue receipt.')
+      }
+    } catch (err) {
+      flash('error', 'Receipt failed', err.message || 'Could not issue receipt.')
+    } finally { setSaving(false) }
+  }
+
+  const viewReceipt = async (id) => {
+    setSaving(true)
+    try {
+      const d = await api.get(`/api/admin/cms/payments/${id}/receipt/`)
+      if (d?.receipt && d.html) setReceiptView({ html: d.html, number: d.receipt.receipt_number })
+      else flash('error', 'No receipt yet', d?.error || 'Verify the payment first, then issue the receipt.')
+    } catch (err) {
+      flash('error', 'Load failed', err.message || 'Could not load receipt.')
+    } finally { setSaving(false) }
+  }
+
   const sel = selected || {}
   const collected = stats ? Number(stats.collected_verified || 0) : 0
   const awaiting = stats ? Number(stats.awaiting_verification || 0) : 0
@@ -212,14 +307,18 @@ export default function Payments() {
           ? <button className="admin-primary-btn" onClick={openAdd} style={{ borderRadius: 0, border: '1.5px solid #f99652' }}>
               <span className="material-icons" style={{ fontSize: 18 }}>add_card</span> Record payment
             </button>
-          : <button className="admin-primary-btn" onClick={() => openMethod(null)} style={{ borderRadius: 0, border: '1.5px solid #f99652' }}>
+          : tab === 'methods'
+          ? <button className="admin-primary-btn" onClick={() => openMethod(null)} style={{ borderRadius: 0, border: '1.5px solid #f99652' }}>
               <span className="material-icons" style={{ fontSize: 18 }}>add</span> Add method
+            </button>
+          : <button className="admin-primary-btn" onClick={saveReceiptSettings} disabled={saving} style={{ borderRadius: 0, border: '1.5px solid #f99652' }}>
+              <span className="material-icons" style={{ fontSize: 18 }}>save</span> {saving ? 'Saving…' : 'Save receipt'}
             </button>
       } />
       <PageMotion className="admin-content">
         {/* tabs */}
         <div style={{ display: 'flex', gap: 8, marginBottom: 14, flexWrap: 'wrap' }}>
-          {[['payments', 'Payments', 'payments'], ['methods', 'Payment Methods', 'settings_phone']].map(([k, label, icon]) => (
+          {[['payments', 'Payments', 'payments'], ['methods', 'Payment Methods', 'settings_phone'], ['receipt', 'Receipt', 'receipt_long']].map(([k, label, icon]) => (
             <button key={k} className={tab === k ? 'admin-primary-btn' : 'admin-btn'} onClick={() => setTab(k)}
               style={{ borderRadius: 0, border: tab === k ? '1.5px solid #f99652' : '1.5px solid #e6e8ec', gap: 6 }}>
               <span className="material-icons" style={{ fontSize: 18 }}>{icon}</span>{label}
@@ -375,6 +474,100 @@ export default function Payments() {
             </div>
           </>
         )}
+
+        {tab === 'receipt' && rcpt && (
+          <>
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(320px,440px) minmax(0,1fr)', gap: 14, alignItems: 'start' }} className="admin-receipt-grid">
+              {/* settings */}
+              <div className="admin-card">
+                <div className="admin-card-header">
+                  <div><h2>Receipt letterhead</h2><p>Appears on every receipt + signature the students see</p></div>
+                </div>
+                <div className="admin-card-body" style={{ display: 'grid', gap: 12 }}>
+                  <label style={{ display: 'grid', gap: 4, fontSize: 12, fontWeight: 700 }}>Organisation name
+                    <input value={rcpt.organization} onChange={e => setRcpt(r => ({ ...r, organization: e.target.value }))} style={{ padding: '10px 12px', border: '1.5px solid #e6e8ec', borderRadius: 0 }} />
+                  </label>
+                  <label style={{ display: 'grid', gap: 4, fontSize: 12, fontWeight: 700 }}>Tagline
+                    <input value={rcpt.tagline} onChange={e => setRcpt(r => ({ ...r, tagline: e.target.value }))} style={{ padding: '10px 12px', border: '1.5px solid #e6e8ec', borderRadius: 0 }} />
+                  </label>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                    <label style={{ display: 'grid', gap: 4, fontSize: 12, fontWeight: 700 }}>Address
+                      <input value={rcpt.address} onChange={e => setRcpt(r => ({ ...r, address: e.target.value }))} style={{ padding: '10px 12px', border: '1.5px solid #e6e8ec', borderRadius: 0 }} />
+                    </label>
+                    <label style={{ display: 'grid', gap: 4, fontSize: 12, fontWeight: 700 }}>Phone
+                      <input value={rcpt.phone} onChange={e => setRcpt(r => ({ ...r, phone: e.target.value }))} style={{ padding: '10px 12px', border: '1.5px solid #e6e8ec', borderRadius: 0 }} />
+                    </label>
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                    <label style={{ display: 'grid', gap: 4, fontSize: 12, fontWeight: 700 }}>Email
+                      <input value={rcpt.email} onChange={e => setRcpt(r => ({ ...r, email: e.target.value }))} style={{ padding: '10px 12px', border: '1.5px solid #e6e8ec', borderRadius: 0 }} />
+                    </label>
+                    <label style={{ display: 'grid', gap: 4, fontSize: 12, fontWeight: 700 }}>Document title
+                      <input value={rcpt.receipt_title} onChange={e => setRcpt(r => ({ ...r, receipt_title: e.target.value }))} placeholder="Official Payment Receipt" style={{ padding: '10px 12px', border: '1.5px solid #e6e8ec', borderRadius: 0 }} />
+                    </label>
+                  </div>
+                  <div style={{ borderTop: '1.5px solid #e6e8ec', paddingTop: 10, fontSize: 11, fontWeight: 800, letterSpacing: '.08em', textTransform: 'uppercase', color: '#964905' }}>Signature block</div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                    <label style={{ display: 'grid', gap: 4, fontSize: 12, fontWeight: 700 }}>Signed by
+                      <input value={rcpt.signatory_name} onChange={e => setRcpt(r => ({ ...r, signatory_name: e.target.value }))} placeholder="The Management" style={{ padding: '10px 12px', border: '1.5px solid #e6e8ec', borderRadius: 0 }} />
+                    </label>
+                    <label style={{ display: 'grid', gap: 4, fontSize: 12, fontWeight: 700 }}>Title
+                      <input value={rcpt.signatory_title} onChange={e => setRcpt(r => ({ ...r, signatory_title: e.target.value }))} placeholder="Accounts Officer" style={{ padding: '10px 12px', border: '1.5px solid #e6e8ec', borderRadius: 0 }} />
+                    </label>
+                  </div>
+                  <div style={{ border: '1.5px dashed #f99652', padding: 12, background: '#fcfcfd' }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6 }}>Signature image</div>
+                    <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+                      <div style={{ minWidth: 150, height: 64, border: '1.5px solid #e6e8ec', background: '#fff', display: 'grid', placeItems: 'center', overflow: 'hidden' }}>
+                        {(rcptSigPreview || rcpt.signature)
+                          ? <img src={rcptSigPreview || rcpt.signature} alt="Signature" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
+                          : <span className="material-icons" style={{ color: '#9aa1b1' }}>draw</span>}
+                      </div>
+                      <div style={{ display: 'grid', gap: 6 }}>
+                        <label className="admin-btn-sm" style={{ cursor: 'pointer', borderRadius: 0 }}>
+                          {rcptSigPreview || rcpt.signature ? 'Replace' : 'Upload'}<input type="file" accept="image/*" onChange={pickSignature} style={{ display: 'none' }} />
+                        </label>
+                        {(rcptSigPreview || rcpt.signature) && (
+                          <button className="admin-btn-sm danger" onClick={removeSignature} disabled={saving} style={{ borderRadius: 0 }}>Remove</button>
+                        )}
+                      </div>
+                    </div>
+                    <div style={{ fontSize: 11, color: '#6b7280', marginTop: 8 }}>PNG/JPG with a transparent or white background works best.</div>
+                  </div>
+                  <label style={{ display: 'grid', gap: 4, fontSize: 12, fontWeight: 700 }}>Footer note
+                    <textarea value={rcpt.footer_note} onChange={e => setRcpt(r => ({ ...r, footer_note: e.target.value }))} rows={3} style={{ padding: '10px 12px', border: '1.5px solid #e6e8ec', borderRadius: 0 }} />
+                  </label>
+                  {saving && progress > 0 && (
+                    <div style={{ height: 6, background: '#f2f3f5' }}>
+                      <div style={{ height: '100%', width: `${progress}%`, background: '#f99652', transition: 'width .2s' }} />
+                    </div>
+                  )}
+                  <button className="admin-btn primary" onClick={saveReceiptSettings} disabled={saving} style={{ borderRadius: 0, border: '1.5px solid #f99652' }}>
+                    {saving ? 'Saving…' : 'Save receipt settings'}
+                  </button>
+                </div>
+              </div>
+
+              {/* preview */}
+              <div className="admin-card">
+                <div className="admin-card-header">
+                  <div><h2>Live preview</h2><p>Exactly what the student receives by email — sample part payment</p></div>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <button className={rcptPreviewFull ? 'admin-btn-sm' : 'admin-btn-sm'} onClick={() => togglePreview(false)} disabled={saving}
+                      style={{ borderRadius: 0, background: !rcptPreviewFull ? '#0f1115' : '#fff', color: !rcptPreviewFull ? '#fff' : '#0f1115', border: '1.5px solid #0f1115' }}>Part payment</button>
+                    <button className="admin-btn-sm" onClick={() => togglePreview(true)} disabled={saving}
+                      style={{ borderRadius: 0, background: rcptPreviewFull ? '#0f1115' : '#fff', color: rcptPreviewFull ? '#fff' : '#0f1115', border: '1.5px solid #0f1115' }}>Paid in full</button>
+                  </div>
+                </div>
+                <div className="admin-card-body" style={{ padding: 0 }}>
+                  {rcpt.preview_html
+                    ? <iframe title="Receipt preview" srcDoc={rcpt.preview_html} style={{ width: '100%', minHeight: 640, border: 0, display: 'block' }} />
+                    : <div style={{ padding: 24, color: '#6b7280' }}>Preview unavailable.</div>}
+                </div>
+              </div>
+            </div>
+          </>
+        )}
       </PageMotion>
 
       {/* ── Payment detail modal ── */}
@@ -400,6 +593,38 @@ export default function Payments() {
                   <tr><td style={{ fontWeight: 700 }}>Contact</td><td>{sel.email || '—'}{sel.phone ? ` • ${sel.phone}` : ''}</td></tr>
                 </tbody>
               </table>
+            </div>
+            <div>
+              <div style={{ fontSize: 12, fontWeight: 800, marginBottom: 6 }}>Receipt</div>
+              {sel.receipt
+                ? <div style={{ border: '1.5px solid #f99652', padding: 12, background: '#fffdf9', display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <div>
+                      <div style={{ fontFamily: 'Georgia, serif', fontSize: 16, fontWeight: 700 }}>{sel.receipt.receipt_number}</div>
+                      <div style={{ fontSize: 11, color: '#6b7280' }}>
+                        {sel.receipt.status === 'full' ? 'Paid in full' : `Part payment • balance ${sle(sel.receipt.balance_after)}`}
+                        {' • issued '}{fmtDate(sel.receipt.issued_at)}
+                        {sel.receipt.emailed_at ? ` • emailed ${fmtDate(sel.receipt.emailed_at)}` : ' • not emailed yet'}
+                      </div>
+                    </div>
+                    <div style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
+                      <button className="admin-btn-sm" onClick={() => viewReceipt(sel.id)} disabled={saving} style={{ borderRadius: 0 }}>
+                        <span className="material-icons" style={{ fontSize: 15, verticalAlign: '-3px' }}>print</span> Print / view
+                      </button>
+                      <button className="admin-btn-sm" onClick={() => issueReceipt(sel.id)} disabled={saving} style={{ borderRadius: 0 }}>
+                        {saving ? 'Sending…' : 'Resend email'}
+                      </button>
+                    </div>
+                  </div>
+                : sel.status === 'verified'
+                ? <div style={{ display: 'flex', gap: 10, alignItems: 'center', border: '1.5px dashed #e6e8ec', padding: 12, background: '#fcfcfd' }}>
+                    <span style={{ fontSize: 12, color: '#6b7280' }}>Verified payment without a receipt yet — issue it now to email the student.</span>
+                    <button className="admin-btn-sm" onClick={() => issueReceipt(sel.id)} disabled={saving} style={{ marginLeft: 'auto', borderRadius: 0, background: '#0f1115', color: '#fff', border: '1.5px solid #0f1115' }}>
+                      <span className="material-icons" style={{ fontSize: 15, verticalAlign: '-3px' }}>receipt_long</span> Issue receipt
+                    </button>
+                  </div>
+                : <div style={{ fontSize: 12, color: '#6b7280', padding: 12, border: '1.5px dashed #e6e8ec' }}>
+                    Receipts are issued automatically when you verify this payment.
+                  </div>}
             </div>
             <div>
               <div style={{ fontSize: 12, fontWeight: 800, marginBottom: 6 }}>Proof of payment</div>
@@ -528,6 +753,31 @@ export default function Payments() {
             </button>
           </div>
         </div>
+      </AdminModal>
+
+      {/* ── Receipt print preview ── */}
+      <AdminModal open={!!receiptView} onClose={() => setReceiptView(null)} width="min(820px, 96vw)"
+        title={receiptView ? `Receipt ${receiptView.number}` : ''}
+        subtitle="Print or save as PDF — identical to the emailed copy">
+        {receiptView && (
+          <div style={{ display: 'grid', gap: 10 }}>
+            <iframe title="Receipt" srcDoc={receiptView.html}
+              style={{ width: '100%', height: 'min(72vh, 760px)', border: '1.5px solid #e6e8ec', background: '#f2f3f5' }} />
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+              <button className="admin-btn" onClick={() => setReceiptView(null)} style={{ borderRadius: 0, border: '1.5px solid #e6e8ec' }}>Close</button>
+              <button className="admin-btn primary" onClick={() => {
+                const blob = new Blob([receiptView.html], { type: 'text/html' })
+                const url = URL.createObjectURL(blob)
+                const w = window.open(url, '_blank')
+                if (w) setTimeout(() => { try { w.print() } catch { /* user closes */ } }, 500)
+                else window.location.href = url
+                setTimeout(() => URL.revokeObjectURL(url), 120000)
+              }} style={{ borderRadius: 0, border: '1.5px solid #f99652' }}>
+                <span className="material-icons" style={{ fontSize: 18 }}>print</span> Print / PDF
+              </button>
+            </div>
+          </div>
+        )}
       </AdminModal>
 
       <ConfirmModal open={!!confirmDelete} title="Delete payment?" message="This removes the payment record from the student's balance. This cannot be undone."

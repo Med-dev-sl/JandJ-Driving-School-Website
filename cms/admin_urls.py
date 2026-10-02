@@ -76,6 +76,8 @@ urlpatterns = [
     # Payments
     path('payments/', admin_api.payments_admin, name='admin-payments-list'),
     path('payments/<int:pk>/', admin_api.payments_admin, name='admin-payments-detail'),
+    path('payments/<int:pk>/receipt/', admin_api.payment_receipt_admin, name='admin-payment-receipt'),
+    path('receipt-settings/', admin_api.receipt_settings_admin, name='admin-receipt-settings'),
     path('payment-methods/', admin_api.payment_methods_admin, name='admin-payment-methods-list'),
     path('payment-methods/<int:pk>/', admin_api.payment_methods_admin, name='admin-payment-methods-detail'),
 ]

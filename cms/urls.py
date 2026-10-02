@@ -4,6 +4,7 @@ from .views import (home_banner_api, statistics_api, programs_api, about_api, mi
                     languages_api, translations_api, countries_api, regions_api, cities_api, public_registration_api,
                     portal_login_api, portal_schedules_api, verify_api,
                     portal_certificate_api, payment_methods_public_api, portal_payment_api,
+                    portal_receipt_api,
                     otp_request_api, otp_verify_api, portal_token_validate)
 
 urlpatterns = [
@@ -31,6 +32,7 @@ urlpatterns = [
     path('portal/schedules/', portal_schedules_api, name='portal-schedules'),
     path('portal/certificate/', portal_certificate_api, name='portal-certificate'),
     path('portal/payment/', portal_payment_api, name='portal-payment'),
+    path('portal/receipt/<int:pk>/', portal_receipt_api, name='portal-receipt'),
     path('payment-methods/', payment_methods_public_api, name='public-payment-methods'),
     path('verify/<str:application_number>/', verify_api, name='verify'),
 ]

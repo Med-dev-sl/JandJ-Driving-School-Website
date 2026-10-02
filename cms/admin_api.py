@@ -2530,12 +2530,17 @@ def _application_paid_map():
 
 def _payment_to_dict(request, p, app_paid):
     from decimal import Decimal
+    from django.core.exceptions import ObjectDoesNotExist
     app = p.application
     cost = Decimal(str(app.cost)) if app.cost is not None else Decimal('0')
     paid, n_payments = app_paid.get(app.id, (Decimal('0'), 0))
     balance = cost - paid
     if balance < 0:
         balance = Decimal('0')
+    try:
+        r = p.receipt
+    except ObjectDoesNotExist:
+        r = None
     return {
         'id': p.id,
         'application_id': app.id,
@@ -2563,6 +2568,15 @@ def _payment_to_dict(request, p, app_paid):
         'verified_at': p.verified_at.isoformat() if p.verified_at else None,
         'created_at': p.created_at.isoformat() if p.created_at else None,
         'created_display': p.created_at.strftime('%Y-%m-%d %H:%M') if p.created_at else '',
+        'receipt': None if r is None else {
+            'id': r.id,
+            'receipt_number': r.receipt_number,
+            'amount': str(r.amount_paid),
+            'balance_after': str(r.balance_after),
+            'status': r.status,
+            'issued_at': r.issued_at.isoformat() if r.issued_at else None,
+            'emailed_at': r.emailed_at.isoformat() if r.emailed_at else None,
+        },
     }
 
 
@@ -2675,7 +2689,7 @@ def payments_admin(request, pk=None):
 
     if request.method == 'GET' and pk is None:
         app_paid = _application_paid_map()
-        qs = Payment.objects.select_related('application', 'method').order_by('-created_at')
+        qs = Payment.objects.select_related('application', 'method', 'receipt').order_by('-created_at')
         status = (request.GET.get('status') or 'all').strip()
         flt = (request.GET.get('filter') or 'all').strip()
         q = (request.GET.get('q') or '').strip()
@@ -2740,7 +2754,7 @@ def payments_admin(request, pk=None):
 
     if request.method == 'GET' and pk is not None:
         try:
-            p = Payment.objects.select_related('application', 'method').get(pk=pk)
+            p = Payment.objects.select_related('application', 'method', 'receipt').get(pk=pk)
         except Payment.DoesNotExist:
             return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
         return _add_cors(JsonResponse({'ok': True, 'item': _payment_to_dict(request, p, _application_paid_map())}), request)
@@ -2786,15 +2800,27 @@ def payments_admin(request, pk=None):
         save_err = _save_with_fallback(p)
         if save_err and not p.pk:
             return _add_cors(JsonResponse({'ok': False, 'error': f'Save failed: {save_err}'}, status=400), request)
+        receipt_msg = None
+        if st == 'verified':
+            from cms.receipts import issue_receipt_for_payment
+            try:
+                rcpt, emailed, rerr = issue_receipt_for_payment(p)
+                if rcpt:
+                    receipt_msg = f"Receipt {rcpt.receipt_number} issued" + (" and emailed." if emailed else f" — {rerr or 'not emailed.'}")
+            except Exception as e:
+                receipt_msg = f"Receipt issue failed: {e}"
         return _add_cors(JsonResponse({'ok': True, 'item': _payment_to_dict(request, p, _application_paid_map()),
+                                       'receipt_notice': receipt_msg,
                                        'warning': save_err}), request)
 
     if request.method in ('PUT', 'PATCH') and pk is not None:
         try:
-            p = Payment.objects.select_related('application', 'method').get(pk=pk)
+            p = Payment.objects.select_related('application', 'method', 'receipt').get(pk=pk)
         except Payment.DoesNotExist:
             return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
         d = _parse(request)
+        old_status = p.status
+        old_amount = p.amount_paid
         if 'status' in d:
             st = (d.get('status') or '').strip()
             if st not in ('pending', 'verified', 'rejected'):
@@ -2826,7 +2852,19 @@ def payments_admin(request, pk=None):
         save_err = _save_with_fallback(p)
         if save_err and not p.pk:
             return _add_cors(JsonResponse({'ok': False, 'error': f'Save failed: {save_err}'}, status=400), request)
+        receipt_msg = None
+        newly_verified = (p.status == 'verified' and old_status != 'verified')
+        edited_unreceipted = (p.status == 'verified' and old_amount != p.amount_paid)
+        if newly_verified or edited_unreceipted:
+            from cms.receipts import issue_receipt_for_payment
+            try:
+                rcpt, emailed, rerr = issue_receipt_for_payment(p, resend=newly_verified)
+                if rcpt:
+                    receipt_msg = f"Receipt {rcpt.receipt_number} " + ("emailed." if emailed else f"— {rerr or 'saved (not emailed).'}")
+            except Exception as e:
+                receipt_msg = f"Receipt issue failed: {e}"
         return _add_cors(JsonResponse({'ok': True, 'item': _payment_to_dict(request, p, _application_paid_map()),
+                                       'receipt_notice': receipt_msg,
                                        'warning': save_err}), request)
 
     if request.method == 'DELETE' and pk is not None:
@@ -2836,5 +2874,127 @@ def payments_admin(request, pk=None):
             return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
         p.delete()
         return _add_cors(JsonResponse({'ok': True, 'deleted': pk}), request)
+
+    return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
+
+
+def _sample_receipt(paid_full=False):
+    from cms.models import PaymentReceipt
+    from decimal import Decimal
+    if paid_full:
+        return PaymentReceipt(
+            receipt_number='JJ-RCPT-00012', student_name='Kamara, Isata', application_number='JJ-APP-00042',
+            course_name='Standard Driving Course', amount_paid=Decimal('3500.00'), cost_at_issue=Decimal('3500.00'),
+            balance_after=Decimal('0.00'), status='full', method_name='Orange Money',
+            payer_phone='+232 76 123 456', reference='TXN-EXAMPLE')
+    return PaymentReceipt(
+        receipt_number='JJ-RCPT-00012', student_name='Kamara, Isata', application_number='JJ-APP-00042',
+        course_name='Standard Driving Course', amount_paid=Decimal('1500.00'), cost_at_issue=Decimal('3500.00'),
+        balance_after=Decimal('2000.00'), status='partial', method_name='Orange Money',
+        payer_phone='+232 76 123 456', reference='TXN-EXAMPLE')
+
+
+def _receipt_settings_dict(request, preview_full=False):
+    from cms.models import ReceiptSettings
+    from cms.receipts import render_receipt_html
+    s = ReceiptSettings.current()
+    preview = render_receipt_html(_sample_receipt(paid_full=preview_full), standalone=True)
+    return {
+        'organization': s.organization,
+        'tagline': s.tagline,
+        'address': s.address,
+        'phone': s.phone,
+        'email': s.email,
+        'receipt_title': s.receipt_title,
+        'footer_note': s.footer_note,
+        'signatory_name': s.signatory_name,
+        'signatory_title': s.signatory_title,
+        'signature': _abs(request, s.signature) if s.signature else '',
+        'signature_name': s.signature.name.split('/')[-1] if s.signature else '',
+        'updated_at': s.updated_at.isoformat() if s.updated_at else None,
+        'preview_html': preview,
+    }
+
+
+@csrf_exempt
+def receipt_settings_admin(request):
+    """GET receipt letterhead + signature + live preview • POST save (multipart)."""
+    if request.method == 'OPTIONS':
+        return _options(request)
+    err = _require_staff(request)
+    if err:
+        return _add_cors(err, request)
+    from cms.models import ReceiptSettings
+    s = ReceiptSettings.current()
+
+    if request.method == 'GET':
+        full = (request.GET.get('preview') or '') == 'full'
+        return _add_cors(JsonResponse({'ok': True, 'item': _receipt_settings_dict(request, preview_full=full)}), request)
+
+    if request.method in ('POST', 'PUT', 'PATCH'):
+        d = _parse(request)
+        fields = (('organization', 160), ('tagline', 200), ('address', 240), ('phone', 80),
+                  ('email', 120), ('receipt_title', 120), ('signatory_name', 160), ('signatory_title', 160))
+        for f, lim in fields:
+            if f in d:
+                setattr(s, f, (d.get(f) or '').strip()[:lim])
+        if 'footer_note' in d:
+            s.footer_note = (d.get('footer_note') or '').strip()[:2000]
+        if 'signature' in request.FILES:
+            s.signature = request.FILES['signature']
+        elif _bool(d.get('clear_signature')):
+            s.signature.delete(save=False)
+            s.signature = None
+        save_err = _save_with_fallback(s)
+        notice = 'Receipt settings saved.'
+        if save_err:
+            notice = save_err
+        return _add_cors(JsonResponse({'ok': True, 'item': _receipt_settings_dict(request), 'notice': notice}), request)
+
+    return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)
+
+
+@csrf_exempt
+def payment_receipt_admin(request, pk):
+    """GET receipt + printable HTML • POST issue/resend the receipt email."""
+    if request.method == 'OPTIONS':
+        return _options(request)
+    err = _require_staff(request)
+    if err:
+        return _add_cors(err, request)
+    from cms.models import Payment, PaymentReceipt
+    from cms.receipts import issue_receipt_for_payment, render_receipt_html
+    try:
+        p = Payment.objects.select_related('application').get(pk=pk)
+    except Payment.DoesNotExist:
+        return _add_cors(JsonResponse({'ok': False, 'error': 'Not found'}, status=404), request)
+
+    if request.method == 'GET':
+        receipt = PaymentReceipt.objects.filter(payment=p).first()
+        html = render_receipt_html(receipt, standalone=True) if receipt else ''
+        if receipt is None:
+            return _add_cors(JsonResponse({'ok': True, 'receipt': None, 'html': '',
+                                           'error': 'No receipt yet — verify the payment or press Issue.'}), request)
+        return _add_cors(JsonResponse({'ok': True, 'receipt': {
+            'id': receipt.id, 'receipt_number': receipt.receipt_number, 'amount': str(receipt.amount_paid),
+            'balance_after': str(receipt.balance_after), 'status': receipt.status,
+            'issued_at': receipt.issued_at.isoformat() if receipt.issued_at else None,
+            'emailed_at': receipt.emailed_at.isoformat() if receipt.emailed_at else None,
+        }, 'html': html}), request)
+
+    if request.method == 'POST':
+        if p.status != 'verified':
+            return _add_cors(JsonResponse({'ok': False, 'error': 'Verify the payment before issuing a receipt.'}, status=400), request)
+        receipt, emailed, error = issue_receipt_for_payment(p, resend=True)
+        if receipt is None:
+            return _add_cors(JsonResponse({'ok': False, 'error': error or 'Could not issue receipt.'}, status=400), request)
+        return _add_cors(JsonResponse({'ok': True, 'emailed': emailed, 'error': error, 'notice':
+            f"Receipt {receipt.receipt_number} " + ("emailed to the student." if emailed else (error or "saved.")),
+            'receipt': {
+                'id': receipt.id, 'receipt_number': receipt.receipt_number, 'amount': str(receipt.amount_paid),
+                'balance_after': str(receipt.balance_after), 'status': receipt.status,
+                'issued_at': receipt.issued_at.isoformat() if receipt.issued_at else None,
+                'emailed_at': receipt.emailed_at.isoformat() if receipt.emailed_at else None,
+            }, 'html': render_receipt_html(receipt, standalone=True)}), request)
 
     return _add_cors(JsonResponse({'ok': False, 'error': 'Method not allowed'}, status=405), request)

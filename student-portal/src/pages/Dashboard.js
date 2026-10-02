@@ -48,6 +48,25 @@ export default function Dashboard(){
   }, []);
 
   const total = lessons.length;
+
+  const printReceipt = async (id) => {
+    const token = localStorage.getItem('student_token');
+    try {
+      const r = await fetch(`${API}/api/cms/portal/receipt/${id}/`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!r.ok) throw new Error('Receipt not available yet.');
+      const html = await r.text();
+      const blob = new Blob([html], { type: 'text/html' });
+      const url = URL.createObjectURL(blob);
+      const w = window.open(url, '_blank');
+      if (!w) throw new Error('Please allow pop-ups for this site to print receipts.');
+      setTimeout(() => { try { w.print(); } catch { /* user closes */ } }, 500);
+      setTimeout(() => URL.revokeObjectURL(url), 120000);
+    } catch (e) {
+      alert(e.message || 'Could not open the receipt. Please try again.');
+    }
+  };
   const upcoming = useMemo(() => lessons.filter(s => s.is_upcoming), [lessons]);
   const completed = useMemo(() => lessons.filter(s => s.status === 'completed').length, [lessons]);
   const progress = total ? Math.round((completed / total) * 100) : 0;
@@ -190,6 +209,34 @@ export default function Dashboard(){
                     </span>
                   </div>
                 ))}
+              </div>
+            )}
+            {pay.reminder_notice && (
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '6px 0', padding: '8px 10px', border: '1.5px solid #ffd7b8', background: '#fff7ed', fontSize: 12, color: '#964905' }}>
+                <span className="material-icons" style={{ fontSize: 16 }}>notifications_active</span>
+                {pay.reminder_notice}
+              </div>
+            )}
+            {pay.receipts && pay.receipts.length > 0 && (
+              <div style={{ marginTop: 10 }}>
+                <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.08em', textTransform: 'uppercase', color: '#964905', marginBottom: 6 }}>Official receipts</div>
+                <div style={{ display: 'grid', gap: 6 }}>
+                  {pay.receipts.map(r => (
+                    <div key={r.id} style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', padding: '7px 10px', border: '1.5px solid #f99652', background: '#fffdf9', fontSize: 12 }}>
+                      <span className="material-icons" style={{ fontSize: 18, color: '#964905' }}>receipt_long</span>
+                      <strong style={{ fontFamily: 'Georgia, serif' }}>{r.receipt_number}</strong>
+                      <span style={{ color: '#6b7280' }}>{r.issued_display}{r.method ? ` • ${r.method}` : ''}</span>
+                      <span style={{ marginLeft: 'auto', fontWeight: 800, color: r.status === 'full' ? '#0f5132' : '#964905' }}>
+                        SLe {parseFloat(r.amount).toLocaleString()}
+                        {r.status !== 'full' && <span style={{ fontWeight: 600, color: '#6b7280' }}> • bal SLe {parseFloat(r.balance_after).toLocaleString()}</span>}
+                      </span>
+                      <button onClick={() => printReceipt(r.id)}
+                        style={{ fontSize: 11, fontWeight: 800, padding: '4px 10px', background: '#0f1115', color: '#fff', border: '1.5px solid #0f1115', cursor: 'pointer', display: 'inline-flex', gap: 4, alignItems: 'center' }}>
+                        <span className="material-icons" style={{ fontSize: 14 }}>print</span> Print
+                      </button>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
             {pay.status === 'none' && (

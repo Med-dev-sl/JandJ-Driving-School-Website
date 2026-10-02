@@ -859,3 +859,98 @@ class Payment(models.Model):
 
     def __str__(self):
         return f"{self.application} — SLe {self.amount_paid} ({self.method_name or 'n/a'})"
+
+
+class ReceiptSettings(models.Model):
+    """Singleton letterhead for payment receipts — including the signature the
+    admin uploads so every receipt carries an authorised signature."""
+    organization = models.CharField(max_length=160, default="J & J Driving School")
+    tagline = models.CharField(max_length=200, default="Drive with confidence. Arrive with purpose.")
+    address = models.CharField(max_length=240, default="Freetown, Sierra Leone")
+    phone = models.CharField(max_length=80, blank=True, default="+232 76 123 456")
+    email = models.EmailField(default="info@jandjdrivingschool.org")
+    receipt_title = models.CharField(max_length=120, default="Official Payment Receipt")
+    footer_note = models.TextField(default="Thank you for your payment. This receipt is computer-generated and valid without a physical signature only when it bears the authorised digital signature of J & J Driving School.")
+    signatory_name = models.CharField(max_length=160, default="The Management")
+    signatory_title = models.CharField(max_length=160, default="Accounts Officer — J & J Driving School")
+    signature = models.FileField(upload_to='receipts/signatures/', blank=True, null=True, help_text="Scanned/authorised signature shown on every receipt")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Receipt Settings"
+        verbose_name_plural = "Receipt Settings"
+
+    @classmethod
+    def current(cls):
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj
+
+    def __str__(self):
+        return f"Receipt settings — {self.organization}"
+
+
+class PaymentReceipt(models.Model):
+    """Official receipt issued for one verified payment (partial or full).
+
+    balance_after captures what the student still owes at the moment the
+    receipt was issued — partial receipts show the outstanding balance.
+    """
+    STATUS_CHOICES = [('partial', 'Part payment'), ('full', 'Paid in full')]
+
+    receipt_number = models.CharField(max_length=40, unique=True, editable=False)
+    payment = models.OneToOneField(Payment, on_delete=models.SET_NULL, null=True, blank=True, related_name='receipt')
+    application = models.ForeignKey('config.StudentApplication', on_delete=models.CASCADE, related_name='receipts')
+    student_name = models.CharField(max_length=200)
+    application_number = models.CharField(max_length=40, blank=True)
+    course_name = models.CharField(max_length=200, blank=True)
+    amount_paid = models.DecimalField(max_digits=12, decimal_places=2)
+    cost_at_issue = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    balance_after = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='partial')
+    method_name = models.CharField(max_length=80, blank=True)
+    payer_phone = models.CharField(max_length=40, blank=True)
+    reference = models.CharField(max_length=120, blank=True)
+    emailed_at = models.DateTimeField(null=True, blank=True, help_text="When the receipt email was sent")
+    issued_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-issued_at']
+        verbose_name = "Payment Receipt"
+        verbose_name_plural = "Payment Receipts"
+
+    def save(self, *args, **kwargs):
+        if not self.receipt_number:
+            import re as _re
+            last = PaymentReceipt.objects.order_by('-id').values_list('receipt_number', flat=True).first()
+            seq = 1
+            if last:
+                m = _re.search(r'(\d+)$', last)
+                if m:
+                    seq = int(m.group(1)) + 1
+            self.receipt_number = f"JJ-RCPT-{seq:05d}"
+        super().save(*args, **kwargs)
+
+    @property
+    def is_full(self):
+        return self.status == 'full'
+
+    def __str__(self):
+        return f"{self.receipt_number} — SLe {self.amount_paid} ({self.student_name})"
+
+
+class PaymentReminder(models.Model):
+    """Log of weekly balance-reminder emails — one row per email sent.
+    The command uses the newest row to enforce the 7-day cadence and stops
+    automatically once the student's balance reaches zero."""
+    application = models.ForeignKey('config.StudentApplication', on_delete=models.CASCADE, related_name='payment_reminders')
+    balance_at_send = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    subject = models.CharField(max_length=200, blank=True)
+    sent_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-sent_at']
+        verbose_name = "Payment Reminder"
+        verbose_name_plural = "Payment Reminders"
+
+    def __str__(self):
+        return f"Reminder → {self.application} (SLe {self.balance_at_send}) @ {self.sent_at:%Y-%m-%d}"

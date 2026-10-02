@@ -240,3 +240,75 @@ def send_certificate_ready_mail(email, name, certificate_number, course):
         cta_text="View Certificate",
         cta_url="https://studentportal.jandjdrivingschool.org/certificate",
     )
+
+
+def send_payment_receipt_mail(email, name, receipt, receipt_html, paid_full, balance):
+    """Sent when an admin verifies a payment — includes the official receipt.
+
+    Full payment → 'paid in full' alert. Partial payment → 'received, balance
+    outstanding' alert + note that weekly reminders will continue until settled.
+    """
+    amount = f"{receipt.amount_paid:,}"
+    bal = f"{balance:,}"
+    if paid_full:
+        heading = "Payment verified — paid in full"
+        lead = (f"Hi {name or 'Student'},<br><br>Your payment of <strong>SLe {amount}</strong> has been "
+                f"<strong>verified</strong> and your account is now <strong>settled in full</strong>. "
+                f"Thank you — no further payments are due and no more reminders will be sent.")
+    else:
+        heading = "Payment verified — balance outstanding"
+        lead = (f"Hi {name or 'Student'},<br><br>Your payment of <strong>SLe {amount}</strong> has been "
+                f"<strong>verified</strong>. Your course fee is not yet fully settled — an outstanding "
+                f"balance of <strong style=\"color:#b42318;\">SLe {bal}</strong> remains. "
+                f"We will send a friendly reminder every week until it is cleared in full.")
+    body = f"""
+    {lead}
+    <div style="margin-top:16px;">{receipt_html}</div>
+    <p style="font-size:12px; color:#6b7280; margin-top:14px;">
+      This is your official receipt for the payment above — keep it safe, it is also available
+      anytime under <strong>My Payments</strong> in your student portal.
+    </p>
+    """
+    return send_branded_mail(
+        subject=f"Receipt {receipt.receipt_number} — " + ("payment settled" if paid_full else "balance outstanding"),
+        heading=heading,
+        body_html=body,
+        to_emails=email,
+        title="Payment Receipt",
+        cta_text="Open My Payments",
+        cta_url="https://studentportal.jandjdrivingschool.org/",
+    )
+
+
+def send_balance_reminder_mail(email, name, balance, pay_hint="", last_receipt=""):
+    """Weekly reminder sent until the student's balance is cleared in full."""
+    bal = f"{balance:,}"
+    receipt_line = (
+        f"<p style=\"font-size:12px;color:#6b7280;\">Your last verified payment "
+        f"(receipt <strong>{last_receipt}</strong>) was received — the amount below is what is still owed.</p>"
+        if last_receipt else ""
+    )
+    pay_line = (
+        f"<div style=\"background:#fff7ed; border:1.5px solid #ffd7b8; padding:12px 14px; margin:14px 0; font-size:13px;\">\n"
+        f"  <strong style=\"color:#964905;\">How to pay:</strong> {pay_hint}\n"
+        f"</div>"
+        if pay_hint else ""
+    )
+    body = f"""
+    <p>Hi {name or 'Student'},</p>
+    <p>This is a friendly weekly reminder that your course fee still has an outstanding
+    balance of <strong style="color:#b42318;">SLe {bal}</strong>.</p>
+    {receipt_line}
+    {pay_line}
+    <p style="font-size:12px;color:#6b7280;">You are receiving this reminder once a week until your
+    balance is settled in full — as soon as it is, we will email your final receipt and stop these reminders.</p>
+    """
+    return send_branded_mail(
+        subject=f"Reminder: SLe {bal} balance outstanding",
+        heading=f"Payment reminder — SLe {bal} due",
+        body_html=body,
+        to_emails=email,
+        title="Balance Reminder",
+        cta_text="View balance in portal",
+        cta_url="https://studentportal.jandjdrivingschool.org/",
+    )
