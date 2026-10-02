@@ -144,6 +144,29 @@ def _require_staff(request):
         return JsonResponse({'ok': False, 'error': 'Staff permission required.'}, status=403)
     return None
 
+def _ensure_form_parsed(request):
+    """Django only auto-parses POST bodies — HttpRequest._load_post_and_files
+    early-returns for every other method, so multipart/urlencoded PUT & PATCH
+    arrive as an empty QueryDict and admin edits saved via FormData PUT
+    silently no-op. Force-parse those bodies once so request.POST / request.FILES
+    work for PUT/PATCH too (JSON bodies are untouched)."""
+    if getattr(request, '_form_body_parsed', False):
+        return
+    request._form_body_parsed = True
+    if request.method not in ('PUT', 'PATCH'):
+        return
+    ctype = request.content_type or ''
+    if 'multipart/form-data' in ctype:
+        original = request.method
+        request.method = 'POST'
+        try:
+            request._load_post_and_files()
+        finally:
+            request.method = original
+    elif 'x-www-form-urlencoded' in ctype:
+        from django.http import QueryDict
+        request._post = QueryDict(request.body, encoding=request.encoding)
+
 def _parse(request):
     """Return dict of fields (handles JSON or form-data). Files via request.FILES separately."""
     if request.content_type and 'application/json' in request.content_type:
@@ -151,6 +174,7 @@ def _parse(request):
             return json.loads(request.body or '{}')
         except json.JSONDecodeError:
             return {}
+    _ensure_form_parsed(request)
     # form-data / x-www-form
     data = request.POST.dict()
     # coerce booleans
@@ -2040,6 +2064,8 @@ def students_admin(request, pk=None):
                 pass
         else:
             # multipart: POST dict + FILES; allow missing photo if one exists
+            # (force-parse first — this branch may receive PUT/PATCH from the admin UI)
+            _ensure_form_parsed(request)
             form = StudentApplicationForm(request.POST, request.FILES, instance=s)
             if s.passport_photo and 'passport_photo' not in request.FILES:
                 try:
