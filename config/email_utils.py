@@ -30,6 +30,26 @@ def _get_logo_data_uri():
 
 LOGO_DATA_URI = _get_logo_data_uri()
 
+# ── Absolute links for email buttons ────────────────────────────────────────
+# Mail clients resolve relative hrefs against their own origin, so every CTA
+# must be a full URL. The student portal is served at /studentportal on the
+# main site (the old studentportal.jandjdrivingschool.org subdomain has no DNS).
+SITE_URL = (os.environ.get('SITE_URL') or 'https://www.jandjdrivingschool.org').rstrip('/')
+PORTAL_URL = (os.environ.get('PORTAL_URL') or f'{SITE_URL}/studentportal').rstrip('/')
+BACKEND_URL = (os.environ.get('BACKEND_URL') or 'https://jandj-backend-8xks.onrender.com').rstrip('/')
+
+def site_link(path=''):
+    """Absolute main-site link — site_link('admin/students') → https://…/admin/students"""
+    return f'{SITE_URL}/{path.lstrip("/")}' if path else f'{SITE_URL}/'
+
+def portal_link(path=''):
+    """Absolute student-portal link — portal_link('login') → https://…/studentportal/login"""
+    return f'{PORTAL_URL}/{path.lstrip("/")}' if path else f'{PORTAL_URL}/'
+
+def backend_link(path=''):
+    """Absolute backend link (Django admin runs on the Render host, not the Vercel site)."""
+    return f'{BACKEND_URL}/{path.lstrip("/")}' if path else f'{BACKEND_URL}/'
+
 def _wrap_html(title, heading, body_html, cta_text=None, cta_url=None):
     logo_img = f"<img src='{LOGO_DATA_URI}' alt='J&J' style='width:42px; height:42px; border-radius:8px; object-fit:cover; border:1px solid #2a2e35; background:#fff;' />" if LOGO_DATA_URI else f"<div style='width:42px; height:42px; background:{BRAND_ORANGE}; border-radius:8px; display:grid; place-items:center; color:#fff; font-weight:800;'>J&J</div>"
     logo_img_lg = f"<img src='{LOGO_DATA_URI}' alt='' style='width:100%; height:100%; object-fit:cover;' />" if LOGO_DATA_URI else f"<span style='background:{BRAND_ORANGE}; color:#fff; width:100%; height:100%; display:grid; place-items:center; font-weight:800;'>J&J</span>"
@@ -105,6 +125,8 @@ def send_branded_mail(subject, heading, body_html, to_emails, title="Notificatio
     to_emails = [e for e in to_emails if e]
     if not to_emails:
         return False
+    if cta_url and cta_url.startswith('/'):
+        cta_url = site_link(cta_url)  # relative hrefs break in mail clients
     from_email = from_email or getattr(settings, 'DEFAULT_FROM_EMAIL', 'J & J Driving School <onboarding@resend.dev>')
     html = _wrap_html(title, heading, body_html, cta_text, cta_url)
     print(f"[EMAIL] Sending to {to_emails} from {from_email} subject={subject}")
@@ -145,7 +167,7 @@ def send_otp_verified_mail(email, name):
         to_emails=email,
         title="Registration Started",
         cta_text="Continue Registration",
-        cta_url="https://studentportal.jandjdrivingschool.org"
+        cta_url=portal_link()
     )
 
 def send_registration_submitted_mail(email, name, application_number):
@@ -157,7 +179,7 @@ def send_registration_submitted_mail(email, name, application_number):
         to_emails=email,
         title="Application Submitted",
         cta_text="Student Portal",
-        cta_url="https://studentportal.jandjdrivingschool.org"
+        cta_url=portal_link()
     )
 
 def send_approval_mail(email, name, application_number, username=None, password=None):
@@ -181,7 +203,7 @@ def send_approval_mail(email, name, application_number, username=None, password=
         to_emails=email,
         title="Application Approved",
         cta_text="Login to Portal",
-        cta_url="https://studentportal.jandjdrivingschool.org/login"
+        cta_url=portal_link('login')
     )
 
 def send_rejection_mail(email, name, application_number, reason=None):
@@ -196,8 +218,8 @@ def send_rejection_mail(email, name, application_number, reason=None):
     )
 def send_new_credentials_mail(email, name, username, password, portal_url=None, is_staff=False):
     """Sent when an admin creates a new user account with credentials."""
-    portal_url = portal_url or "https://studentportal.jandjdrivingschool.org/login"
-    admin_url = "https://www.jandjdrivingschool.org/admin/login"
+    portal_url = portal_url or portal_link('login')
+    admin_url = site_link('admin/login')
     creds_html = f"""
     <div style="background:#f8f9fb; border:1px solid #e6e8ec; border-radius:0; padding:16px; margin:16px 0; font-family:monospace; font-size:13px;">
       <p style="margin:0 0 8px; font-weight:700; color:#181a1f;">Your login credentials:</p>
@@ -238,7 +260,7 @@ def send_certificate_ready_mail(email, name, certificate_number, course):
         to_emails=email,
         title="Certificate Issued",
         cta_text="View Certificate",
-        cta_url="https://studentportal.jandjdrivingschool.org/certificate",
+        cta_url=portal_link('certificate'),
     )
 
 
@@ -276,7 +298,7 @@ def send_payment_receipt_mail(email, name, receipt, receipt_html, paid_full, bal
         to_emails=email,
         title="Payment Receipt",
         cta_text="Open My Payments",
-        cta_url="https://studentportal.jandjdrivingschool.org/",
+        cta_url=portal_link('dashboard'),
     )
 
 
@@ -310,5 +332,5 @@ def send_balance_reminder_mail(email, name, balance, pay_hint="", last_receipt="
         to_emails=email,
         title="Balance Reminder",
         cta_text="View balance in portal",
-        cta_url="https://studentportal.jandjdrivingschool.org/",
+        cta_url=portal_link('dashboard'),
     )

@@ -349,13 +349,15 @@ def inquiry_api(request):
     )
     # — Email alerts (branded, logo icon) —
     try:
-        from config.email_utils import send_branded_mail, get_admin_emails
+        from config.email_utils import send_branded_mail, get_admin_emails, site_link, backend_link
         # Admin alert
-        admin_body = f"<p><strong>New inquiry from {inquiry.name}</strong> — {inquiry.email} • {inquiry.phone}</p><p>Program: {inquiry.program or '—'} • Via: {inquiry.get_contact_method_display()} • Permit: {'Yes' if inquiry.has_learner_permit else 'No'}</p><p>Message:</p><p style='background:#f9fafb; border:1px solid #e6e8ec; border-radius:0; padding:12px;'>{inquiry.message or '—'}</p><p style='font-size:11px; color:#6b7280;'>View in admin: <a href='/django-admin/cms/contactinquiry/{inquiry.id}/change/'>/django-admin/cms/contactinquiry/{inquiry.id}/</a> • React: /admin/inquiries</p>"
-        send_branded_mail(subject=f"[J&J] New inquiry — {inquiry.name} • {inquiry.program or 'General'}", heading=f"New inquiry from {inquiry.name}", body_html=admin_body, to_emails=get_admin_emails(), title="New Inquiry", cta_text="Open Inquiries", cta_url="/admin/inquiries")
+        _django_link = backend_link(f'django-admin/cms/contactinquiry/{inquiry.id}/change/')
+        _react_link = site_link('admin/inquiries')
+        admin_body = f"<p><strong>New inquiry from {inquiry.name}</strong> — {inquiry.email} • {inquiry.phone}</p><p>Program: {inquiry.program or '—'} • Via: {inquiry.get_contact_method_display()} • Permit: {'Yes' if inquiry.has_learner_permit else 'No'}</p><p>Message:</p><p style='background:#f9fafb; border:1px solid #e6e8ec; border-radius:0; padding:12px;'>{inquiry.message or '—'}</p><p style='font-size:11px; color:#6b7280;'>View in admin: <a href='{_django_link}'>Django admin</a> • <a href='{_react_link}'>React admin</a></p>"
+        send_branded_mail(subject=f"[J&J] New inquiry — {inquiry.name} • {inquiry.program or 'General'}", heading=f"New inquiry from {inquiry.name}", body_html=admin_body, to_emails=get_admin_emails(), title="New Inquiry", cta_text="Open Inquiries", cta_url=_react_link)
         # User confirmation
-        user_body = f"<p>Hi {inquiry.name},</p><p>We received your inquiry for <strong>{inquiry.program or 'our programs'}</strong> and will reply within hours via {inquiry.get_contact_method_display().lower()}.</p><p>Our team: 1-800-DRIVE-JJ • info@jandjdriving.org</p>"
-        send_branded_mail(subject="We received your inquiry — J & J Driving School", heading="Thanks for reaching out!", body_html=user_body, to_emails=inquiry.email, title="Received", cta_text="Explore Programs", cta_url="/programs")
+        user_body = f"<p>Hi {inquiry.name},</p><p>We received your inquiry for <strong>{inquiry.program or 'our programs'}</strong> and will reply within hours via {inquiry.get_contact_method_display().lower()}.</p><p>Our team: 1-800-DRIVE-JJ • info@jandjdrivingschool.org</p>"
+        send_branded_mail(subject="We received your inquiry — J & J Driving School", heading="Thanks for reaching out!", body_html=user_body, to_emails=inquiry.email, title="Received", cta_text="Explore Programs", cta_url=site_link('programs'))
     except Exception:
         import traceback; traceback.print_exc()
     resp = JsonResponse({'success': True, 'id': inquiry.id, 'name': inquiry.name})
@@ -855,9 +857,11 @@ def public_registration_api(request):
                 payment_error = str(_ex)
         # — Email alerts (branded): admins + student confirmation —
         try:
-            from config.email_utils import send_branded_mail, get_admin_emails, send_registration_submitted_mail
-            admin_body = f"<p><strong>New registration {app.application_number}</strong> — {app.surname}, {app.other_names} • {app.phone_numbers}</p><p>Training: {app.training_type} • {app.training_duration} • SLe {app.cost or '—'}</p><p>DOB: {app.date_of_birth} • Gender: {app.gender} • Nationality: {app.nationality} • {app.birth_region or ''} {app.birth_city or ''}</p><p>View: <a href='/django-admin/config/studentapplication/{app.pk}/change/'>/django-admin/config/studentapplication/{app.pk}/</a> • React: /admin/students</p>"
-            send_branded_mail(subject=f"[J&J] New registration — {app.application_number} • {app.surname}", heading=f"New student: {app.surname}, {app.other_names}", body_html=admin_body, to_emails=get_admin_emails(), title="New Registration", cta_text="Open Students", cta_url="/admin/students")
+            from config.email_utils import send_branded_mail, get_admin_emails, send_registration_submitted_mail, site_link, backend_link
+            _django_link = backend_link(f'django-admin/config/studentapplication/{app.pk}/change/')
+            _react_link = site_link('admin/students')
+            admin_body = f"<p><strong>New registration {app.application_number}</strong> — {app.surname}, {app.other_names} • {app.phone_numbers}</p><p>Training: {app.training_type} • {app.training_duration} • SLe {app.cost or '—'}</p><p>DOB: {app.date_of_birth} • Gender: {app.gender} • Nationality: {app.nationality} • {app.birth_region or ''} {app.birth_city or ''}</p><p>View: <a href='{_django_link}'>Django admin</a> • <a href='{_react_link}'>React admin</a></p>"
+            send_branded_mail(subject=f"[J&J] New registration — {app.application_number} • {app.surname}", heading=f"New student: {app.surname}, {app.other_names}", body_html=admin_body, to_emails=get_admin_emails(), title="New Registration", cta_text="Open Students", cta_url=_react_link)
             if app.email:
                 send_registration_submitted_mail(app.email, f"{app.other_names} {app.surname}".strip(), app.application_number)
         except Exception:

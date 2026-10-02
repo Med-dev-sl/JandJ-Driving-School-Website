@@ -1414,9 +1414,9 @@ def schedules_admin(request, pk=None):
             # — Email alert to the student when a lesson is assigned —
             try:
                 if (s.student_email or '').strip():
-                    from config.email_utils import send_branded_mail
+                    from config.email_utils import send_branded_mail, portal_link
                     lesson_body = f"<p>Hi {s.student_name or 'Student'},</p><p>A new driving lesson has been scheduled for you:</p><p><strong>{s.title}</strong><br>{s.date} • {s.start_time} → {s.end_time} ({s.duration_minutes} min)<br>{('Instructor: ' + s.instructor.name + '<br>') if s.instructor else ''}{('Location: ' + s.location + '<br>') if s.location else ''}{('Vehicle: ' + s.vehicle) if s.vehicle else ''}</p>"
-                    send_branded_mail(subject=f"New lesson scheduled — {s.date} {s.start_time}", heading="You have a new lesson!", body_html=lesson_body, to_emails=s.student_email, title="Lesson Scheduled", cta_text="My Schedules", cta_url="https://studentportal.jandjdrivingschool.org/schedules")
+                    send_branded_mail(subject=f"New lesson scheduled — {s.date} {s.start_time}", heading="You have a new lesson!", body_html=lesson_body, to_emails=s.student_email, title="Lesson Scheduled", cta_text="My Schedules", cta_url=portal_link('schedules'))
             except Exception:
                 import traceback; traceback.print_exc()
             return _add_cors(JsonResponse({'ok': True, 'id': s.id}), request)

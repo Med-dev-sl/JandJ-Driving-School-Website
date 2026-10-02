@@ -341,7 +341,7 @@ export default function Register(){
             </div>
             <label style={{display:'flex', gap:8, marginTop:8, padding:'8px 10px', border:'1.5px solid #f99652', borderRadius:0}}><input type="checkbox" checked={form.driven_before} onChange={()=>handleCheck('driven_before')} /> <span style={{fontSize:13}}>Has driven before</span></label>
             <div style={{display:'flex', justifyContent:'space-between', marginTop:12}}><button type="button" className="btn" onClick={()=>setStep(2)} style={{borderRadius:0}}>Back</button><button type="button" className="btn primary" onClick={()=> validate(3) && setStep(4)} style={{borderRadius:0}}>Continue →</button></div>
-            <p style={{fontSize:11, color:'#6b7280', marginTop:8}}>Course booking is linked to <a href="https://studentportal.jandjdrivingschool.org" style={{color:'#f99652'}}>studentportal.jandjdrivingschool.org</a> — after submit you’ll be redirected there.</p>
+            <p style={{fontSize:11, color:'#6b7280', marginTop:8}}>Course booking happens right here in the student portal — after submit you’ll receive a confirmation email with your application number.</p>
           </motion.div>
         )}
         {step===4 && (

@@ -9,6 +9,8 @@ The letterhead, footer note and the admin's uploaded signature come from
 """
 from decimal import Decimal
 
+from config.email_utils import site_link
+
 ORANGE = "#f99652"
 DARK = "#0f1115"
 GREEN = "#0f5132"
@@ -91,6 +93,10 @@ def render_receipt_html(receipt, standalone=False):
     method = receipt.method_name or "—"
     paid_with = receipt.payer_phone or "—"
     ref = receipt.reference or "—"
+    # clickable public verification link (absolute — receipts are read in mail clients)
+    verify_app = receipt.application_number or ""
+    verify_href = _esc(site_link("verify/" + verify_app))
+    verify_text = _esc("jandjdrivingschool.org/verify/" + verify_app)
 
     def row(k, v):
         return (
@@ -187,7 +193,7 @@ def render_receipt_html(receipt, standalone=False):
     <div style="font-size:10.5px;color:{GRAY};line-height:1.7;max-width:280px;">
       <strong style="color:{DARK};">Authorised receipt</strong><br>
       Verify this receipt anytime at<br>
-      <span style="font-family:monospace;color:{AMBER};">jandjdrivingschool.org/verify/{_esc(receipt.application_number)}</span><br>
+      <a href="{verify_href}" style="font-family:monospace;color:{AMBER};text-decoration:underline;">{verify_text}</a><br>
       Issued electronically by {_esc(s.organization)}.
     </div>
     <div style="text-align:right;min-width:230px;">
