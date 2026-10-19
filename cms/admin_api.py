@@ -1417,6 +1417,12 @@ def schedules_admin(request, pk=None):
                     from config.email_utils import send_branded_mail, portal_link
                     lesson_body = f"<p>Hi {s.student_name or 'Student'},</p><p>A new driving lesson has been scheduled for you:</p><p><strong>{s.title}</strong><br>{s.date} • {s.start_time} → {s.end_time} ({s.duration_minutes} min)<br>{('Instructor: ' + s.instructor.name + '<br>') if s.instructor else ''}{('Location: ' + s.location + '<br>') if s.location else ''}{('Vehicle: ' + s.vehicle) if s.vehicle else ''}</p>"
                     send_branded_mail(subject=f"New lesson scheduled — {s.date} {s.start_time}", heading="You have a new lesson!", body_html=lesson_body, to_emails=s.student_email, title="Lesson Scheduled", cta_text="My Schedules", cta_url=portal_link('schedules'))
+                    _phone = (s.student_phone or '').strip()
+                    if not _phone and s.student_application_id:
+                        _phone = (s.student_application.phone_numbers or '').strip()
+                    if _phone:
+                        from config.sms_utils import send_lesson_scheduled_sms
+                        send_lesson_scheduled_sms(_phone, s.title, s.date, s.start_time)
             except Exception:
                 import traceback; traceback.print_exc()
             return _add_cors(JsonResponse({'ok': True, 'id': s.id}), request)
@@ -1799,7 +1805,14 @@ def users_admin(request, pk=None):
             try:
                 from config.email_utils import send_new_credentials_mail
                 full_name = f"{first_name} {last_name}".strip()
-                send_new_credentials_mail(email, full_name or username, username, password, is_staff=bool(is_staff))
+                _phone = ""
+                try:
+                    from config.models import StudentApplication as _App
+                    _app = _App.objects.filter(email__iexact=email).first()
+                    _phone = (_app.phone_numbers if _app else "") or ""
+                except Exception:
+                    _phone = ""
+                send_new_credentials_mail(email, full_name or username, username, password, is_staff=bool(is_staff), phone=_phone)
             except Exception:
                 import traceback; traceback.print_exc()
         return _add_cors(JsonResponse({'ok': True, 'item': _user_to_dict(request, u)}), request)
@@ -2147,7 +2160,7 @@ def student_status_api(request, pk):
                 # Find the portal user by email to get username
                 portal_user = AuthUser.objects.filter(email__iexact=s.email).first()
                 username = portal_user.username if portal_user else None
-                send_approval_mail(s.email, f"{s.surname}, {s.other_names}", s.application_number, username=username)
+                send_approval_mail(s.email, f"{s.surname}, {s.other_names}", s.application_number, username=username, phone=s.phone_numbers)
             else:
                 send_rejection_mail(s.email, f"{s.surname}, {s.other_names}", s.application_number)
         except Exception:

@@ -182,7 +182,7 @@ def send_registration_submitted_mail(email, name, application_number):
         cta_url=portal_link()
     )
 
-def send_approval_mail(email, name, application_number, username=None, password=None):
+def send_approval_mail(email, name, application_number, username=None, password=None, phone=None):
     creds_html = ""
     if username and password:
         creds_html = f"""
@@ -196,7 +196,7 @@ def send_approval_mail(email, name, application_number, username=None, password=
     else:
         creds_html = "<p>You can now log in to the student portal using the username and password you created during registration.</p>"
     body = f"<p>Hi {name or 'Applicant'},</p><p>Congratulations! Your application <strong>{application_number}</strong> has been <strong>approved</strong>.</p>{creds_html}<p>Access your dashboard, schedules, courses, and profile from the portal.</p>"
-    return send_branded_mail(
+    sent = send_branded_mail(
         subject=f"Application approved — {application_number}",
         heading="Your application has been approved!",
         body_html=body,
@@ -205,6 +205,13 @@ def send_approval_mail(email, name, application_number, username=None, password=
         cta_text="Login to Portal",
         cta_url=portal_link('login')
     )
+    if phone:
+        try:
+            from config.sms_utils import send_approval_sms
+            send_approval_sms(phone, application_number, username=username)
+        except Exception:
+            import traceback; traceback.print_exc()
+    return sent
 
 def send_rejection_mail(email, name, application_number, reason=None):
     reason_html = f"<p>Reason: {reason}</p>" if reason else ""
@@ -216,7 +223,7 @@ def send_rejection_mail(email, name, application_number, reason=None):
         to_emails=email,
         title="Application Update"
     )
-def send_new_credentials_mail(email, name, username, password, portal_url=None, is_staff=False):
+def send_new_credentials_mail(email, name, username, password, portal_url=None, is_staff=False, phone=None):
     """Sent when an admin creates a new user account with credentials."""
     portal_url = portal_url or portal_link('login')
     admin_url = site_link('admin/login')
@@ -231,7 +238,7 @@ def send_new_credentials_mail(email, name, username, password, portal_url=None, 
     if is_staff:
         links += f'<p>This is a staff account — access the <a href="{admin_url}" style="color:#964905;">admin console</a> with it.</p>'
     body = f"<p>Hi {name or username},</p><p>An account has been created for you on the J & J Driving School platform.</p>{creds_html}{links}<p style='font-size:12px; color:#964905;'><strong>Security note:</strong> Please change your password after your first login.</p>"
-    return send_branded_mail(
+    sent = send_branded_mail(
         subject="Your account credentials — J & J Driving School",
         heading="Your account is ready!",
         body_html=body,
@@ -240,6 +247,13 @@ def send_new_credentials_mail(email, name, username, password, portal_url=None, 
         cta_text="Login Now",
         cta_url=portal_url if not is_staff else admin_url,
     )
+    if phone:
+        try:
+            from config.sms_utils import send_credentials_sms
+            send_credentials_sms(phone, username, is_staff=is_staff)
+        except Exception:
+            import traceback; traceback.print_exc()
+    return sent
 
 def send_certificate_ready_mail(email, name, certificate_number, course):
     """Sent when admin assigns/publishes a certificate to a student."""
@@ -264,7 +278,7 @@ def send_certificate_ready_mail(email, name, certificate_number, course):
     )
 
 
-def send_payment_receipt_mail(email, name, receipt, receipt_html, paid_full, balance):
+def send_payment_receipt_mail(email, name, receipt, receipt_html, paid_full, balance, phone=None):
     """Sent when an admin verifies a payment — includes the official receipt.
 
     Full payment → 'paid in full' alert. Partial payment → 'received, balance
@@ -291,7 +305,7 @@ def send_payment_receipt_mail(email, name, receipt, receipt_html, paid_full, bal
       anytime under <strong>My Payments</strong> in your student portal.
     </p>
     """
-    return send_branded_mail(
+    sent = send_branded_mail(
         subject=f"Receipt {receipt.receipt_number} — " + ("payment settled" if paid_full else "balance outstanding"),
         heading=heading,
         body_html=body,
@@ -300,9 +314,16 @@ def send_payment_receipt_mail(email, name, receipt, receipt_html, paid_full, bal
         cta_text="Open My Payments",
         cta_url=portal_link('dashboard'),
     )
+    if phone:
+        try:
+            from config.sms_utils import send_payment_verified_sms
+            send_payment_verified_sms(phone, receipt.amount_paid, receipt.receipt_number, balance, paid_full)
+        except Exception:
+            import traceback; traceback.print_exc()
+    return sent
 
 
-def send_balance_reminder_mail(email, name, balance, pay_hint="", last_receipt=""):
+def send_balance_reminder_mail(email, name, balance, pay_hint="", last_receipt="", phone=None):
     """Weekly reminder sent until the student's balance is cleared in full."""
     bal = f"{balance:,}"
     receipt_line = (
@@ -325,7 +346,7 @@ def send_balance_reminder_mail(email, name, balance, pay_hint="", last_receipt="
     <p style="font-size:12px;color:#6b7280;">You are receiving this reminder once a week until your
     balance is settled in full — as soon as it is, we will email your final receipt and stop these reminders.</p>
     """
-    return send_branded_mail(
+    sent = send_branded_mail(
         subject=f"Reminder: SLe {bal} balance outstanding",
         heading=f"Payment reminder — SLe {bal} due",
         body_html=body,
@@ -334,3 +355,10 @@ def send_balance_reminder_mail(email, name, balance, pay_hint="", last_receipt="
         cta_text="View balance in portal",
         cta_url=portal_link('dashboard'),
     )
+    if phone:
+        try:
+            from config.sms_utils import send_balance_reminder_sms
+            send_balance_reminder_sms(phone, balance, pay_hint=pay_hint)
+        except Exception:
+            import traceback; traceback.print_exc()
+    return sent

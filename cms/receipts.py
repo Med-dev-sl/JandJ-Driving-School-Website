@@ -293,6 +293,7 @@ def issue_receipt_for_payment(payment, resend=False):
                 app.email, name, receipt, html,
                 paid_full=(receipt.status == "full"),
                 balance=receipt.balance_after,
+                phone=(app.phone_numbers or receipt.payer_phone or ""),
             )
         except Exception as e:
             error = str(e)
@@ -347,6 +348,7 @@ def send_weekly_reminder_for(app, dry_run=False, force=False):
             app.email, name, balance,
             pay_hint=" · ".join(hint_parts),
             last_receipt=receipt.receipt_number if receipt else '',
+            phone=app.phone_numbers or '',
         )
     except Exception as e:
         return 'error', str(e)

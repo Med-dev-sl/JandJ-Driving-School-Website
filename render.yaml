@@ -38,6 +38,10 @@ services:
         sync: false
       - key: RESEND_API_KEY
         sync: false
+      - key: VONAGE_API_KEY
+        sync: false
+      - key: VONAGE_API_SECRET
+        sync: false
       - key: DJANGO_ALLOWED_HOSTS
         value: .onrender.com,.vercel.app,jandjdrivingschool.org,www.jandjdrivingschool.org
       - key: CSRF_TRUSTED_ORIGINS
@@ -73,6 +77,10 @@ services:
           name: jandj-db
           property: connectionString
       - key: RESEND_API_KEY
+        sync: false
+      - key: VONAGE_API_KEY
+        sync: false
+      - key: VONAGE_API_SECRET
         sync: false
       - key: DJANGO_ALLOWED_HOSTS
         value: .onrender.com,.vercel.app,jandjdrivingschool.org,www.jandjdrivingschool.org
