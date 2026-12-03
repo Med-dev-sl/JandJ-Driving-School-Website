@@ -23,9 +23,9 @@ services:
           name: jandj-db
           property: connectionString
       - key: DJANGO_SUPERUSER_USERNAME
-        value: JandJ0001
+        value: Mohamed
       - key: DJANGO_SUPERUSER_EMAIL
-        value: info@jandjdriving.org
+        value: mohamedsallu24@gmail.com
       - key: DJANGO_SUPERUSER_PASSWORD
         sync: false
       - key: CLOUDINARY_URL

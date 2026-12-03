@@ -30,7 +30,7 @@ Live: `http://localhost:5173/` (Vite) + `http://127.0.0.1:8000/` (Django)
 - System Login at `/login/` and `/admin/login/` — username + password with `person`/`lock` icons, `Remember me` (session expiry control), `Forgot password?` → `/password-reset/` flow (console backend, `DEFAULT_FROM_EMAIL`), `System Login` heading, 520px inputs `18px` padding
 - Profile photo at `/profile/` — 140px circle + camera edit, 5MB validation, preview `URL.createObjectURL`, saved to `media/profile_photos/user_<id>.ext`, shown in navbar `32px` avatar / `48px` dropdown
 
-**Admin Dashboard** `/admin/` (admin/admin123)
+**Admin Dashboard** `/admin/` (superuser account configured for deployment)
 - Navbar `64px` sticky `J & J` logo + `36px` `logo.jpeg`, user menu with photo/initial, `My Profile` + `Change Password` + `Log Out`
 - Sidebar `280px` modern cards: Portal (Student Registrations, Instructors, Inquiries), Website CMS collapsible (`campaign` HomePage Banner / Announcement, `info` About Content, `menu_book` Course Catalog and Pricing, `contact_mail` Contact Information, `photo_library` Instructor Profile/Gallery, `bar_chart` Statistics), Governance collapsible (`person_add` Add Users, `manage_accounts` Manage Users, `admin_panel_settings` Give Permissions, `history_edu` Audit Logs → `/admin/admin/logentry/`), System Settings — Governance/CMS dropdowns slide `max-height` + chevron rotate
 - Dashboard `/admin/` — Stats grid (Users/Groups/Profiles with live counts via `model_count` tag, sparklines), Live Charts grid (User Growth line, Distribution donut, Module Activity bar, System Load area — Chart.js live `2s` pulse + `live-dot` ping), Quick Actions (Add User, Create Group, Backup, Logs), Modules grid (module-card with header gradient + model list + sparkline), Recent Activity feed
@@ -56,7 +56,7 @@ python3 -m venv venv && source venv/bin/activate
 pip install django psycopg2-binary
 createdb jandj  # Postgress.app
 python manage.py migrate
-python manage.py createsuperuser  # admin/admin123 already exists
+python manage.py createsuperuser
 python manage.py runserver 127.0.0.1:8000
 
 # Frontend
@@ -105,11 +105,12 @@ CORS: `Access-Control-Allow-Origin:*` on views.
 
 ---
 
-## Admin Credentials
+## Admin Account
 
-- `admin / admin123` (superuser, `admin@example.com`)
-
-Create via `python manage.py createsuperuser`.
+The Render deployment provisions a superuser using `DJANGO_SUPERUSER_USERNAME` and
+`DJANGO_SUPERUSER_EMAIL`. Set `DJANGO_SUPERUSER_PASSWORD` as a secret in the Render
+service environment before deployment. For local development, create an account with
+`python manage.py createsuperuser`.
 
 ---
 
