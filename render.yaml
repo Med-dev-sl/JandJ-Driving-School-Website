@@ -3,7 +3,7 @@ services:
     name: jandj-backend
     env: python
     region: frankfurt # closest to Sierra Leone / EU
-    plan: starter
+    plan: free
     branch: main
     buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate && python manage.py createsuperuser --noinput || true
     startCommand: gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 3 --timeout 120
@@ -50,42 +50,6 @@ services:
         value: https://*.onrender.com,https://*.vercel.app,https://www.jandjdrivingschool.org,https://jandjdrivingschool.org,https://studentportal.jandjdrivingschool.org
       - key: CORS_ALLOWED_ORIGINS
         value: https://www.jandjdrivingschool.org,https://jandjdrivingschool.org,https://studentportal.jandjdrivingschool.org,https://jand-j-driving-school-website.vercel.app,https://*.vercel.app,https://*.onrender.com
-      - key: DEFAULT_FROM_EMAIL
-        value: J & J Driving School <info@connectsierraleone.com>
-
-  # Weekly outstanding-balance reminders (command enforces the 7-day cadence,
-  # so a daily run is safest — missed days self-heal; Sierra Leone is UTC+0).
-  - type: cron
-    name: jandj-payment-reminders
-    env: python
-    region: frankfurt
-    plan: free
-    branch: main
-    buildCommand: pip install -r requirements.txt && python manage.py migrate
-    command: python manage.py send_payment_reminders
-    schedule: "0 9 * * *"
-    autoDeploy: true
-    envVars:
-      - key: DJANGO_DEBUG
-        value: False
-      - key: DJANGO_SETTINGS_MODULE
-        value: config.settings
-      - key: PYTHON_VERSION
-        value: 3.11.11
-      - key: DJANGO_SECRET_KEY
-        generateValue: true
-      - key: DATABASE_URL
-        fromDatabase:
-          name: jandj-db
-          property: connectionString
-      - key: RESEND_API_KEY
-        sync: false
-      - key: VONAGE_API_KEY
-        sync: false
-      - key: VONAGE_API_SECRET
-        sync: false
-      - key: DJANGO_ALLOWED_HOSTS
-        value: .onrender.com,.vercel.app,jandjdrivingschool.org,www.jandjdrivingschool.org
       - key: DEFAULT_FROM_EMAIL
         value: J & J Driving School <info@connectsierraleone.com>
 
