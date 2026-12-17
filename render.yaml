@@ -44,6 +44,8 @@ services:
         sync: false
       - key: DJANGO_ALLOWED_HOSTS
         value: .onrender.com,.vercel.app,jandjdrivingschool.org,www.jandjdrivingschool.org
+      - key: BACKEND_URL
+        sync: false
       - key: CSRF_TRUSTED_ORIGINS
         value: https://*.onrender.com,https://*.vercel.app,https://www.jandjdrivingschool.org,https://jandjdrivingschool.org,https://studentportal.jandjdrivingschool.org
       - key: CORS_ALLOWED_ORIGINS

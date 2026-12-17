@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "postbuild": "npm run build:portal",
-    "build:portal": "cd student-portal && PUBLIC_URL=/studentportal REACT_APP_API_URL=${REACT_APP_API_URL:-https://jandj-backend-8xks.onrender.com} npm run build && rm -rf ../dist/studentportal && cp -R build ../dist/studentportal",
+    "build:portal": "cd student-portal && PUBLIC_URL=/studentportal REACT_APP_API_URL=${REACT_APP_API_URL:-http://127.0.0.1:8000} npm run build && rm -rf ../dist/studentportal && cp -R build ../dist/studentportal",
     "lint": "eslint .",
     "preview": "vite preview"
   },
