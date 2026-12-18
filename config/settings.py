@@ -133,6 +133,11 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # Database — supports DATABASE_URL (Vercel Postgres / Neon) and fallback to local PG
 # https://docs.djangoproject.com/en/4.2/ref/settings/#databases
 _database_url = os.environ.get('DATABASE_URL', os.environ.get('POSTGRES_URL', ''))
+if not DEBUG and not _database_url:
+    raise RuntimeError(
+        'DATABASE_URL must be set in production. In Render, link this web service '
+        'to its PostgreSQL database or set DATABASE_URL to the database internal URL.'
+    )
 if _database_url and dj_database_url:
     DATABASES = {
         'default': dj_database_url.config(
