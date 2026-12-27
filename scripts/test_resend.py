@@ -13,10 +13,10 @@ if env_path.exists():
 
 api_key = os.environ.get("RESEND_API_KEY") or os.environ.get("EMAIL_HOST_PASSWORD") or ""
 to_email = "mohamedsallu24@gmail.com"
-from_email = os.environ.get("DEFAULT_FROM_EMAIL", "J & J Driving School <noreply@connectsierraleone.com>")
+from_email = os.environ.get("DEFAULT_FROM_EMAIL", "J & J Driving School <info@jandjdrivingschool.org>")
 # Resend requires verified domain; fallback to resend test sender if needed
 # Use onboarding@resend.dev for testing if domain not verified
-if "connectsierraleone.com" in from_email and "resend" not in api_key.lower() if api_key else True:
+if "jandjdrivingschool.org" in from_email and "resend" not in api_key.lower() if api_key else True:
     pass
 
 # Logo as data URI — read local file
@@ -118,7 +118,7 @@ if not ok and "Domain not verified" in open("","r").read() if False else True:
     ok = send(payload)
 
 if not ok:
-    print("\nTip: Verify your domain in Resend Dashboard → Domains → Add connectsierraleone.com, or use onboarding@resend.dev for testing.")
+    print("\nTip: Verify jandjdrivingschool.org in Resend Dashboard → Domains, or use onboarding@resend.dev for testing.")
     sys.exit(1)
 else:
     print("\nDone — check mohamedsallu24@gmail.com (including Spam). Logo icon used, not letter abbreviate.")
