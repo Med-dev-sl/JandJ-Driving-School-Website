@@ -100,8 +100,20 @@ def _send_via_resend(subject, html, to_emails, from_email):
                     body = resp.read().decode()
                     results.append(False)
         except urllib.error.HTTPError as e:
-            body = e.read().decode()
-            if "domain_not_verified" in body or "Domain not verified" in body:
+            body = (e.read() or b"").decode("utf-8", errors="replace")
+            print(f"[EMAIL] Resend HTTP {e.code} for {to_email}: {body[:200]}")
+            body_lower = body.lower()
+            # Resend reports an unverified sending domain in a few shapes, e.g.
+            # {"name":"validation_error","message":"The ... domain is not verified..."}
+            # or (send-only key) "The associated domain with your API key is not verified".
+            domain_unverified = (
+                "domain_not_verified" in body_lower
+                or "domain not verified" in body_lower
+                or "domain is not verified" in body_lower
+                or "not verified" in body_lower
+                or "verify your domain" in body_lower
+            )
+            if domain_unverified and "onboarding@resend.dev" not in (from_email or "").lower():
                 fallback_from = "J & J Driving School <onboarding@resend.dev>"
                 payload_fb = {"from": fallback_from, "to": [to_email], "subject": subject, "html": html}
                 req_fb = urllib.request.Request("https://api.resend.com/emails", data=json.dumps(payload_fb).encode(), headers=headers, method="POST")

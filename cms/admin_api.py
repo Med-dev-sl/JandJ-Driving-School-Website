@@ -1801,6 +1801,7 @@ def users_admin(request, pk=None):
         from config.models import Profile
         Profile.objects.update_or_create(user=u, defaults={'photo': None})  # photo handled via multipart separately
         # email the new user their credentials
+        email_sent = False
         if email:
             try:
                 from config.email_utils import send_new_credentials_mail
@@ -1812,10 +1813,13 @@ def users_admin(request, pk=None):
                     _phone = (_app.phone_numbers if _app else "") or ""
                 except Exception:
                     _phone = ""
-                send_new_credentials_mail(email, full_name or username, username, password, is_staff=bool(is_staff), phone=_phone)
+                email_sent = bool(send_new_credentials_mail(
+                    email, full_name or username, username, password,
+                    is_staff=bool(is_staff), phone=_phone,
+                ))
             except Exception:
                 import traceback; traceback.print_exc()
-        return _add_cors(JsonResponse({'ok': True, 'item': _user_to_dict(request, u)}), request)
+        return _add_cors(JsonResponse({'ok': True, 'item': _user_to_dict(request, u), 'email_sent': email_sent}), request)
 
     # UPDATE
     if request.method in ('PUT', 'PATCH') and pk is not None:

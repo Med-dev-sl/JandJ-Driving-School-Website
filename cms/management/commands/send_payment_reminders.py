@@ -1,10 +1,11 @@
 """Weekly balance-reminder emails (task 3).
 
-Run daily by a Render cron (render.yaml → jandj-payment-reminders). Cadence is
-enforced in code via `PaymentReminder` (one email per student per 7 days), so a
-daily schedule is safest — missed days self-heal. Once a student's balance
-reaches zero the chain stops automatically (the verified-payment email with the
-final receipt takes over).
+Run daily by an external scheduler — either `python manage.py send_payment_reminders`
+or `GET /api/cms/cron/payment-reminders/?secret=<CRON_SECRET>` (Render's free plan
+has no cron jobs). Cadence is enforced in code via `PaymentReminder` (one email per
+student per 7 days), so a daily schedule is safest — missed days self-heal. Once a
+student's balance reaches zero the chain stops automatically (the verified-payment
+email with the final receipt takes over).
 
 Logic lives in `cms.receipts.send_weekly_reminder_for` — shared with the portal
 payments endpoint, which fires the same reminder as a safety net.

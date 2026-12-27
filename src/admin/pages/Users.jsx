@@ -174,7 +174,11 @@ export default function Users() {
         setFeedback({ open: true, type: 'success', title: 'User updated', message: `${saved.username} updated — live` })
       } else {
         setUsers(list => [saved, ...list])
-        setFeedback({ open: true, type: 'success', title: 'User created', message: `${saved.username} created — live` })
+        if (res?.email_sent === false) {
+          setFeedback({ open: true, type: 'error', title: 'User created — email not sent', message: `${saved.username} created — live, but the credentials email to ${saved.email} could not be sent. Share the password securely.` })
+        } else {
+          setFeedback({ open: true, type: 'success', title: 'User created', message: `${saved.username} created — credentials emailed to ${saved.email}` })
+        }
       }
       setUserForm(null); setPhotoFile(null); setPhotoPreview(null)
       await load() // refresh

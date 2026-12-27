@@ -1521,3 +1521,34 @@ def portal_receipt_api(request, pk):
     resp = HttpResponse(render_receipt_html(receipt, standalone=True), content_type='text/html; charset=utf-8')
     resp['Cache-Control'] = 'private, no-store'
     return _add_cors(resp, request)
+
+
+@csrf_exempt
+def payment_reminders_cron_api(request):
+    """External cron trigger for the weekly balance reminders.
+
+    Render's free plan has no cron jobs, so a free scheduler (e.g. cron-job.org)
+    can call this once a day with `X-Cron-Secret: <CRON_SECRET>` or
+    `?secret=<CRON_SECRET>`. Uses the same `send_weekly_reminder_for` helper as
+    the `send_payment_reminders` management command, so the 7-day cadence and
+    stop-when-settled behaviour are enforced in code (safe to call often).
+    """
+    if request.method not in ('GET', 'POST'):
+        return JsonResponse({'ok': False, 'error': 'Method not allowed.'}, status=405)
+    expected = getattr(settings, 'CRON_SECRET', '') or ''
+    if not expected:
+        return JsonResponse({'ok': False, 'error': 'CRON_SECRET is not configured.'}, status=503)
+    import hmac
+    provided = (request.headers.get('X-Cron-Secret') or request.GET.get('secret') or '').strip()
+    if not hmac.compare_digest(expected, provided):
+        return JsonResponse({'ok': False, 'error': 'Forbidden.'}, status=403)
+
+    from config.models import StudentApplication
+    from .receipts import send_weekly_reminder_for
+    dry = (request.GET.get('dry_run') or '').lower() in ('1', 'true', 'yes')
+    counts = {'sent': 0, 'dry': 0, 'cadence': 0, 'settled': 0, 'no_email': 0, 'error': 0}
+    qs = StudentApplication.objects.exclude(status='rejected').filter(email__isnull=False).exclude(email='')
+    for app in qs.iterator():
+        outcome, _detail = send_weekly_reminder_for(app, dry_run=dry)
+        counts[outcome] = counts.get(outcome, 0) + 1
+    return JsonResponse({'ok': True, 'dry_run': dry, **counts})

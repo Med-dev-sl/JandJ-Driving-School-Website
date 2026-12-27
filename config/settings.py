@@ -258,6 +258,10 @@ else:
 DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'J & J Driving School <info@jandjdrivingschool.org>')
 SERVER_EMAIL = DEFAULT_FROM_EMAIL
 
+# Shared secret for external schedulers calling /api/cms/cron/payment-reminders/
+# (Render's free plan has no cron jobs; the 7-day cadence is enforced in code).
+CRON_SECRET = os.environ.get('CRON_SECRET', '')
+
 # Cache (locmem for dev, use Redis in production via CACHE_URL env)
 CACHES = {
     'default': {
