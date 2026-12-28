@@ -1,5 +1,5 @@
 {
-  "buildCommand": "npm run build",
+  "buildCommand": "VITE_API_URL=https://jandj-backend-cuue.onrender.com REACT_APP_API_URL=https://jandj-backend-cuue.onrender.com npm run build",
   "installCommand": "npm install && cd student-portal && npm install",
   "outputDirectory": "dist",
   "framework": "vite",

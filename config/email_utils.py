@@ -36,7 +36,7 @@ LOGO_DATA_URI = _get_logo_data_uri()
 # main site (the old studentportal.jandjdrivingschool.org subdomain has no DNS).
 SITE_URL = (os.environ.get('SITE_URL') or 'https://www.jandjdrivingschool.org').rstrip('/')
 PORTAL_URL = (os.environ.get('PORTAL_URL') or f'{SITE_URL}/studentportal').rstrip('/')
-BACKEND_URL = (os.environ.get('BACKEND_URL') or 'https://jandj-backend-8xks.onrender.com').rstrip('/')
+BACKEND_URL = (os.environ.get('BACKEND_URL') or 'https://jandj-backend-cuue.onrender.com').rstrip('/')
 
 def site_link(path=''):
     """Absolute main-site link — site_link('admin/students') → https://…/admin/students"""
