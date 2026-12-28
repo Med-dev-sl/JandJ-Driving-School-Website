@@ -1,30 +1,49 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 import 'package:jandj_student_portal/main.dart';
+import 'package:jandj_student_portal/portal_typography.dart';
+import 'package:jandj_student_portal/widgets/animated_label.dart';
+import 'package:jandj_student_portal/widgets/jandj_logo.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('App renders the logo and animated portal label', (tester) async {
+    await tester.pumpWidget(const JandJPortalApp());
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
-
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(find.byType(JandJLogo), findsOneWidget);
+    expect(find.text('Student Portal'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.text('Student Portal')).style?.fontFamily,
+      'Poppins',
+    );
+    expect(
+      tester
+          .widget<Text>(
+            find.text('Drive with confidence. Arrive with purpose.'),
+          )
+          .style
+          ?.fontFamily,
+      'Inter',
+    );
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is AnimatedLabel &&
+            widget.text == 'Drive with confidence. Arrive with purpose.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<Image>(find.byType(Image)).image,
+      isA<AssetImage>().having(
+        (image) => image.assetName,
+        'assetName',
+        'logo.jpeg',
+      ),
+    );
+    expect(PortalTypography.textTheme.headlineSmall?.fontFamily, 'Poppins');
+    expect(PortalTypography.textTheme.bodyMedium?.fontFamily, 'Inter');
+    expect(PortalTypography.speed.fontFamily, 'Montserrat');
+    expect(PortalTypography.price.fontFamily, 'Montserrat');
   });
 }
