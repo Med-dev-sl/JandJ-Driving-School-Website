@@ -26,6 +26,7 @@ class DashboardHomeScreen extends StatefulWidget {
     super.key,
     required this.session,
     required this.apiClient,
+    this.onSchedulesLoaded,
     this.onOpenSchedules,
     this.onOpenCourses,
     this.onOpenCertificate,
@@ -33,6 +34,7 @@ class DashboardHomeScreen extends StatefulWidget {
 
   final PortalSession session;
   final PortalApiClient apiClient;
+  final ValueChanged<List<PortalLesson>>? onSchedulesLoaded;
   final VoidCallback? onOpenSchedules;
   final VoidCallback? onOpenCourses;
   final VoidCallback? onOpenCertificate;
@@ -85,6 +87,9 @@ class _DashboardHomeScreenState extends State<DashboardHomeScreen>
     final certificate = await certificateFuture;
     final payment = await paymentFuture;
 
+    if (schedules.error == null) {
+      widget.onSchedulesLoaded?.call(schedules.data ?? const []);
+    }
     return _DashboardData(
       lessons: schedules.data ?? const [],
       schedulesError: schedules.error,

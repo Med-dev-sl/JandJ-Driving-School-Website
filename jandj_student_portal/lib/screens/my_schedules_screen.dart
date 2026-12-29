@@ -23,11 +23,13 @@ class MySchedulesScreen extends StatefulWidget {
     super.key,
     required this.session,
     required this.apiClient,
+    this.onSchedulesLoaded,
     this.isActive = true,
   });
 
   final PortalSession session;
   final PortalApiClient apiClient;
+  final ValueChanged<List<PortalLesson>>? onSchedulesLoaded;
   final bool isActive;
 
   @override
@@ -66,7 +68,13 @@ class _MySchedulesScreenState extends State<MySchedulesScreen>
   void _startLoad() {
     _loaded = true;
     _ensureEntrance();
-    _future = widget.apiClient.fetchSchedules(widget.session.token);
+    _future = _loadSchedules();
+  }
+
+  Future<List<PortalLesson>> _loadSchedules() async {
+    final lessons = await widget.apiClient.fetchSchedules(widget.session.token);
+    widget.onSchedulesLoaded?.call(lessons);
+    return lessons;
   }
 
   @override
@@ -84,7 +92,7 @@ class _MySchedulesScreenState extends State<MySchedulesScreen>
   }
 
   Future<void> _refresh() async {
-    final future = widget.apiClient.fetchSchedules(widget.session.token);
+    final future = _loadSchedules();
     setState(() {
       _future = future;
     });

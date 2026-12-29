@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../portal_typography.dart';
@@ -6,6 +8,7 @@ import '../screens/dashboard_home_screen.dart';
 import '../screens/my_courses_screen.dart';
 import '../screens/my_schedules_screen.dart';
 import '../screens/profile_screen.dart';
+import '../services/lesson_reminder_service.dart';
 import '../services/portal_api_client.dart';
 import 'curved_navigation_bar.dart';
 
@@ -15,17 +18,20 @@ class StudentDashboardWidget extends StatefulWidget {
     required this.session,
     required this.apiClient,
     required this.onLogout,
+    this.reminderService,
   });
 
   final PortalSession session;
   final PortalApiClient apiClient;
   final VoidCallback onLogout;
+  final LessonReminderService? reminderService;
 
   @override
   State<StudentDashboardWidget> createState() => _StudentDashboardWidgetState();
 }
 
-class _StudentDashboardWidgetState extends State<StudentDashboardWidget> {
+class _StudentDashboardWidgetState extends State<StudentDashboardWidget>
+    with WidgetsBindingObserver {
   static const List<CurvedNavItem> _navItems = [
     CurvedNavItem(
       icon: Icons.space_dashboard_outlined,
@@ -55,12 +61,98 @@ class _StudentDashboardWidgetState extends State<StudentDashboardWidget> {
   ];
 
   int _currentIndex = 0;
+  late final LessonReminderService _reminderService;
+  late final Future<bool> _reminderInitialization;
+  Timer? _foregroundRefresh;
+  Timer? _alertRefresh;
+  List<PortalLesson> _lessons = const [];
+  String? _reminderError;
+  bool? _notificationsAllowed;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _reminderService = widget.reminderService ?? LessonReminderService();
+    _reminderInitialization = _reminderService.initialize();
+    _initializeReminders();
+    _foregroundRefresh = Timer.periodic(
+      const Duration(minutes: 15),
+      (_) => _refreshSchedules(),
+    );
+    _alertRefresh = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  Future<void> _initializeReminders() async {
+    try {
+      final notificationsAllowed = await _reminderInitialization;
+      if (mounted) {
+        setState(() => _notificationsAllowed = notificationsAllowed);
+      }
+    } catch (error) {
+      _showReminderError(error);
+    }
+  }
+
+  Future<void> _onSchedulesLoaded(List<PortalLesson> lessons) async {
+    _lessons = lessons;
+    try {
+      await _reminderInitialization;
+      await _reminderService.reconcile(lessons);
+      if (mounted && _reminderError != null) {
+        setState(() => _reminderError = null);
+      }
+    } catch (error) {
+      _showReminderError(error);
+    }
+    if (mounted) setState(() {});
+  }
+
+  void _showReminderError(Object error) {
+    if (!mounted) return;
+    setState(() {
+      _reminderError =
+          'Phone reminders could not be updated. In-app alerts are still available. ($error)';
+    });
+  }
+
+  Future<void> _refreshSchedules() async {
+    try {
+      final lessons = await widget.apiClient.fetchSchedules(
+        widget.session.token,
+      );
+      await _onSchedulesLoaded(lessons);
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _reminderError =
+              'Could not refresh lesson schedules. Existing reminders are unchanged. ($error)';
+        });
+      }
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refreshSchedules();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _foregroundRefresh?.cancel();
+    _alertRefresh?.cancel();
+    super.dispose();
+  }
 
   List<Widget> _buildScreens() {
     return [
       DashboardHomeScreen(
         session: widget.session,
         apiClient: widget.apiClient,
+        onSchedulesLoaded: _onSchedulesLoaded,
         onOpenSchedules: () => _selectTab(1),
         onOpenCourses: () => _selectTab(2),
         onOpenCertificate: () => _selectTab(3),
@@ -68,6 +160,7 @@ class _StudentDashboardWidgetState extends State<StudentDashboardWidget> {
       MySchedulesScreen(
         session: widget.session,
         apiClient: widget.apiClient,
+        onSchedulesLoaded: _onSchedulesLoaded,
         isActive: _currentIndex == 1,
       ),
       MyCoursesScreen(
@@ -109,7 +202,24 @@ class _StudentDashboardWidgetState extends State<StudentDashboardWidget> {
       ),
       body: SafeArea(
         bottom: false,
-        child: IndexedStack(index: _currentIndex, children: _buildScreens()),
+        child: Column(
+          children: [
+            if (_reminderError != null) _ReminderErrorBanner(_reminderError!),
+            if (_notificationsAllowed == false)
+              const _ReminderErrorBanner(
+                'Phone notifications are disabled. In-app lesson alerts remain available.',
+              ),
+            ..._reminderService
+                .lessonsNeedingInAppAlert(_lessons)
+                .map((lesson) => _LessonReminderBanner(lesson: lesson)),
+            Expanded(
+              child: IndexedStack(
+                index: _currentIndex,
+                children: _buildScreens(),
+              ),
+            ),
+          ],
+        ),
       ),
       bottomNavigationBar: Column(
         mainAxisSize: MainAxisSize.min,
@@ -122,6 +232,56 @@ class _StudentDashboardWidgetState extends State<StudentDashboardWidget> {
           if (bottomInset > 0)
             Container(height: bottomInset, color: const Color(0xFF0F1115)),
         ],
+      ),
+    );
+  }
+}
+
+class _LessonReminderBanner extends StatelessWidget {
+  const _LessonReminderBanner({required this.lesson});
+
+  final PortalLesson lesson;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+      color: const Color(0xFFFFF1E6),
+      child: Row(
+        children: [
+          const Icon(Icons.notifications_active, color: Color(0xFF964905)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              '${lesson.title} starts in less than one hour (${lesson.startTime}).',
+              style: const TextStyle(
+                color: Color(0xFF60320D),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ReminderErrorBanner extends StatelessWidget {
+  const _ReminderErrorBanner(this.message);
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: const Color(0xFFFEF3F2),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Text(
+          message,
+          style: const TextStyle(color: Color(0xFFB42318), fontSize: 12),
+        ),
       ),
     );
   }

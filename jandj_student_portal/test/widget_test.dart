@@ -10,6 +10,7 @@ import 'package:jandj_student_portal/screens/certificate_screen.dart';
 import 'package:jandj_student_portal/screens/my_courses_screen.dart';
 import 'package:jandj_student_portal/screens/my_schedules_screen.dart';
 import 'package:jandj_student_portal/screens/profile_screen.dart';
+import 'package:jandj_student_portal/services/lesson_reminder_service.dart';
 import 'package:jandj_student_portal/services/portal_api_client.dart';
 import 'package:jandj_student_portal/widgets/login_widget.dart';
 import 'package:jandj_student_portal/widgets/student_dashboard_widget.dart';
@@ -200,7 +201,14 @@ void main() {
       }),
     );
 
-    await tester.pumpWidget(JandJPortalApp(apiClient: client));
+    await tester.pumpWidget(
+      JandJPortalApp(
+        apiClient: client,
+        reminderService: LessonReminderService(
+          notificationClient: _FakeLessonNotificationClient(),
+        ),
+      ),
+    );
     await tester.enterText(
       find.byType(TextFormField).first,
       'jane@example.com',
@@ -281,7 +289,10 @@ void main() {
     await tester.tap(find.text('Certificate'));
     await tester.pumpAndSettle();
     expect(find.byType(CertificateScreen), findsOneWidget);
-    expect(find.text('Your certificate status will appear here.'), findsNothing);
+    expect(
+      find.text('Your certificate status will appear here.'),
+      findsNothing,
+    );
     expect(find.text('Your certificate journey'), findsOneWidget);
     expect(find.text('Certificate Status'), findsOneWidget);
     expect(find.text('Course & Progress'), findsOneWidget);
@@ -411,9 +422,7 @@ void main() {
 
     await tester.pumpWidget(
       const MaterialApp(
-        home: Scaffold(
-          body: ProfileScreen(session: session, isActive: true),
-        ),
+        home: Scaffold(body: ProfileScreen(session: session, isActive: true)),
       ),
     );
     await tester.pumpAndSettle();
@@ -447,3 +456,23 @@ void main() {
 }
 
 Future<void> _unusedLogin(String usernameOrEmail, String password) async {}
+
+class _FakeLessonNotificationClient implements LessonNotificationClient {
+  @override
+  Future<void> cancel(int id) async {}
+
+  @override
+  Future<bool> initialize() async => true;
+
+  @override
+  Future<List<PendingLessonNotification>> pendingLessonNotifications() async =>
+      [];
+
+  @override
+  Future<void> scheduleLessonNotification({
+    required int id,
+    required String title,
+    required String body,
+    required DateTime scheduledAt,
+  }) async {}
+}

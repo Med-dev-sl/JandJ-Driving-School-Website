@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'services/lesson_reminder_service.dart';
 import 'services/portal_api_client.dart';
 import 'widgets/login_widget.dart';
 import 'widgets/student_dashboard_widget.dart';
@@ -9,9 +10,10 @@ void main() {
 }
 
 class JandJPortalApp extends StatefulWidget {
-  const JandJPortalApp({super.key, this.apiClient});
+  const JandJPortalApp({super.key, this.apiClient, this.reminderService});
 
   final PortalApiClient? apiClient;
+  final LessonReminderService? reminderService;
 
   @override
   State<JandJPortalApp> createState() => _JandJPortalAppState();
@@ -40,15 +42,19 @@ class _JandJPortalAppState extends State<JandJPortalApp> {
         scaffoldBackgroundColor: const Color(0xFFF8F9FB),
         fontFamily: 'Inter',
       ),
-      home: LoginScreen(apiClient: _apiClient),
+      home: LoginScreen(
+        apiClient: _apiClient,
+        reminderService: widget.reminderService,
+      ),
     );
   }
 }
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key, required this.apiClient});
+  const LoginScreen({super.key, required this.apiClient, this.reminderService});
 
   final PortalApiClient apiClient;
+  final LessonReminderService? reminderService;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -65,10 +71,14 @@ class _LoginScreenState extends State<LoginScreen> {
         builder: (_) => StudentDashboardWidget(
           session: session,
           apiClient: apiClient,
+          reminderService: widget.reminderService,
           onLogout: () {
             navigator.pushAndRemoveUntil(
               MaterialPageRoute<void>(
-                builder: (_) => LoginScreen(apiClient: apiClient),
+                builder: (_) => LoginScreen(
+                  apiClient: apiClient,
+                  reminderService: widget.reminderService,
+                ),
               ),
               (_) => false,
             );
