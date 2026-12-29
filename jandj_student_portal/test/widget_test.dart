@@ -57,7 +57,43 @@ void main() {
               'training_type': 'Beginner Driving',
               'training_duration': '8 weeks',
               'applicant': 'Doe, Jane',
+              'phone': '+232 76 000 000',
             },
+          });
+        }
+        if (request.url.path.endsWith('/cms/programs/')) {
+          return _jsonResponse({
+            'hero': {
+              'title': 'Our Programs',
+              'description': 'Flexible courses for every driver.',
+            },
+            'reasons': [],
+            'programs': [
+              {
+                'id': 1,
+                'title': 'Beginner Driving',
+                'slug': 'beginner-driving',
+                'description': 'Learn the foundations of safe driving.',
+                'short_description': 'Learn road basics.',
+                'duration': '8 weeks',
+                'price': '1500',
+                'currency': 'SLe',
+                'tag': 'Beginner',
+                'image': null,
+              },
+              {
+                'id': 2,
+                'title': 'Refresher Course',
+                'slug': 'refresher-course',
+                'description': 'Sharpen your existing driving skills.',
+                'short_description': 'Sharpen your skills.',
+                'duration': '4 weeks',
+                'price': '900',
+                'currency': 'SLe',
+                'tag': 'Refresher',
+                'image': null,
+              },
+            ],
           });
         }
         if (request.url.path.endsWith('/portal/schedules/')) {
@@ -68,6 +104,14 @@ void main() {
                 'title': 'Road Skills',
                 'date': '2026-12-30',
                 'start_time': '09:00:00',
+                'end_time': '10:00:00',
+                'duration_minutes': 60,
+                'period_label': 'Morning',
+                'day_label': 'Wednesday',
+                'location': 'Main Campus',
+                'vehicle': 'Toyota Corolla',
+                'color': '#F99652',
+                'description': 'Practice junctions and roundabouts.',
                 'status': 'scheduled',
                 'status_label': 'Scheduled',
                 'course': 'Beginner Driving',
@@ -78,6 +122,9 @@ void main() {
                 'title': 'Vehicle Basics',
                 'date': '2026-12-20',
                 'start_time': '10:00:00',
+                'end_time': '11:00:00',
+                'duration_minutes': 60,
+                'period_label': 'Morning',
                 'status': 'completed',
                 'status_label': 'Completed',
                 'course': 'Beginner Driving',
@@ -192,29 +239,71 @@ void main() {
     await tester.tap(find.text('My Schedules'));
     await tester.pumpAndSettle();
     expect(find.byType(MySchedulesScreen), findsOneWidget);
-    expect(find.text('Your lesson timetable will appear here.'), findsOneWidget);
+    expect(find.text('Your lesson timetable will appear here.'), findsNothing);
+    expect(find.text('Your driving lessons'), findsOneWidget);
+    expect(find.text('Wednesday, 30 December 2026'), findsOneWidget);
+    expect(find.text('Road Skills'), findsOneWidget);
+    expect(find.text('Vehicle Basics'), findsNothing);
+    expect(find.text('60 min • Morning • Wednesday'), findsOneWidget);
+    expect(find.text('Toyota Corolla'), findsOneWidget);
+    expect(find.text('Scheduled'), findsOneWidget);
+    expect(find.text('Practice junctions and roundabouts.'), findsOneWidget);
+
+    await tester.tap(find.text('Past'));
+    await tester.pumpAndSettle();
+    expect(find.text('Vehicle Basics'), findsOneWidget);
     expect(find.text('Road Skills'), findsNothing);
+
+    await tester.tap(find.text('All'));
+    await tester.pumpAndSettle();
+    expect(find.text('Road Skills'), findsOneWidget);
+    expect(find.text('Vehicle Basics'), findsOneWidget);
 
     await tester.tap(find.text('My Courses'));
     await tester.pumpAndSettle();
     expect(find.byType(MyCoursesScreen), findsOneWidget);
-    expect(find.text('Your enrolled courses will appear here.'), findsOneWidget);
+    expect(find.text('Your enrolled courses will appear here.'), findsNothing);
+    expect(find.text('Current Course'), findsOneWidget);
+    expect(find.text('Course Catalog'), findsOneWidget);
+    expect(find.text('Refresher Course'), findsOneWidget);
+    expect(find.text('Learn road basics.'), findsOneWidget);
+    expect(find.text('SLe 900'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'Refresher');
+    await tester.pumpAndSettle();
+    expect(find.text('Learn road basics.'), findsNothing);
+    expect(find.text('Refresher Course'), findsOneWidget);
+    expect(find.text('Sharpen your skills.'), findsOneWidget);
+    await tester.tap(find.byTooltip('Clear search'));
+    await tester.pumpAndSettle();
+    expect(find.text('Learn road basics.'), findsOneWidget);
 
     await tester.tap(find.text('Certificate'));
     await tester.pumpAndSettle();
     expect(find.byType(CertificateScreen), findsOneWidget);
-    expect(find.text('Your certificate status will appear here.'), findsOneWidget);
+    expect(find.text('Your certificate status will appear here.'), findsNothing);
+    expect(find.text('Your certificate journey'), findsOneWidget);
+    expect(find.text('Certificate Status'), findsOneWidget);
+    expect(find.text('Course & Progress'), findsOneWidget);
+    expect(find.text('1 of 10 lessons completed'), findsWidgets);
+    expect(find.text('10%'), findsWidgets);
 
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
     expect(find.byType(ProfileScreen), findsOneWidget);
-    expect(find.text('Your profile details will appear here.'), findsOneWidget);
+    expect(find.text('Your profile details will appear here.'), findsNothing);
+    expect(find.text('STUDENT PROFILE'), findsOneWidget);
+    expect(find.text('Personal Details'), findsOneWidget);
+    expect(find.text('Enrollment Journey'), findsOneWidget);
+    expect(find.text('Account'), findsOneWidget);
+    expect(find.text('+232 76 000 000'), findsOneWidget);
+    expect(find.text('Approved'), findsWidgets);
 
     await tester.tap(find.text('Dashboard'));
     await tester.pumpAndSettle();
     expect(find.text('Road Skills'), findsOneWidget);
 
-    expect(requests, hasLength(4));
+    expect(requests, hasLength(8));
     expect(requests.first.method, 'POST');
     expect(requests.first.url.path, '/api/cms/portal/login/');
     expect(jsonDecode(requests.first.body), {
@@ -229,6 +318,109 @@ void main() {
     await tester.tap(find.byTooltip('Log out'));
     await tester.pumpAndSettle();
     expect(find.text('Student Login'), findsOneWidget);
+  });
+
+  testWidgets('published certificate shows its details and preview', (
+    tester,
+  ) async {
+    final client = PortalApiClient(
+      client: MockClient((request) async {
+        if (request.url.path.endsWith('/portal/certificate/')) {
+          return _jsonResponse({
+            'ok': true,
+            'finished': true,
+            'finish_reason': 'all_lessons_done',
+            'completed_at': '2026-12-15T09:00:00',
+            'can_print': true,
+            'certificate': {
+              'certificate_number': 'JJ-CERT-2026-001',
+              'student_name': 'Doe, Jane',
+              'application_number': 'JJ-2026-001',
+              'course_name': 'Beginner Driving',
+              'duration': '8 weeks',
+              'completed_at': '2026-12-15T09:00:00',
+              'status': 'assigned',
+              'assigned_at': '2026-12-16T10:00:00',
+            },
+            'course': {
+              'name': 'Beginner Driving',
+              'duration': '8 weeks',
+              'enrollment_date': '2026-11-01',
+              'weeks': 8,
+              'total_lessons': 10,
+              'done_lessons': 10,
+              'status': 'approved',
+            },
+          });
+        }
+        return _jsonResponse({
+          'ok': false,
+          'error': 'Unexpected request.',
+        }, status: 404);
+      }),
+    );
+    final session = PortalSession(
+      token: 'server-issued-token',
+      username: 'jane.student',
+      email: 'jane@example.com',
+      displayName: 'Doe, Jane',
+      application: const PortalApplication(
+        applicationNumber: 'JJ-2026-001',
+        status: 'approved',
+        trainingType: 'Beginner Driving',
+        trainingDuration: '8 weeks',
+        applicant: 'Doe, Jane',
+      ),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: CertificateScreen(session: session, apiClient: client),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Your certificate is ready'), findsOneWidget);
+    expect(find.text('Your Certificate'), findsOneWidget);
+    expect(find.text('Published'), findsWidgets);
+    expect(find.text('Awaiting release'), findsNothing);
+    expect(find.text('JJ-CERT-2026-001'), findsWidgets);
+    expect(find.text('10 of 10 lessons completed'), findsOneWidget);
+    expect(find.text('CERTIFICATE OF COMPLETION'), findsOneWidget);
+  });
+
+  testWidgets('profile handles missing application fields safely', (
+    tester,
+  ) async {
+    const session = PortalSession(
+      token: 'server-issued-token',
+      username: 'jane.student',
+      email: 'jane@example.com',
+      displayName: 'Doe, Jane',
+      application: PortalApplication(
+        applicationNumber: 'JJ-2026-001',
+        status: 'approved',
+        trainingType: 'Beginner Driving',
+        trainingDuration: '8 weeks',
+        applicant: 'Doe, Jane',
+        phone: null,
+      ),
+    );
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: ProfileScreen(session: session, isActive: true),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Personal Details'), findsOneWidget);
+    expect(find.text('—'), findsWidgets);
   });
 
   testWidgets('pending applications are rejected by the backend response', (

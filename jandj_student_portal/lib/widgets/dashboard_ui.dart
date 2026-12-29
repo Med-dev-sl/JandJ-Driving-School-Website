@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../portal_typography.dart';
+import '../services/portal_api_client.dart';
 
 const Color _orange = Color(0xFFF99652);
 const Color _burnt = Color(0xFF964905);
@@ -253,6 +254,7 @@ class DashboardStatCard extends StatelessWidget {
     this.prefix = '',
     this.suffix = '',
     this.hint = '',
+    this.decimals = 0,
     this.footer,
     this.valueStyle,
   });
@@ -264,6 +266,7 @@ class DashboardStatCard extends StatelessWidget {
   final String prefix;
   final String suffix;
   final String hint;
+  final int decimals;
   final Widget? footer;
   final TextStyle? valueStyle;
 
@@ -322,6 +325,7 @@ class DashboardStatCard extends StatelessWidget {
             value: value ?? 0,
             prefix: prefix,
             suffix: suffix,
+            decimals: decimals,
             style:
                 valueStyle ??
                 PortalTypography.number.copyWith(
@@ -401,6 +405,51 @@ class StatusPill extends StatelessWidget {
   }
 }
 
+/// Status pill for a [PortalLesson], sharing the dashboard colour palette.
+class LessonStatusPill extends StatelessWidget {
+  const LessonStatusPill({super.key, required this.lesson});
+
+  final PortalLesson lesson;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = lesson.statusLabel.isNotEmpty
+        ? lesson.statusLabel
+        : (lesson.status.isNotEmpty ? lesson.status : 'Scheduled');
+    Color background = _cream;
+    Color foreground = _burnt;
+    Color border = const Color(0xFFFFD7B8);
+    switch (lesson.status) {
+      case 'completed':
+        background = const Color(0xFFE8F5EE);
+        foreground = const Color(0xFF0F5132);
+        border = const Color(0xFFC6E9D6);
+      case 'in_progress':
+        background = const Color(0xFFF5F3FF);
+        foreground = const Color(0xFF7C3AED);
+        border = const Color(0xFFDDD6FE);
+      case 'cancelled':
+        background = const Color(0xFFFEF3F2);
+        foreground = const Color(0xFFB42318);
+        border = const Color(0xFFFECDC9);
+      case 'rescheduled':
+        background = const Color(0xFFFFFBEB);
+        foreground = const Color(0xFF92400E);
+        border = const Color(0xFFFDE68A);
+      case 'no_show':
+        background = const Color(0xFFF2F3F5);
+        foreground = const Color(0xFF475467);
+        border = const Color(0xFFE6E8EC);
+    }
+    return StatusPill(
+      label: label,
+      background: background,
+      foreground: foreground,
+      border: border,
+    );
+  }
+}
+
 class InlineRetryMessage extends StatelessWidget {
   const InlineRetryMessage({
     super.key,
@@ -453,6 +502,177 @@ class InlineRetryMessage extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class PortalJourneyStep {
+  const PortalJourneyStep({
+    required this.label,
+    required this.description,
+    this.done = false,
+    this.current = false,
+  });
+
+  final String label;
+  final String description;
+  final bool done;
+  final bool current;
+}
+
+/// Vertical step tracker used by the certificate and profile tabs.
+class PortalJourneyTimeline extends StatelessWidget {
+  const PortalJourneyTimeline({super.key, required this.steps});
+
+  final List<PortalJourneyStep> steps;
+
+  @override
+  Widget build(BuildContext context) {
+    const green = Color(0xFF0F5132);
+    const greenBorder = Color(0xFFC6E9D6);
+    const ink = Color(0xFF181A1F);
+    const muted = Color(0xFF6B7280);
+    const line = Color(0xFFF2F3F5);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < steps.length; i++)
+          Padding(
+            padding: EdgeInsets.only(bottom: i == steps.length - 1 ? 0 : 14),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    width: 28,
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 26,
+                          height: 26,
+                          decoration: BoxDecoration(
+                            color: steps[i].done
+                                ? green
+                                : steps[i].current
+                                ? _orange
+                                : const Color(0xFFF2F3F5),
+                            shape: BoxShape.circle,
+                            boxShadow: steps[i].current && !steps[i].done
+                                ? const [
+                                    BoxShadow(
+                                      color: Color(0x33F99652),
+                                      blurRadius: 8,
+                                      offset: Offset(0, 3),
+                                    ),
+                                  ]
+                                : null,
+                          ),
+                          child: steps[i].done
+                              ? const Icon(
+                                  Icons.check_rounded,
+                                  size: 15,
+                                  color: Colors.white,
+                                )
+                              : Center(
+                                  child: Text(
+                                    '${i + 1}',
+                                    style: TextStyle(
+                                      fontFamily: 'Montserrat',
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: steps[i].current
+                                          ? Colors.white
+                                          : muted,
+                                      height: 1,
+                                    ),
+                                  ),
+                                ),
+                        ),
+                        if (i != steps.length - 1)
+                          Expanded(
+                            child: Container(
+                              width: 2,
+                              margin: const EdgeInsets.symmetric(vertical: 4),
+                              color: steps[i].done ? greenBorder : line,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  steps[i].label,
+                                  style: TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontSize: 13,
+                                    fontWeight: steps[i].done ||
+                                            steps[i].current
+                                        ? FontWeight.w700
+                                        : FontWeight.w600,
+                                    color: steps[i].done ||
+                                            steps[i].current
+                                        ? ink
+                                        : muted,
+                                    height: 1.25,
+                                  ),
+                                ),
+                              ),
+                              if (steps[i].current)
+                                Container(
+                                  margin: const EdgeInsets.only(left: 8),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 7,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: _cream,
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(
+                                      color: const Color(0xFFFFD7B8),
+                                    ),
+                                  ),
+                                  child: const Text(
+                                    'Current',
+                                    style: TextStyle(
+                                      fontFamily: 'Inter',
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: _burnt,
+                                      height: 1.2,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            steps[i].description,
+                            style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 11.5,
+                              color: muted,
+                              height: 1.4,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

@@ -42,6 +42,22 @@ class PortalApiClient {
         .toList();
   }
 
+  Future<List<PortalProgram>> fetchPrograms() async {
+    final response = await _request(
+      _client.get(Uri.parse('$baseUrl/api/cms/programs/')),
+    );
+    final items = response['programs'];
+    if (items is! List) {
+      throw const PortalApiException(
+        'The portal returned invalid course data.',
+      );
+    }
+    return items
+        .whereType<Map>()
+        .map((item) => PortalProgram.fromJson(Map<String, dynamic>.from(item)))
+        .toList();
+  }
+
   Future<PortalCertificate> fetchCertificate(String token) async {
     final response = await _get('/api/cms/portal/certificate/', token);
     return PortalCertificate.fromJson(response);
@@ -159,13 +175,14 @@ class PortalSession {
         ? PortalApplication.fromJson(Map<String, dynamic>.from(rawApplication))
         : null;
     final applicantName = application?.applicant ?? '';
+    final topPhoto = json['photo'] is String ? json['photo'] as String : null;
 
     return PortalSession(
       token: token,
       username: username,
       email: email,
       displayName: applicantName.isNotEmpty ? applicantName : username,
-      photo: json['photo'] is String ? json['photo'] as String : null,
+      photo: topPhoto ?? application?.photo,
       application: application,
     );
   }
@@ -178,6 +195,8 @@ class PortalApplication {
     required this.trainingType,
     required this.trainingDuration,
     required this.applicant,
+    this.phone = '',
+    this.photo,
   });
 
   final String applicationNumber;
@@ -185,6 +204,8 @@ class PortalApplication {
   final String trainingType;
   final String trainingDuration;
   final String applicant;
+  final String? phone;
+  final String? photo;
 
   factory PortalApplication.fromJson(Map<String, dynamic> json) {
     return PortalApplication(
@@ -193,6 +214,10 @@ class PortalApplication {
       trainingType: _readString(json, 'training_type'),
       trainingDuration: _readString(json, 'training_duration'),
       applicant: _readString(json, 'applicant'),
+      phone: _readString(json, 'phone'),
+      photo: _readString(json, 'photo').isEmpty
+          ? null
+          : _readString(json, 'photo'),
     );
   }
 }
@@ -211,9 +236,12 @@ class PortalLesson {
     this.description = '',
     this.endTime = '',
     this.durationMinutes = 0,
+    this.period = '',
     this.periodLabel = '',
     this.dayLabel = '',
     this.location = '',
+    this.vehicle = '',
+    this.color = '',
   });
 
   final int id;
@@ -223,6 +251,7 @@ class PortalLesson {
   final String startTime;
   final String endTime;
   final int durationMinutes;
+  final String period;
   final String periodLabel;
   final String dayLabel;
   final String status;
@@ -230,6 +259,8 @@ class PortalLesson {
   final String course;
   final String instructor;
   final String location;
+  final String vehicle;
+  final String color;
   final bool isUpcoming;
 
   factory PortalLesson.fromJson(Map<String, dynamic> json) {
@@ -241,6 +272,7 @@ class PortalLesson {
       startTime: _readString(json, 'start_time'),
       endTime: _readString(json, 'end_time'),
       durationMinutes: _readInt(json, 'duration_minutes'),
+      period: _readString(json, 'period'),
       periodLabel: _readString(json, 'period_label'),
       dayLabel: _readString(json, 'day_label'),
       status: _readString(json, 'status'),
@@ -248,7 +280,51 @@ class PortalLesson {
       course: _readString(json, 'course'),
       instructor: _readString(json, 'instructor'),
       location: _readString(json, 'location'),
+      vehicle: _readString(json, 'vehicle'),
+      color: _readString(json, 'color'),
       isUpcoming: json['is_upcoming'] == true,
+    );
+  }
+}
+
+class PortalProgram {
+  const PortalProgram({
+    required this.id,
+    required this.title,
+    required this.slug,
+    required this.description,
+    required this.shortDescription,
+    required this.duration,
+    required this.price,
+    required this.currency,
+    required this.tag,
+    this.image,
+  });
+
+  final int id;
+  final String title;
+  final String slug;
+  final String description;
+  final String shortDescription;
+  final String duration;
+  final double price;
+  final String currency;
+  final String tag;
+  final String? image;
+
+  factory PortalProgram.fromJson(Map<String, dynamic> json) {
+    final rawImage = json['image'];
+    return PortalProgram(
+      id: _readInt(json, 'id'),
+      title: _readString(json, 'title'),
+      slug: _readString(json, 'slug'),
+      description: _readString(json, 'description'),
+      shortDescription: _readString(json, 'short_description'),
+      duration: _readString(json, 'duration'),
+      price: _readDouble(json, 'price'),
+      currency: _readString(json, 'currency'),
+      tag: _readString(json, 'tag'),
+      image: rawImage is String && rawImage.isNotEmpty ? rawImage : null,
     );
   }
 }
@@ -258,6 +334,8 @@ class PortalCertificate {
     required this.finished,
     required this.canPrint,
     this.finishReason = '',
+    this.completedAt = '',
+    this.message = '',
     this.certificate,
     this.course,
   });
@@ -265,6 +343,8 @@ class PortalCertificate {
   final bool finished;
   final bool canPrint;
   final String finishReason;
+  final String completedAt;
+  final String message;
   final PortalCertificateDetails? certificate;
   final PortalCourseProgress? course;
 
@@ -275,6 +355,8 @@ class PortalCertificate {
       finished: json['finished'] == true,
       canPrint: json['can_print'] == true,
       finishReason: _readString(json, 'finish_reason'),
+      completedAt: _readString(json, 'completed_at'),
+      message: _readString(json, 'message'),
       certificate: rawCertificate is Map
           ? PortalCertificateDetails.fromJson(
               Map<String, dynamic>.from(rawCertificate),

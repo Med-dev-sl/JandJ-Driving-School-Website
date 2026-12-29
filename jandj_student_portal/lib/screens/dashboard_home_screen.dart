@@ -18,8 +18,6 @@ const Color _red = Color(0xFFB42318);
 const Color _redBg = Color(0xFFFEF3F2);
 const Color _redBorder = Color(0xFFFECDC9);
 const Color _purple = Color(0xFF7C3AED);
-const Color _purpleBg = Color(0xFFF5F3FF);
-const Color _purpleBorder = Color(0xFFDDD6FE);
 const Color _line = Color(0xFFF2F3F5);
 
 /// Dashboard tab: animated overview of lessons, course, certificate and fees.
@@ -507,7 +505,7 @@ class _DashboardHomeScreenState extends State<DashboardHomeScreen>
           ),
           const SizedBox(height: 10),
           Text(
-            'Certificate${number.isNotEmpty ? ' $number' : ''} is ready to print or download.',
+            'Certificate${number.isNotEmpty ? ' $number' : ''} has been published and is ready to view.',
             style: const TextStyle(
               fontFamily: 'Inter',
               fontSize: 13,
@@ -529,8 +527,8 @@ class _DashboardHomeScreenState extends State<DashboardHomeScreen>
           if (widget.onOpenCertificate != null) ...[
             const SizedBox(height: 12),
             _PrimaryButton(
-              label: 'View & print',
-              icon: Icons.print_rounded,
+              label: 'View certificate',
+              icon: Icons.workspace_premium_rounded,
               onTap: widget.onOpenCertificate!,
             ),
           ],
@@ -985,7 +983,7 @@ class _NextLessonTile extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 6),
-                    _LessonStatusPill(lesson: lesson),
+                    LessonStatusPill(lesson: lesson),
                   ],
                 ),
                 const SizedBox(height: 4),
@@ -1096,53 +1094,9 @@ class _CompactLessonRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          _LessonStatusPill(lesson: lesson),
+          LessonStatusPill(lesson: lesson),
         ],
       ),
-    );
-  }
-}
-
-class _LessonStatusPill extends StatelessWidget {
-  const _LessonStatusPill({required this.lesson});
-
-  final PortalLesson lesson;
-
-  @override
-  Widget build(BuildContext context) {
-    final label = lesson.statusLabel.isNotEmpty
-        ? lesson.statusLabel
-        : (lesson.status.isNotEmpty ? lesson.status : 'Scheduled');
-    Color background = _cream;
-    Color foreground = _burnt;
-    Color border = _amberBorder;
-    switch (lesson.status) {
-      case 'completed':
-        background = _greenBg;
-        foreground = _green;
-        border = _greenBorder;
-      case 'in_progress':
-        background = _purpleBg;
-        foreground = _purple;
-        border = _purpleBorder;
-      case 'cancelled':
-        background = _redBg;
-        foreground = _red;
-        border = _redBorder;
-      case 'rescheduled':
-        background = const Color(0xFFFFFBEB);
-        foreground = const Color(0xFF92400E);
-        border = const Color(0xFFFDE68A);
-      case 'no_show':
-        background = const Color(0xFFF2F3F5);
-        foreground = const Color(0xFF475467);
-        border = const Color(0xFFE6E8EC);
-    }
-    return StatusPill(
-      label: label,
-      background: background,
-      foreground: foreground,
-      border: border,
     );
   }
 }

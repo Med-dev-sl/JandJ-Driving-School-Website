@@ -65,10 +65,25 @@ class _StudentDashboardWidgetState extends State<StudentDashboardWidget> {
         onOpenCourses: () => _selectTab(2),
         onOpenCertificate: () => _selectTab(3),
       ),
-      const MySchedulesScreen(),
-      const MyCoursesScreen(),
-      const CertificateScreen(),
-      const ProfileScreen(),
+      MySchedulesScreen(
+        session: widget.session,
+        apiClient: widget.apiClient,
+        isActive: _currentIndex == 1,
+      ),
+      MyCoursesScreen(
+        session: widget.session,
+        apiClient: widget.apiClient,
+        isActive: _currentIndex == 2,
+      ),
+      CertificateScreen(
+        session: widget.session,
+        apiClient: widget.apiClient,
+        isActive: _currentIndex == 3,
+      ),
+      ProfileScreen(
+        session: widget.session,
+        isActive: _currentIndex == 4,
+      ),
     ];
   }
 
