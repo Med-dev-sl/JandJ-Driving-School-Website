@@ -1,13 +1,31 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'services/portal_api_client.dart';
 import 'widgets/login_widget.dart';
+import 'widgets/student_dashboard_widget.dart';
 
 void main() {
   runApp(const JandJPortalApp());
 }
 
-class JandJPortalApp extends StatelessWidget {
-  const JandJPortalApp({super.key});
+class JandJPortalApp extends StatefulWidget {
+  const JandJPortalApp({super.key, this.apiClient});
+
+  final PortalApiClient? apiClient;
+
+  @override
+  State<JandJPortalApp> createState() => _JandJPortalAppState();
+}
+
+class _JandJPortalAppState extends State<JandJPortalApp> {
+  late final PortalApiClient _apiClient = widget.apiClient ?? PortalApiClient();
+  late final bool _ownsApiClient = widget.apiClient == null;
+
+  @override
+  void dispose() {
+    if (_ownsApiClient) _apiClient.close();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -16,19 +34,47 @@ class JandJPortalApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFFF99652),
-        ),
+        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFF99652)),
         scaffoldBackgroundColor: const Color(0xFFF8F9FB),
         fontFamily: 'Inter',
       ),
-      home: const LoginScreen(),
+      home: LoginScreen(apiClient: _apiClient),
     );
   }
 }
 
-class LoginScreen extends StatelessWidget {
-  const LoginScreen({super.key});
+class LoginScreen extends StatefulWidget {
+  const LoginScreen({super.key, required this.apiClient});
+
+  final PortalApiClient apiClient;
+
+  @override
+  State<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> {
+  Future<void> _login(String usernameOrEmail, String password) async {
+    final session = await widget.apiClient.login(usernameOrEmail, password);
+    if (!mounted) return;
+    final navigator = Navigator.of(context);
+    final apiClient = widget.apiClient;
+    await navigator.pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (_) => StudentDashboardWidget(
+          session: session,
+          apiClient: apiClient,
+          onLogout: () {
+            navigator.pushAndRemoveUntil(
+              MaterialPageRoute<void>(
+                builder: (_) => LoginScreen(apiClient: apiClient),
+              ),
+              (_) => false,
+            );
+          },
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -40,11 +86,7 @@ class LoginScreen extends StatelessWidget {
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [
-              Color(0xFFFFEFE4),
-              Color(0xFFF8F9FB),
-              Color(0xFFF8F9FB),
-            ],
+            colors: [Color(0xFFFFEFE4), Color(0xFFF8F9FB), Color(0xFFF8F9FB)],
             stops: [0, 0.45, 1],
           ),
         ),
@@ -52,7 +94,7 @@ class LoginScreen extends StatelessWidget {
           child: Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(24),
-              child: const LoginWidget(),
+              child: LoginWidget(onLogin: _login),
             ),
           ),
         ),

@@ -14,14 +14,14 @@ const Color _errorColor = Color(0xFFB42318);
 class LoginWidget extends StatefulWidget {
   const LoginWidget({
     super.key,
-    this.onLogin,
+    required this.onLogin,
     this.logoAsset = 'logo.jpeg',
     this.title = 'Student Login',
     this.subtitle = 'Sign in with your username or email',
   });
 
   /// Called with the entered username/email and password when the form is valid.
-  final Future<void> Function(String usernameOrEmail, String password)? onLogin;
+  final Future<void> Function(String usernameOrEmail, String password) onLogin;
 
   final String logoAsset;
   final String title;
@@ -74,18 +74,7 @@ class _LoginWidgetState extends State<LoginWidget> {
     final password = _passwordController.text;
 
     try {
-      if (widget.onLogin != null) {
-        await widget.onLogin!(identifier, password);
-      } else {
-        await Future<void>.delayed(const Duration(milliseconds: 700));
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Signed in as $identifier'),
-            backgroundColor: const Color(0xFF0F5132),
-          ),
-        );
-      }
+      await widget.onLogin(identifier, password);
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = e.toString());
@@ -129,7 +118,10 @@ class _LoginWidgetState extends State<LoginWidget> {
               enabled: !_loading,
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.next,
-              autofillHints: const [AutofillHints.username, AutofillHints.email],
+              autofillHints: const [
+                AutofillHints.username,
+                AutofillHints.email,
+              ],
               validator: _validateIdentifier,
               style: const TextStyle(
                 fontFamily: 'Inter',
@@ -228,15 +220,23 @@ class _LoginWidgetState extends State<LoginWidget> {
   }
 
   Widget _buildHeader() {
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Container(
-          width: 48,
-          height: 48,
+          width: 84,
+          height: 84,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(14),
             border: Border.all(color: _line),
             color: const Color(0xFFF2F3F5),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x140F1115),
+                blurRadius: 14,
+                offset: Offset(0, 6),
+              ),
+            ],
           ),
           clipBehavior: Clip.antiAlias,
           child: Image.asset(
@@ -244,35 +244,30 @@ class _LoginWidgetState extends State<LoginWidget> {
             fit: BoxFit.cover,
             errorBuilder: (_, _, _) => const ColoredBox(
               color: _orange,
-              child: Icon(Icons.directions_car, color: Colors.white, size: 26),
+              child: Icon(Icons.directions_car, color: Colors.white, size: 40),
             ),
           ),
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                widget.title,
-                style: const TextStyle(
-                  fontFamily: 'Poppins',
-                  fontWeight: FontWeight.w700,
-                  fontSize: 20,
-                  color: _ink,
-                  height: 1.2,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                widget.subtitle,
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 12,
-                  color: _muted,
-                ),
-              ),
-            ],
+        const SizedBox(height: 14),
+        Text(
+          widget.title,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontFamily: 'Poppins',
+            fontWeight: FontWeight.w700,
+            fontSize: 20,
+            color: _ink,
+            height: 1.2,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          widget.subtitle,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 12,
+            color: _muted,
           ),
         ),
       ],
