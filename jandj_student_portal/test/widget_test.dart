@@ -87,6 +87,65 @@ void main() {
             ],
           });
         }
+        if (request.url.path.endsWith('/portal/certificate/')) {
+          return _jsonResponse({
+            'ok': true,
+            'finished': false,
+            'can_print': false,
+            'certificate': null,
+            'course': {
+              'name': 'Beginner Driving',
+              'duration': '8 weeks',
+              'enrollment_date': '2026-11-01',
+              'weeks': 8,
+              'total_lessons': 10,
+              'done_lessons': 1,
+              'status': 'approved',
+            },
+          });
+        }
+        if (request.url.path.endsWith('/portal/payment/')) {
+          return _jsonResponse({
+            'ok': true,
+            'application': {
+              'id': 1,
+              'application_number': 'JJ-2026-001',
+              'training_type': 'Beginner Driving',
+              'training_duration': '8 weeks',
+              'status': 'approved',
+            },
+            'cost': '1500',
+            'paid': '500',
+            'balance': '1000',
+            'verified': '500',
+            'pending_verification': '0',
+            'status': 'partial',
+            'count': 1,
+            'payments': [
+              {
+                'id': 1,
+                'method': 'Orange Money',
+                'amount': '500',
+                'status': 'verified',
+                'status_label': 'Verified',
+                'created_display': '2026-12-01 10:00',
+              },
+            ],
+            'receipts': [
+              {
+                'id': 1,
+                'receipt_number': 'JJ-RCPT-00001',
+                'amount': '500',
+                'balance_after': '1000',
+                'status': 'partial',
+                'status_label': 'Part payment',
+                'issued_display': '01 Dec 2026, 10:00',
+                'method': 'Orange Money',
+              },
+            ],
+            'reminder_notice': null,
+          });
+        }
         return _jsonResponse({
           'ok': false,
           'error': 'Unexpected request.',
@@ -104,11 +163,22 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(StudentDashboardWidget), findsOneWidget);
+    expect(find.text('Student Portal'), findsNothing);
     expect(find.text('Welcome, Doe, Jane'), findsOneWidget);
+    expect(find.text('jane.student'), findsOneWidget);
+    expect(find.text('jane@example.com'), findsWidgets);
     expect(find.text('JJ-2026-001'), findsOneWidget);
-    expect(find.text('Beginner Driving'), findsOneWidget);
+    expect(find.text('Beginner Driving'), findsWidgets);
     expect(find.text('Road Skills'), findsOneWidget);
     expect(find.text('2026-12-30 • 09:00'), findsOneWidget);
+    expect(find.text('Upcoming Lessons'), findsOneWidget);
+    expect(find.text('Current Course'), findsOneWidget);
+    expect(find.text('Certificate Update'), findsOneWidget);
+    expect(find.text('Payment Update'), findsOneWidget);
+    expect(find.text('Paid in full'), findsNothing);
+    expect(find.text('Balance due'), findsOneWidget);
+    expect(find.text('Orange Money'), findsOneWidget);
+    expect(find.text('SLe 1,000'), findsWidgets);
     for (final label in [
       'Dashboard',
       'My Schedules',
@@ -144,7 +214,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Road Skills'), findsOneWidget);
 
-    expect(requests, hasLength(2));
+    expect(requests, hasLength(4));
     expect(requests.first.method, 'POST');
     expect(requests.first.url.path, '/api/cms/portal/login/');
     expect(jsonDecode(requests.first.body), {

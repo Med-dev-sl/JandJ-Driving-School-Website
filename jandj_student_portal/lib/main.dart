@@ -18,12 +18,14 @@ class JandJPortalApp extends StatefulWidget {
 }
 
 class _JandJPortalAppState extends State<JandJPortalApp> {
-  late final PortalApiClient _apiClient = widget.apiClient ?? PortalApiClient();
-  late final bool _ownsApiClient = widget.apiClient == null;
+  PortalApiClient? _ownedApiClient;
+
+  PortalApiClient get _apiClient =>
+      widget.apiClient ?? (_ownedApiClient ??= PortalApiClient());
 
   @override
   void dispose() {
-    if (_ownsApiClient) _apiClient.close();
+    _ownedApiClient?.close();
     super.dispose();
   }
 

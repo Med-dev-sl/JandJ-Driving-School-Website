@@ -56,32 +56,45 @@ class _StudentDashboardWidgetState extends State<StudentDashboardWidget> {
 
   int _currentIndex = 0;
 
-  late final List<Widget> _screens = [
-    DashboardHomeScreen(session: widget.session, apiClient: widget.apiClient),
-    const MySchedulesScreen(),
-    const MyCoursesScreen(),
-    const CertificateScreen(),
-    const ProfileScreen(),
-  ];
+  List<Widget> _buildScreens() {
+    return [
+      DashboardHomeScreen(
+        session: widget.session,
+        apiClient: widget.apiClient,
+        onOpenSchedules: () => _selectTab(1),
+        onOpenCourses: () => _selectTab(2),
+        onOpenCertificate: () => _selectTab(3),
+      ),
+      const MySchedulesScreen(),
+      const MyCoursesScreen(),
+      const CertificateScreen(),
+      const ProfileScreen(),
+    ];
+  }
+
+  void _selectTab(int index) {
+    if (index == _currentIndex) return;
+    setState(() => _currentIndex = index);
+  }
 
   @override
   Widget build(BuildContext context) {
+    final topInset = MediaQuery.paddingOf(context).top;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Student Portal', style: PortalTypography.heading),
-        actions: [
-          IconButton(
-            tooltip: 'Log out',
-            onPressed: widget.onLogout,
-            icon: const Icon(Icons.logout),
-          ),
-        ],
+      appBar: PreferredSize(
+        preferredSize: Size.fromHeight(
+          _DashboardHeader.contentHeight + topInset,
+        ),
+        child: _DashboardHeader(
+          session: widget.session,
+          onLogout: widget.onLogout,
+        ),
       ),
       body: SafeArea(
         bottom: false,
-        child: IndexedStack(index: _currentIndex, children: _screens),
+        child: IndexedStack(index: _currentIndex, children: _buildScreens()),
       ),
       bottomNavigationBar: Column(
         mainAxisSize: MainAxisSize.min,
@@ -89,14 +102,136 @@ class _StudentDashboardWidgetState extends State<StudentDashboardWidget> {
           CurvedNavigationBar(
             items: _navItems,
             currentIndex: _currentIndex,
-            onTap: (index) {
-              if (index == _currentIndex) return;
-              setState(() => _currentIndex = index);
-            },
+            onTap: _selectTab,
           ),
           if (bottomInset > 0)
             Container(height: bottomInset, color: const Color(0xFF0F1115)),
         ],
+      ),
+    );
+  }
+}
+
+class _DashboardHeader extends StatelessWidget {
+  const _DashboardHeader({required this.session, required this.onLogout});
+
+  final PortalSession session;
+  final VoidCallback onLogout;
+
+  static const double contentHeight = 104;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: const Color(0xFF181A1F),
+      child: Container(
+        decoration: const BoxDecoration(
+          border: Border(
+            bottom: BorderSide(color: Color(0xFFF99652), width: 1.5),
+          ),
+        ),
+        child: SafeArea(
+          bottom: false,
+          child: SizedBox(
+            height: contentHeight,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 8, 8),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 24,
+                    backgroundColor: const Color(0xFFF99652),
+                    backgroundImage: session.photo == null
+                        ? null
+                        : NetworkImage(session.photo!),
+                    child: session.photo == null
+                        ? Text(
+                            session.displayName.isEmpty
+                                ? 'S'
+                                : session.displayName[0].toUpperCase(),
+                            style: const TextStyle(
+                              color: Color(0xFF181A1F),
+                              fontFamily: 'Montserrat',
+                              fontWeight: FontWeight.w700,
+                              fontSize: 18,
+                            ),
+                          )
+                        : null,
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Welcome, ${session.displayName}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: PortalTypography.heading.copyWith(
+                            color: Colors.white,
+                            fontSize: 18,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.person_outline,
+                              size: 14,
+                              color: Color(0xFFD0D5DD),
+                            ),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                session.username,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 12,
+                                  color: Color(0xFFD0D5DD),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (session.email.isNotEmpty)
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.email_outlined,
+                                size: 14,
+                                color: Color(0xFFD0D5DD),
+                              ),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: Text(
+                                  session.email,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontSize: 12,
+                                    color: Color(0xFFD0D5DD),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Log out',
+                    onPressed: onLogout,
+                    icon: const Icon(Icons.logout, color: Colors.white),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

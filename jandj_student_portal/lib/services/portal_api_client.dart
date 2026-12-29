@@ -29,12 +29,7 @@ class PortalApiClient {
   }
 
   Future<List<PortalLesson>> fetchSchedules(String token) async {
-    final response = await _request(
-      _client.get(
-        Uri.parse('$baseUrl/api/cms/portal/schedules/'),
-        headers: {'Authorization': 'Bearer $token'},
-      ),
-    );
+    final response = await _get('/api/cms/portal/schedules/', token);
     final items = response['items'];
     if (items is! List) {
       throw const PortalApiException(
@@ -47,8 +42,27 @@ class PortalApiClient {
         .toList();
   }
 
+  Future<PortalCertificate> fetchCertificate(String token) async {
+    final response = await _get('/api/cms/portal/certificate/', token);
+    return PortalCertificate.fromJson(response);
+  }
+
+  Future<PortalPaymentSummary> fetchPayment(String token) async {
+    final response = await _get('/api/cms/portal/payment/', token);
+    return PortalPaymentSummary.fromJson(response);
+  }
+
+  Future<Map<String, dynamic>> _get(String path, String token) {
+    return _request(
+      _client.get(
+        Uri.parse('$baseUrl$path'),
+        headers: {'Authorization': 'Bearer $token'},
+      ),
+    );
+  }
+
   Future<Map<String, dynamic>> _request(Future<http.Response> pending) async {
-    late final http.Response response;
+    final http.Response response;
     try {
       response = await pending.timeout(const Duration(seconds: 20));
     } on TimeoutException {
@@ -91,6 +105,26 @@ class PortalApiClient {
   void close() {
     if (_ownsClient) _client.close();
   }
+}
+
+String _readString(Map<String, dynamic> json, String key) {
+  final value = json[key];
+  return value is String ? value : '';
+}
+
+double _readDouble(Map<String, dynamic> json, String key) {
+  final value = json[key];
+  if (value is num) return value.toDouble();
+  if (value is String) return double.tryParse(value.trim()) ?? 0;
+  return 0;
+}
+
+int _readInt(Map<String, dynamic> json, String key) {
+  final value = json[key];
+  if (value is int) return value;
+  if (value is num) return value.toInt();
+  if (value is String) return int.tryParse(value.trim()) ?? 0;
+  return 0;
 }
 
 class PortalSession {
@@ -153,15 +187,12 @@ class PortalApplication {
   final String applicant;
 
   factory PortalApplication.fromJson(Map<String, dynamic> json) {
-    String readString(String key) =>
-        json[key] is String ? json[key] as String : '';
-
     return PortalApplication(
-      applicationNumber: readString('application_number'),
-      status: readString('status'),
-      trainingType: readString('training_type'),
-      trainingDuration: readString('training_duration'),
-      applicant: readString('applicant'),
+      applicationNumber: _readString(json, 'application_number'),
+      status: _readString(json, 'status'),
+      trainingType: _readString(json, 'training_type'),
+      trainingDuration: _readString(json, 'training_duration'),
+      applicant: _readString(json, 'applicant'),
     );
   }
 }
@@ -176,30 +207,288 @@ class PortalLesson {
     required this.course,
     required this.instructor,
     required this.isUpcoming,
+    this.id = 0,
+    this.description = '',
+    this.endTime = '',
+    this.durationMinutes = 0,
+    this.periodLabel = '',
+    this.dayLabel = '',
+    this.location = '',
   });
 
+  final int id;
   final String title;
+  final String description;
   final String date;
   final String startTime;
+  final String endTime;
+  final int durationMinutes;
+  final String periodLabel;
+  final String dayLabel;
   final String status;
   final String statusLabel;
   final String course;
   final String instructor;
+  final String location;
   final bool isUpcoming;
 
   factory PortalLesson.fromJson(Map<String, dynamic> json) {
-    String readString(String key) =>
-        json[key] is String ? json[key] as String : '';
-
     return PortalLesson(
-      title: readString('title'),
-      date: readString('date'),
-      startTime: readString('start_time'),
-      status: readString('status'),
-      statusLabel: readString('status_label'),
-      course: readString('course'),
-      instructor: readString('instructor'),
+      id: _readInt(json, 'id'),
+      title: _readString(json, 'title'),
+      description: _readString(json, 'description'),
+      date: _readString(json, 'date'),
+      startTime: _readString(json, 'start_time'),
+      endTime: _readString(json, 'end_time'),
+      durationMinutes: _readInt(json, 'duration_minutes'),
+      periodLabel: _readString(json, 'period_label'),
+      dayLabel: _readString(json, 'day_label'),
+      status: _readString(json, 'status'),
+      statusLabel: _readString(json, 'status_label'),
+      course: _readString(json, 'course'),
+      instructor: _readString(json, 'instructor'),
+      location: _readString(json, 'location'),
       isUpcoming: json['is_upcoming'] == true,
+    );
+  }
+}
+
+class PortalCertificate {
+  const PortalCertificate({
+    required this.finished,
+    required this.canPrint,
+    this.finishReason = '',
+    this.certificate,
+    this.course,
+  });
+
+  final bool finished;
+  final bool canPrint;
+  final String finishReason;
+  final PortalCertificateDetails? certificate;
+  final PortalCourseProgress? course;
+
+  factory PortalCertificate.fromJson(Map<String, dynamic> json) {
+    final rawCertificate = json['certificate'];
+    final rawCourse = json['course'];
+    return PortalCertificate(
+      finished: json['finished'] == true,
+      canPrint: json['can_print'] == true,
+      finishReason: _readString(json, 'finish_reason'),
+      certificate: rawCertificate is Map
+          ? PortalCertificateDetails.fromJson(
+              Map<String, dynamic>.from(rawCertificate),
+            )
+          : null,
+      course: rawCourse is Map
+          ? PortalCourseProgress.fromJson(Map<String, dynamic>.from(rawCourse))
+          : null,
+    );
+  }
+}
+
+class PortalCertificateDetails {
+  const PortalCertificateDetails({
+    required this.certificateNumber,
+    required this.studentName,
+    required this.courseName,
+    required this.duration,
+    required this.status,
+    this.applicationNumber = '',
+    this.completedAt = '',
+    this.assignedAt = '',
+  });
+
+  final String certificateNumber;
+  final String studentName;
+  final String applicationNumber;
+  final String courseName;
+  final String duration;
+  final String completedAt;
+  final String status;
+  final String assignedAt;
+
+  factory PortalCertificateDetails.fromJson(Map<String, dynamic> json) {
+    return PortalCertificateDetails(
+      certificateNumber: _readString(json, 'certificate_number'),
+      studentName: _readString(json, 'student_name'),
+      applicationNumber: _readString(json, 'application_number'),
+      courseName: _readString(json, 'course_name'),
+      duration: _readString(json, 'duration'),
+      completedAt: _readString(json, 'completed_at'),
+      status: _readString(json, 'status'),
+      assignedAt: _readString(json, 'assigned_at'),
+    );
+  }
+}
+
+class PortalCourseProgress {
+  const PortalCourseProgress({
+    required this.name,
+    required this.duration,
+    required this.enrollmentDate,
+    required this.totalLessons,
+    required this.doneLessons,
+    required this.status,
+    this.weeks,
+  });
+
+  final String name;
+  final String duration;
+  final String enrollmentDate;
+  final int? weeks;
+  final int totalLessons;
+  final int doneLessons;
+  final String status;
+
+  factory PortalCourseProgress.fromJson(Map<String, dynamic> json) {
+    final rawWeeks = json['weeks'];
+    int? weeks;
+    if (rawWeeks is num) {
+      weeks = rawWeeks.toInt();
+    } else if (rawWeeks is String) {
+      weeks = int.tryParse(rawWeeks.trim());
+    }
+    return PortalCourseProgress(
+      name: _readString(json, 'name'),
+      duration: _readString(json, 'duration'),
+      enrollmentDate: _readString(json, 'enrollment_date'),
+      weeks: weeks,
+      totalLessons: _readInt(json, 'total_lessons'),
+      doneLessons: _readInt(json, 'done_lessons'),
+      status: _readString(json, 'status'),
+    );
+  }
+}
+
+class PortalPaymentSummary {
+  const PortalPaymentSummary({
+    required this.status,
+    required this.cost,
+    required this.paid,
+    required this.balance,
+    required this.verified,
+    required this.pendingVerification,
+    this.payments = const [],
+    this.receipts = const [],
+    this.reminderNotice = '',
+    this.hasApplication = false,
+  });
+
+  final String status;
+  final double cost;
+  final double paid;
+  final double balance;
+  final double verified;
+  final double pendingVerification;
+  final List<PortalPayment> payments;
+  final List<PortalReceipt> receipts;
+  final String reminderNotice;
+  final bool hasApplication;
+
+  factory PortalPaymentSummary.fromJson(Map<String, dynamic> json) {
+    final rawPayments = json['payments'];
+    final rawReceipts = json['receipts'];
+    return PortalPaymentSummary(
+      status: _readString(json, 'status'),
+      cost: _readDouble(json, 'cost'),
+      paid: _readDouble(json, 'paid'),
+      balance: _readDouble(json, 'balance'),
+      verified: _readDouble(json, 'verified'),
+      pendingVerification: _readDouble(json, 'pending_verification'),
+      payments: rawPayments is List
+          ? rawPayments
+                .whereType<Map>()
+                .map(
+                  (item) =>
+                      PortalPayment.fromJson(Map<String, dynamic>.from(item)),
+                )
+                .toList()
+          : const [],
+      receipts: rawReceipts is List
+          ? rawReceipts
+                .whereType<Map>()
+                .map(
+                  (item) =>
+                      PortalReceipt.fromJson(Map<String, dynamic>.from(item)),
+                )
+                .toList()
+          : const [],
+      reminderNotice: _readString(json, 'reminder_notice'),
+      hasApplication: json['application'] is Map,
+    );
+  }
+}
+
+class PortalPayment {
+  const PortalPayment({
+    required this.id,
+    required this.method,
+    required this.amount,
+    required this.status,
+    required this.statusLabel,
+    this.payerPhone = '',
+    this.reference = '',
+    this.createdDisplay = '',
+    this.createdAt = '',
+  });
+
+  final int id;
+  final String method;
+  final String payerPhone;
+  final double amount;
+  final String reference;
+  final String status;
+  final String statusLabel;
+  final String createdDisplay;
+  final String createdAt;
+
+  factory PortalPayment.fromJson(Map<String, dynamic> json) {
+    return PortalPayment(
+      id: _readInt(json, 'id'),
+      method: _readString(json, 'method'),
+      payerPhone: _readString(json, 'payer_phone'),
+      amount: _readDouble(json, 'amount'),
+      reference: _readString(json, 'reference'),
+      status: _readString(json, 'status'),
+      statusLabel: _readString(json, 'status_label'),
+      createdDisplay: _readString(json, 'created_display'),
+      createdAt: _readString(json, 'created_at'),
+    );
+  }
+}
+
+class PortalReceipt {
+  const PortalReceipt({
+    required this.id,
+    required this.receiptNumber,
+    required this.amount,
+    required this.balanceAfter,
+    required this.status,
+    required this.statusLabel,
+    this.issuedDisplay = '',
+    this.method = '',
+  });
+
+  final int id;
+  final String receiptNumber;
+  final double amount;
+  final double balanceAfter;
+  final String status;
+  final String statusLabel;
+  final String issuedDisplay;
+  final String method;
+
+  factory PortalReceipt.fromJson(Map<String, dynamic> json) {
+    return PortalReceipt(
+      id: _readInt(json, 'id'),
+      receiptNumber: _readString(json, 'receipt_number'),
+      amount: _readDouble(json, 'amount'),
+      balanceAfter: _readDouble(json, 'balance_after'),
+      status: _readString(json, 'status'),
+      statusLabel: _readString(json, 'status_label'),
+      issuedDisplay: _readString(json, 'issued_display'),
+      method: _readString(json, 'method'),
     );
   }
 }
