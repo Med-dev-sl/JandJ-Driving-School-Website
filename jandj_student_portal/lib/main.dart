@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'services/lesson_reminder_service.dart';
 import 'services/portal_api_client.dart';
 import 'widgets/login_widget.dart';
+import 'widgets/portal_splash_screen.dart';
 import 'widgets/student_dashboard_widget.dart';
 
 void main() {
@@ -42,9 +43,11 @@ class _JandJPortalAppState extends State<JandJPortalApp> {
         scaffoldBackgroundColor: const Color(0xFFF8F9FB),
         fontFamily: 'Inter',
       ),
-      home: LoginScreen(
-        apiClient: _apiClient,
-        reminderService: widget.reminderService,
+      home: PortalSplashScreen(
+        nextScreenBuilder: (_) => LoginScreen(
+          apiClient: _apiClient,
+          reminderService: widget.reminderService,
+        ),
       ),
     );
   }

@@ -1,6 +1,7 @@
 import { Routes, Route, Outlet } from 'react-router-dom'
 import Header from './components/Header'
 import Hero from './components/Hero'
+import AppDownload from './components/AppDownload'
 import Statistics from './components/Statistics'
 import Programs from './components/Programs'
 import ProgramsPreview from './components/ProgramsPreview'
@@ -60,7 +61,7 @@ function App() {
         <Routes>
           {/* Public site */}
           <Route element={<MainLayout />}>
-            <Route path="/" element={<><Hero /><Statistics /><ProgramsPreview /><LandingMission /><StudentSuccess /><LandingContact /></>} />
+            <Route path="/" element={<><Hero /><AppDownload /><Statistics /><ProgramsPreview /><LandingMission /><StudentSuccess /><LandingContact /></>} />
             <Route path="/about" element={<About />} />
             <Route path="/programs" element={<Programs />} />
             <Route path="/contact" element={<Contact />} />

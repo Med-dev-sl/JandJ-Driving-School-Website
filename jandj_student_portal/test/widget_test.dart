@@ -13,6 +13,7 @@ import 'package:jandj_student_portal/screens/profile_screen.dart';
 import 'package:jandj_student_portal/services/lesson_reminder_service.dart';
 import 'package:jandj_student_portal/services/portal_api_client.dart';
 import 'package:jandj_student_portal/widgets/login_widget.dart';
+import 'package:jandj_student_portal/widgets/portal_splash_screen.dart';
 import 'package:jandj_student_portal/widgets/student_dashboard_widget.dart';
 
 http.Response _jsonResponse(Map<String, Object?> body, {int status = 200}) {
@@ -24,6 +25,26 @@ http.Response _jsonResponse(Map<String, Object?> body, {int status = 200}) {
 }
 
 void main() {
+  testWidgets('shows the branded splash before the student login', (
+    tester,
+  ) async {
+    final client = PortalApiClient(
+      client: MockClient((_) async => _jsonResponse({'ok': true})),
+    );
+
+    await tester.pumpWidget(JandJPortalApp(apiClient: client));
+
+    expect(find.byType(PortalSplashScreen), findsOneWidget);
+    expect(find.text('STUDENT PORTAL'), findsOneWidget);
+    expect(find.byType(LoginWidget), findsNothing);
+
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PortalSplashScreen), findsNothing);
+    expect(find.byType(LoginWidget), findsOneWidget);
+  });
+
   testWidgets('Login widget validates required credentials', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
@@ -209,6 +230,8 @@ void main() {
         ),
       ),
     );
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
     await tester.enterText(
       find.byType(TextFormField).first,
       'jane@example.com',
@@ -445,6 +468,8 @@ void main() {
     );
 
     await tester.pumpWidget(JandJPortalApp(apiClient: client));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).first, 'jane');
     await tester.enterText(find.byType(TextFormField).last, 'student-password');
     await tester.tap(find.text('Login'));
