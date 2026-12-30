@@ -1,9 +1,17 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jandj_student_portal/services/lesson_reminder_service.dart';
 import 'package:jandj_student_portal/services/portal_api_client.dart';
+import 'package:timezone/data/latest_all.dart' as tz_data;
+import 'package:timezone/timezone.dart' as tz;
 
 void main() {
   final now = DateTime(2026, 12, 30, 8);
+
+  test('bundled timezone data includes Africa/Freetown', () {
+    tz_data.initializeTimeZones();
+
+    expect(tz.getLocation('Africa/Freetown').name, 'Africa/Freetown');
+  });
 
   test('schedules a lesson alert one hour before backend start time', () async {
     final client = _FakeLessonNotificationClient();
