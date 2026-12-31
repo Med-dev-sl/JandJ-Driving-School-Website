@@ -1,4 +1,4 @@
-import { Routes, Route, Outlet } from 'react-router-dom'
+import { Routes, Route, Outlet, useLocation } from 'react-router-dom'
 import Header from './components/Header'
 import Hero from './components/Hero'
 import AppDownload from './components/AppDownload'
@@ -55,6 +55,8 @@ function MainLayout() {
 }
 
 function App() {
+  const location = useLocation()
+  const isAdmin = location.pathname.startsWith('/admin')
   return (
     <AuthProvider>
       <div className="app-shell">
@@ -93,9 +95,13 @@ function App() {
             <Route path="users" element={<Users />} />
           </Route>
         </Routes>
-        <TextSize />
-        <ThemeToggle />
-        <ChatBot />
+        {!isAdmin && (
+          <>
+            <TextSize />
+            <ThemeToggle />
+            <ChatBot />
+          </>
+        )}
       </div>
     </AuthProvider>
   )

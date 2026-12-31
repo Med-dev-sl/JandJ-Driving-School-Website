@@ -24,7 +24,7 @@ function Header() {
       }
     }
     const onEsc = (e)=>{ if(e.key==='Escape') setMenuOpen(false) }
-    const onResize = ()=>{ if(window.innerWidth>760) setMenuOpen(false) }
+    const onResize = ()=>{ if(window.innerWidth>1024) setMenuOpen(false) }
     document.addEventListener('click', onClickOutside)
     document.addEventListener('keydown', onEsc)
     window.addEventListener('resize', onResize)

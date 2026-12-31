@@ -200,6 +200,7 @@
 /* ---------- Programs section ---------- */
 .programs {
   position: relative;
+  overflow-x: clip;
   padding: 80px 0 96px;
   background:
     radial-gradient(circle at 1px 1px, rgba(249, 150, 82, 0.06) 1.1px, transparent 0),
@@ -411,6 +412,7 @@
 /* ---------- Why Choose Us ---------- */
 .why-choose {
   position: relative;
+  overflow-x: clip;
   background: linear-gradient(180deg, #ffffff, #f7f2ea);
   border-top: 1px solid #ece5dc;
   border-bottom: 1px solid #ece5dc;
@@ -743,6 +745,13 @@
 @media (max-width: 480px) {
   .why-choose-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  [data-reveal="left"]:not(.is-visible),
+  [data-reveal="right"]:not(.is-visible) {
+    transform: translateY(24px);
   }
 }
 

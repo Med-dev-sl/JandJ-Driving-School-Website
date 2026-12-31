@@ -52,10 +52,7 @@ export default function Sidebar({ open, onClose }) {
     navigate('/admin/login', { replace: true })
   }
   return (
-    <motion.aside
-      initial={{ x: 0 }}
-      className={`admin-sidebar ${open ? 'is-open' : ''}`}
-    >
+    <aside className={`admin-sidebar ${open ? 'is-open' : ''}`}>
       <motion.div className="admin-sidebar-brand" initial={{ opacity:0, y:-8 }} animate={{ opacity:1, y:0 }} transition={{ duration:0.4, ease:[0.2,0.8,0.2,1] }}>
         <motion.img src={logo} alt="" animate={{ rotate: [0, -2, 2, 0] }} transition={{ duration:6, repeat: Infinity, ease:'easeInOut' }} />
         <div>
@@ -109,6 +106,6 @@ export default function Sidebar({ open, onClose }) {
         onCancel={()=>setConfirmOpen(false)}
         variant="danger"
       />
-    </motion.aside>
+    </aside>
   )
 }

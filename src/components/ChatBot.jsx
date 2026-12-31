@@ -116,9 +116,13 @@ export default function ChatBot() {
   const fabRef = useRef(null)
 
   useEffect(() => {
-    const t = setTimeout(() => setTooltip(true), 1400)
+    const t = setTimeout(() => setTooltip(false), 5000)
     return () => clearTimeout(t)
   }, [])
+
+  useEffect(() => {
+    if (open) setTooltip(false)
+  }, [open])
 
   useEffect(() => {
     try {

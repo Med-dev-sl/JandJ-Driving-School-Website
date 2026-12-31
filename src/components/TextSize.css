@@ -89,19 +89,42 @@ html[data-theme='dark'] .textsize {
   opacity: 1;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 560px) {
   .textsize {
     left: 14px;
-    bottom: 86px;
-    padding: 4px 5px;
+    bottom: 78px;
+    padding: 3px 4px;
+    gap: 2px;
   }
 
-  .textsize-meter {
+  .textsize-meter,
+  .textsize-badge {
     display: none;
   }
 
-  .textsize-badge {
-    font-size: 11px;
-    padding: 3px 6px;
+  .textsize-btn {
+    font-size: 13px;
+    padding: 4px 4px;
+    min-width: 36px;
+    min-height: 40px;
+    width: 36px;
+  }
+
+  .textsize-reset {
+    font-size: 13px;
+    padding: 4px 2px;
+    min-width: 32px;
+    min-height: 40px;
+  }
+
+  .textsize-reset:hover,
+  .textsize-btn:hover:not(:disabled) {
+    background: rgba(249, 150, 82, 0.12);
+  }
+}
+
+@media (max-width: 900px) {
+  .textsize-meter {
+    display: none;
   }
 }

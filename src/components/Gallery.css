@@ -2,6 +2,7 @@
 
 .gallery {
   position: relative;
+  overflow-x: clip;
 }
 
 /* ---------- Hero ---------- */
@@ -169,6 +170,7 @@
 
 /* ---------- Filter bar ---------- */
 .gallery-grid-section {
+  overflow-x: clip;
   padding: 72px 0 20px;
   background: #fbf9f6;
 }
@@ -414,6 +416,7 @@
 
 /* ---------- CTA banner ---------- */
 .gallery-cta {
+  overflow-x: clip;
   padding: 64px 0 88px;
   background: #fbf9f6;
 }

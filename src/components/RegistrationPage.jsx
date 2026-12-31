@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useTranslation } from '../i18n'
+import useReveal from '../hooks/useReveal'
 import './Registration.css'
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000'
@@ -42,6 +43,8 @@ export default function RegistrationPage() {
   const [successData, setSuccessData] = useState(null)
   const [photoFile, setPhotoFile] = useState(null)
   const [photoPreview, setPhotoPreview] = useState(null)
+
+  useReveal([loading, success, currentStep])
 
   // Form data
   const [formData, setFormData] = useState({
@@ -365,7 +368,7 @@ export default function RegistrationPage() {
         </header>
 
         {error && <div className="reg-alert" role="alert">{error}</div>}
-        {Object.keys(errors).length && (
+        {Object.keys(errors).length > 0 && (
           <div className="reg-alert" role="alert">
             {t('validation.formErrors', 'Please fix the errors below.')}
           </div>
@@ -376,11 +379,13 @@ export default function RegistrationPage() {
 
               {/* Step 1: Personal */}
               <section className={`form-panel${currentStep === 1 ? ' active' : ''}`} data-panel="1" role="tabpanel" aria-labelledby="step1-title" hidden={currentStep !== 1}>
-                <h2 id="step1-title" className="panel-title">
-                  <span className="step-num-badge">01</span>
-                  {t('steps.personal', 'Personal Details')}
+                <div className="panel-heading">
+                  <h2 id="step1-title" className="panel-title">
+                    <span className="step-num-badge">01</span>
+                    {t('steps.personal', 'Personal Details')}
+                  </h2>
                   <p className="panel-desc">{t('steps.personalDesc', 'Your official identification and contact details.')}</p>
-                </h2>
+                </div>
 
                 <div className="photo-hero">
                   <div className="photo-frame" id="photo-frame">
@@ -507,11 +512,13 @@ export default function RegistrationPage() {
 
               {/* Step 2: Health */}
               <section className={`form-panel${currentStep === 2 ? ' active' : ''}`} data-panel="2" role="tabpanel" aria-labelledby="step2-title" hidden={currentStep !== 2}>
-                <h2 id="step2-title" className="panel-title">
-                  <span className="step-num-badge">02</span>
-                  {t('steps.health', 'Health & Character')}
+                <div className="panel-heading">
+                  <h2 id="step2-title" className="panel-title">
+                    <span className="step-num-badge">02</span>
+                    {t('steps.health', 'Health & Character')}
+                  </h2>
                   <p className="panel-desc">{t('steps.healthDesc', 'Health and character declarations.')}</p>
-                </h2>
+                </div>
 
                 <div className="form-section">
                   <div className="section-heading">
@@ -591,11 +598,13 @@ export default function RegistrationPage() {
 
               {/* Step 3: Experience */}
               <section className={`form-panel${currentStep === 3 ? ' active' : ''}`} data-panel="3" role="tabpanel" aria-labelledby="step3-title" hidden={currentStep !== 3}>
-                <h2 id="step3-title" className="panel-title">
-                  <span className="step-num-badge">03</span>
-                  {t('steps.experience', 'Driving Experience')}
+                <div className="panel-heading">
+                  <h2 id="step3-title" className="panel-title">
+                    <span className="step-num-badge">03</span>
+                    {t('steps.experience', 'Driving Experience')}
+                  </h2>
                   <p className="panel-desc">{t('steps.experienceDesc', 'Tell us where the applicant is starting from.')}</p>
-                </h2>
+                </div>
 
                 <div className="form-section">
                   <div className="section-heading">
@@ -665,11 +674,13 @@ export default function RegistrationPage() {
 
               {/* Step 4: Training */}
               <section className={`form-panel${currentStep === 4 ? ' active' : ''}`} data-panel="4" role="tabpanel" aria-labelledby="step4-title" hidden={currentStep !== 4}>
-                <h2 id="step4-title" className="panel-title">
-                  <span className="step-num-badge">04</span>
-                  {t('steps.training', 'Training Details')}
+                <div className="panel-heading">
+                  <h2 id="step4-title" className="panel-title">
+                    <span className="step-num-badge">04</span>
+                    {t('steps.training', 'Training Details')}
+                  </h2>
                   <p className="panel-desc">{t('steps.trainingDesc', 'Select the planned training package.')}</p>
-                </h2>
+                </div>
 
                 <div className="form-section">
                   <div className="section-heading">
