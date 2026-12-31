@@ -148,6 +148,13 @@ html {
   margin: -8px -8px 8px;
   border-bottom: 1px solid rgba(255,255,255,0.08);
 }
+
+/* Keep floating widgets below the open mobile navigation drawer/backdrop */
+body.nav-open .textsize,
+body.nav-open .theme-fab,
+body.nav-open .chatbot {
+  z-index: 50;
+}
 .drawer-logo{
   width: 40px;
   height: 40px;
@@ -274,6 +281,7 @@ html {
     display: flex;
     flex-direction: column;
     align-items: stretch;
+    justify-content: flex-start;
     gap: 0;
     padding: 88px var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom));
     background: #1A1A1A;
@@ -302,6 +310,14 @@ html {
     justify-content: center;
     padding: 14px;
     font-size: 14px;
+    background: #F99652;
+    color: #1A1A1A !important;
+    border: 2px solid #F99652;
+    box-shadow: none;
+  }
+  .main-navigation .header-login:hover{
+    background: #fff;
+    border-color: #F99652;
   }
 
   .main-navigation a {

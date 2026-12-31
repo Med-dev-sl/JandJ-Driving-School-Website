@@ -153,7 +153,8 @@
   position: absolute;
   right: 74px;
   bottom: 22px;
-  max-width: 250px;
+  width: max-content;
+  max-width: min(250px, calc(100vw - 110px));
   display: flex;
   align-items: center;
   gap: 8px;
@@ -583,9 +584,15 @@
   .chat-tooltip {
     right: 66px;
     bottom: 14px;
-    max-width: 210px;
+    max-width: min(210px, calc(100vw - 100px));
     font-size: 12px;
   }
+}
+
+/* Hide the transient chat greeting when the page is zoomed via text-size controls */
+html.ts115 .chat-tooltip,
+html.ts130 .chat-tooltip {
+  display: none;
 }
 
 /* ---------- Reduced motion ---------- */

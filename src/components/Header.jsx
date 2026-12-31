@@ -29,11 +29,13 @@ function Header() {
     document.addEventListener('keydown', onEsc)
     window.addEventListener('resize', onResize)
     document.body.style.overflow = menuOpen ? 'hidden' : ''
+    document.body.classList.toggle('nav-open', menuOpen)
     return ()=>{
       document.removeEventListener('click', onClickOutside)
       document.removeEventListener('keydown', onEsc)
       window.removeEventListener('resize', onResize)
       document.body.style.overflow = ''
+      document.body.classList.remove('nav-open')
     }
   },[menuOpen])
 

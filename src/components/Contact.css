@@ -627,7 +627,7 @@
 
 .ct-campus-address div { display: flex; flex-direction: column; line-height: 1.4; }
 .ct-campus-address strong { color: #1a1a1a; font-family: 'Public Sans', system-ui, sans-serif; font-size: 15px; }
-.ct-campus-address span { color: #6b6573; font-family: 'Public Sans', system-ui, sans-serif; font-size: 14px; }
+.ct-campus-address > div span { color: #6b6573; font-family: 'Public Sans', system-ui, sans-serif; font-size: 14px; }
 
 .ct-directions {
   display: inline-flex;
