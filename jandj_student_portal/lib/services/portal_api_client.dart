@@ -6,17 +6,28 @@ import 'package:http/http.dart' as http;
 const portalApiBaseUrl = 'https://jandj-backend-cuue.onrender.com';
 
 class PortalApiClient {
-  PortalApiClient({http.Client? client, this.baseUrl = portalApiBaseUrl})
-    : _client = client ?? http.Client(),
-      _ownsClient = client == null;
+  PortalApiClient({
+    http.Client? client,
+    this.baseUrl = portalApiBaseUrl,
+    this.requestTimeout = const Duration(seconds: 90),
+    this.retryDelay = const Duration(seconds: 2),
+  }) : _client = client ?? http.Client(),
+       _ownsClient = client == null;
 
   final http.Client _client;
   final bool _ownsClient;
   final String baseUrl;
 
+  /// Total time allowed for a request, including waking up a sleeping
+  /// backend (the free Render instance can take 30-60s to boot).
+  final Duration requestTimeout;
+
+  /// Delay between retries while the backend is still starting up.
+  final Duration retryDelay;
+
   Future<PortalSession> login(String usernameOrEmail, String password) async {
     final response = await _request(
-      _client.post(
+      () => _client.post(
         Uri.parse('$baseUrl/api/cms/portal/login/'),
         headers: const {'Content-Type': 'application/json'},
         body: jsonEncode({
@@ -44,7 +55,7 @@ class PortalApiClient {
 
   Future<List<PortalProgram>> fetchPrograms() async {
     final response = await _request(
-      _client.get(Uri.parse('$baseUrl/api/cms/programs/')),
+      () => _client.get(Uri.parse('$baseUrl/api/cms/programs/')),
     );
     final items = response['programs'];
     if (items is! List) {
@@ -70,27 +81,73 @@ class PortalApiClient {
 
   Future<Map<String, dynamic>> _get(String path, String token) {
     return _request(
-      _client.get(
+      () => _client.get(
         Uri.parse('$baseUrl$path'),
         headers: {'Authorization': 'Bearer $token'},
       ),
     );
   }
 
-  Future<Map<String, dynamic>> _request(Future<http.Response> pending) async {
-    final http.Response response;
-    try {
-      response = await pending.timeout(const Duration(seconds: 20));
-    } on TimeoutException {
-      throw const PortalApiException(
-        'The portal took too long to respond. Please try again.',
-      );
-    } on http.ClientException {
-      throw const PortalApiException(
-        'Could not connect to the portal. Check your internet connection and try again.',
-      );
-    }
+  Future<Map<String, dynamic>> _request(
+    Future<http.Response> Function() send,
+  ) async {
+    final deadline = DateTime.now().add(requestTimeout);
+    var connectionAttempts = 0;
 
+    while (true) {
+      final remaining = deadline.difference(DateTime.now());
+      if (remaining <= Duration.zero) {
+        throw const PortalApiException(
+          'The portal took too long to respond. Please try again.',
+        );
+      }
+
+      final http.Response response;
+      try {
+        response = await send().timeout(remaining);
+      } on TimeoutException {
+        throw const PortalApiException(
+          'The portal took too long to respond. Please try again.',
+        );
+      } on http.ClientException {
+        connectionAttempts++;
+        if (connectionAttempts >= 2 || DateTime.now().isAfter(deadline)) {
+          throw const PortalApiException(
+            'Could not connect to the portal. Check your internet connection and try again.',
+          );
+        }
+        await Future<void>.delayed(retryDelay);
+        continue;
+      }
+
+      // Render returns 502/503/504 (often an HTML "Service waking up" page)
+      // while a sleeping free service is starting. Keep retrying until the
+      // request deadline instead of failing the login.
+      if (_isStartingUpResponse(response)) {
+        if (DateTime.now().isAfter(deadline)) {
+          throw const PortalApiException(
+            'The portal is still starting up. Please try again in a moment.',
+          );
+        }
+        await Future<void>.delayed(retryDelay);
+        continue;
+      }
+
+      return _decodeResponse(response);
+    }
+  }
+
+  bool _isStartingUpResponse(http.Response response) {
+    if (response.statusCode == 502 ||
+        response.statusCode == 503 ||
+        response.statusCode == 504) {
+      return true;
+    }
+    return response.statusCode >= 500 &&
+        response.body.contains('Service waking up');
+  }
+
+  Map<String, dynamic> _decodeResponse(http.Response response) {
     final Object? body;
     try {
       body = jsonDecode(response.body);
